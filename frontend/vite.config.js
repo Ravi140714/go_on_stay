@@ -12,6 +12,15 @@ export default defineConfig(({ mode }) => {
       react(),
       tailwindcss(),
     ],
+    optimizeDeps: {
+      include: [
+        'react',
+        'react-dom',
+        'react-router-dom',
+        'lucide-react',
+        'axios',
+      ],
+    },
     server: {
       port: 5173,
       host: true,

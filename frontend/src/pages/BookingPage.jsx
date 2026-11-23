@@ -287,26 +287,48 @@ const BookingPage = () => {
       return;
     }
 
-    let finalAllocated = [...selectedRoomNumbers];
+    // Calculate final room number allocations with deduplication and auto-fallback
+    let finalAllocated = Array.from(new Set((selectedRoomNumbers || []).filter(Boolean)));
+
+    // If more rooms selected than current roomsCount, slice down to roomsCount
+    if (finalAllocated.length > roomsCount) {
+      finalAllocated = finalAllocated.slice(0, roomsCount);
+    }
+
+    // If fewer rooms selected than roomsCount, auto-allocate available or candidate room numbers
     if (finalAllocated.length < roomsCount) {
-      const avail = roomNumbersList.filter(r => r.is_available).map(r => r.number);
-      const defaults = room?.all_room_numbers || ['101', '102', '103', '104'];
+      const avail = (roomNumbersList || []).filter(r => r.is_available).map(r => String(r.number));
+      const defaults = (room?.all_room_numbers || ['101', '102', '103', '104']).map(String);
       const candidates = [...avail, ...defaults];
+
       for (const num of candidates) {
         if (!finalAllocated.includes(num)) {
           finalAllocated.push(num);
         }
         if (finalAllocated.length >= roomsCount) break;
       }
-      setSelectedRoomNumbers(finalAllocated);
+
+      // Safe fallback if candidates didn't have enough distinct numbers
+      let fallbackSeq = 1;
+      while (finalAllocated.length < roomsCount) {
+        const candidate = `${100 + fallbackSeq}`;
+        if (!finalAllocated.includes(candidate)) {
+          finalAllocated.push(candidate);
+        }
+        fallbackSeq++;
+      }
     }
+
+    // Synchronize React state
+    setSelectedRoomNumbers(finalAllocated);
 
     setCreatingBooking(true);
     try {
+      const allocatedRoomStr = finalAllocated.join(', ');
       const bookingPayload = {
         hotel: parseInt(hotelId),
         room: parseInt(roomId),
-        room_number: selectedRoomNumbers.join(', '),
+        room_number: allocatedRoomStr,
         check_in: checkIn,
         check_out: checkOut,
         number_of_guests: guestsCount,
@@ -322,7 +344,7 @@ const BookingPage = () => {
 
       const createdBooking = await bookingService.createBooking(bookingPayload);
 
-      showToast(`Reservation ${createdBooking.booking_id} (${selectedRoomNumbers.join(', ')}) initiated. Proceeding to payment...`);
+      showToast(`Reservation ${createdBooking.booking_id} (${allocatedRoomStr}) initiated. Proceeding to payment...`);
       navigate(`/payment?booking_id=${createdBooking.booking_id}`);
     } catch (err) {
       console.error('Booking creation error:', err);
@@ -455,11 +477,20 @@ const BookingPage = () => {
                 <Utensils className="w-5 h-5 text-teal-600" /> {t('select_meal_plan')}
               </h2>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div role="radiogroup" aria-label={t('select_meal_plan') || 'Meal Plan Options'} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 
                 {/* Room Only */}
                 <div
+                  role="radio"
+                  aria-checked={selectedMealPlan === 'ROOM_ONLY'}
+                  tabIndex={0}
                   onClick={() => setSelectedMealPlan('ROOM_ONLY')}
+                  onKeyDown={(e) => {
+                    if (e.key === ' ' || e.key === 'Enter') {
+                      e.preventDefault();
+                      setSelectedMealPlan('ROOM_ONLY');
+                    }
+                  }}
                   className={`p-4 rounded-2xl border-2 cursor-pointer transition-all ${
                     selectedMealPlan === 'ROOM_ONLY'
                       ? 'border-teal-600 bg-teal-50/50 ring-2 ring-teal-600/20'
@@ -476,7 +507,16 @@ const BookingPage = () => {
 
                 {/* Breakfast Included */}
                 <div
+                  role="radio"
+                  aria-checked={selectedMealPlan === 'BREAKFAST'}
+                  tabIndex={0}
                   onClick={() => setSelectedMealPlan('BREAKFAST')}
+                  onKeyDown={(e) => {
+                    if (e.key === ' ' || e.key === 'Enter') {
+                      e.preventDefault();
+                      setSelectedMealPlan('BREAKFAST');
+                    }
+                  }}
                   className={`p-4 rounded-2xl border-2 cursor-pointer transition-all ${
                     selectedMealPlan === 'BREAKFAST'
                       ? 'border-teal-600 bg-teal-50/50 ring-2 ring-teal-600/20'
@@ -486,7 +526,7 @@ const BookingPage = () => {
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-black text-slate-900">{t('daily_breakfast')}</span>
                     <span className="text-xs font-bold text-emerald-600 flex items-center gap-1">
-                      <Sparkles className="w-3.5 h-3.5" /> {t('popular')}
+                      <Sparkles className="w-3.5 h-3.5" aria-hidden="true" /> {t('popular')}
                     </span>
                   </div>
                   <p className="text-xs text-slate-500 mt-1">{t('daily_breakfast_desc')}</p>
@@ -495,7 +535,16 @@ const BookingPage = () => {
 
                 {/* Half Board */}
                 <div
+                  role="radio"
+                  aria-checked={selectedMealPlan === 'HALF_BOARD'}
+                  tabIndex={0}
                   onClick={() => setSelectedMealPlan('HALF_BOARD')}
+                  onKeyDown={(e) => {
+                    if (e.key === ' ' || e.key === 'Enter') {
+                      e.preventDefault();
+                      setSelectedMealPlan('HALF_BOARD');
+                    }
+                  }}
                   className={`p-4 rounded-2xl border-2 cursor-pointer transition-all ${
                     selectedMealPlan === 'HALF_BOARD'
                       ? 'border-teal-600 bg-teal-50/50 ring-2 ring-teal-600/20'
@@ -512,7 +561,16 @@ const BookingPage = () => {
 
                 {/* Full Board */}
                 <div
+                  role="radio"
+                  aria-checked={selectedMealPlan === 'FULL_BOARD'}
+                  tabIndex={0}
                   onClick={() => setSelectedMealPlan('FULL_BOARD')}
+                  onKeyDown={(e) => {
+                    if (e.key === ' ' || e.key === 'Enter') {
+                      e.preventDefault();
+                      setSelectedMealPlan('FULL_BOARD');
+                    }
+                  }}
                   className={`p-4 rounded-2xl border-2 cursor-pointer transition-all ${
                     selectedMealPlan === 'FULL_BOARD'
                       ? 'border-teal-600 bg-teal-50/50 ring-2 ring-teal-600/20'
@@ -540,12 +598,16 @@ const BookingPage = () => {
 
               <div className="space-y-4">
                 <div>
-                  <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-1.5">
-                    {t('primary_guest_name')}
+                  <label htmlFor="guest_name" className="block text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-1.5">
+                    {t('primary_guest_name')} <span className="text-rose-500" aria-hidden="true">*</span>
                   </label>
                   <input
+                    id="guest_name"
                     type="text"
                     required
+                    aria-required="true"
+                    aria-invalid={!!fieldErrors.guest_name}
+                    aria-describedby={fieldErrors.guest_name ? "guest_name_error" : undefined}
                     value={guestName}
                     onChange={(e) => {
                       setGuestName(e.target.value);
@@ -558,17 +620,25 @@ const BookingPage = () => {
                         : 'border-slate-300 focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20'
                     }`}
                   />
-                  <FieldError error={fieldErrors.guest_name} />
+                  {fieldErrors.guest_name && (
+                    <div id="guest_name_error">
+                      <FieldError error={fieldErrors.guest_name} />
+                    </div>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-1.5">
-                      {t('email_address')}
+                    <label htmlFor="guest_email" className="block text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-1.5">
+                      {t('email_address')} <span className="text-rose-500" aria-hidden="true">*</span>
                     </label>
                     <input
+                      id="guest_email"
                       type="email"
                       required
+                      aria-required="true"
+                      aria-invalid={!!fieldErrors.guest_email}
+                      aria-describedby={fieldErrors.guest_email ? "guest_email_error" : undefined}
                       value={guestEmail}
                       onChange={(e) => {
                         setGuestEmail(e.target.value);
@@ -581,16 +651,24 @@ const BookingPage = () => {
                           : 'border-slate-300 focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20'
                       }`}
                     />
-                    <FieldError error={fieldErrors.guest_email} />
+                    {fieldErrors.guest_email && (
+                      <div id="guest_email_error">
+                        <FieldError error={fieldErrors.guest_email} />
+                      </div>
+                    )}
                   </div>
 
                   <div>
-                    <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-1.5">
-                      {t('mobile_number')}
+                    <label htmlFor="guest_phone" className="block text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-1.5">
+                      {t('mobile_number')} <span className="text-rose-500" aria-hidden="true">*</span>
                     </label>
                     <input
+                      id="guest_phone"
                       type="tel"
                       required
+                      aria-required="true"
+                      aria-invalid={!!fieldErrors.guest_phone}
+                      aria-describedby={fieldErrors.guest_phone ? "guest_phone_error" : undefined}
                       value={guestPhone}
                       onChange={(e) => {
                         setGuestPhone(e.target.value);
@@ -603,7 +681,11 @@ const BookingPage = () => {
                           : 'border-slate-300 focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20'
                       }`}
                     />
-                    <FieldError error={fieldErrors.guest_phone} />
+                    {fieldErrors.guest_phone && (
+                      <div id="guest_phone_error">
+                        <FieldError error={fieldErrors.guest_phone} />
+                      </div>
+                    )}
                   </div>
                 </div>
 

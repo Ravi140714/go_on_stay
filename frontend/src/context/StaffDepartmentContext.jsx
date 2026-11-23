@@ -50,6 +50,21 @@ export const StaffDepartmentProvider = ({ children }) => {
       return;
     }
 
+    // Optimization: If user object was already hydrated with staff details during AuthContext bootstrap,
+    // reuse the existing profile and avoid a redundant duplicate GET /staff/me/ network call.
+    if (user?.department || user?.staff_profile?.department_code) {
+      const rawDept = user.department || user.staff_profile?.department_code;
+      const canonicalDept = normalizeDepartment(rawDept);
+      const config = getDepartmentConfig(canonicalDept);
+
+      setDepartment(canonicalDept);
+      setDepartmentConfig(config);
+      setDepartmentProfile(user.staff_profile || user);
+      setPermissions(user.staff_profile?.permissions || user.permissions || []);
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     setError(null);
     try {

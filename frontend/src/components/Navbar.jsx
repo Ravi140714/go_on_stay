@@ -4,12 +4,14 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   Hotel, Heart, CalendarCheck, User, LogOut, ShieldCheck,
   Building2, Sparkles, Tag, Menu, X, Search, Globe, Check,
-  MapPin, Minus, Plus, Palmtree, Landmark, Waves, Compass, Settings
+  MapPin, Minus, Plus, Palmtree, Landmark, Waves, Compass,
+  Navigation, Loader2, AlertCircle
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import NotificationBell from './NotificationBell';
 import { hotelService, wishlistService } from '../services';
+import { getUserCoordinates, reverseGeocode } from '../utils/geoUtils';
 
 const destinationsList = [
   {
@@ -90,12 +92,15 @@ const Navbar = () => {
   const { currentLang, currentCurrency, changeLanguage, changeCurrency, t } = useLanguage();
 
   const [menuOpen, setMenuOpen] = useState(false);
-  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [menuDropdownOpen, setMenuDropdownOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
 
   // Language & Currency Modal State
   const [langModalOpen, setLangModalOpen] = useState(false);
   const [activeLangTab, setActiveLangTab] = useState('language'); // 'language' | 'currency'
+
+  const currentLangObj = languagesList.find(l => l.id === currentLang || l.id.startsWith(currentLang)) || languagesList[0];
+  const currentCurrencyObj = currenciesList.find(c => c.code === currentCurrency) || currenciesList[0];
 
   // Interactive Search Bar State
   const getTodayStr = () => {
@@ -130,8 +135,11 @@ const Navbar = () => {
 
   const [activeNavSearchTab, setActiveNavSearchTab] = useState(null); // 'where' | 'when' | 'who' | null
   const [dynamicCities, setDynamicCities] = useState([]);
+  const [isLocatingNav, setIsLocatingNav] = useState(false);
+  const [navLocationError, setNavLocationError] = useState(null);
+  const [isNavNearMeActive, setIsNavNearMeActive] = useState(false);
   const navSearchRef = useRef(null);
-  const profileDropdownRef = useRef(null);
+  const menuDropdownRef = useRef(null);
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -139,6 +147,48 @@ const Navbar = () => {
   useEffect(() => {
     fetchActiveCities();
   }, []);
+
+  const handleNavNearMe = async (e) => {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    setIsLocatingNav(true);
+    setNavLocationError(null);
+
+    try {
+      const coords = await getUserCoordinates();
+      const locData = await reverseGeocode(coords.lat, coords.lng, dynamicCities);
+      const cityName = locData?.cityName || 'Ahmedabad';
+      const displayName = locData?.displayName || cityName;
+
+      setIsNavNearMeActive(true);
+      setSearchDestination(displayName);
+      setNavLocationError(null);
+
+      const today = getTodayStr();
+      const validIn = searchCheckIn && searchCheckIn >= today ? searchCheckIn : today;
+      const validOut = searchCheckOut && searchCheckOut > validIn ? searchCheckOut : getTomorrowStr(validIn, 1);
+      const params = new URLSearchParams({
+        city: cityName,
+        check_in: validIn,
+        check_out: validOut,
+        rooms: searchRooms.toString(),
+        guests: (searchAdults + searchChildren).toString(),
+        near_me: 'true',
+        lat: coords.lat.toString(),
+        lng: coords.lng.toString()
+      });
+      setActiveNavSearchTab(null);
+      navigate(`/search?${params.toString()}`);
+    } catch (err) {
+      console.warn('Nav Geolocation error:', err);
+      setNavLocationError(err.message || 'Could not detect your location.');
+      setIsNavNearMeActive(false);
+    } finally {
+      setIsLocatingNav(false);
+    }
+  };
 
   const fetchActiveCities = async () => {
     try {
@@ -186,18 +236,20 @@ const Navbar = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Close profile dropdown on click outside, touch outside, or Escape key
+  // Close menu dropdown on click outside, touch outside, or Escape key
   useEffect(() => {
     const handleClickOutside = (event) => {
-      if (profileDropdownRef.current && !profileDropdownRef.current.contains(event.target)) {
-        setDropdownOpen(false);
+      if (menuDropdownRef.current && !menuDropdownRef.current.contains(event.target)) {
+        setMenuDropdownOpen(false);
       }
     };
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') setDropdownOpen(false);
+      if (e.key === 'Escape') {
+        setMenuDropdownOpen(false);
+      }
     };
 
-    if (dropdownOpen) {
+    if (menuDropdownOpen) {
       document.addEventListener('mousedown', handleClickOutside);
       document.addEventListener('touchstart', handleClickOutside);
       document.addEventListener('keydown', handleKeyDown);
@@ -207,11 +259,11 @@ const Navbar = () => {
       document.removeEventListener('touchstart', handleClickOutside);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [dropdownOpen]);
+  }, [menuDropdownOpen]);
 
-  // Close profile dropdown when route changes
+  // Close dropdowns when route changes
   useEffect(() => {
-    setDropdownOpen(false);
+    setMenuDropdownOpen(false);
   }, [location.pathname, location.search]);
 
   const handleSearchCheckInChange = (newVal) => {
@@ -256,7 +308,7 @@ const Navbar = () => {
 
   const handleLogout = () => {
     logout();
-    setDropdownOpen(false);
+    setMenuDropdownOpen(false);
     navigate('/login');
   };
 
@@ -283,7 +335,7 @@ const Navbar = () => {
   }
 
   return (
-    <nav className="sticky top-0 left-0 right-0 z-50 bg-[#d5e7f5]/95 backdrop-blur-md border-b border-sky-200/60 text-slate-900 transition-all duration-300 shadow-xs">
+    <nav className="sticky top-0 left-0 right-0 z-50 bg-[#d5e7f5]/95 backdrop-blur-xl border-b border-sky-200/50 text-slate-900 transition-all duration-300 shadow-xs">
       <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-20">
           
@@ -322,8 +374,8 @@ const Navbar = () => {
                   : 'opacity-100 translate-y-0 scale-100 pointer-events-auto shadow-sm hover:shadow-md'
               } ${
                 activeNavSearchTab
-                  ? 'bg-white/95 border-slate-300 ring-4 ring-rose-500/10 backdrop-blur-md'
-                  : 'glass-pill-light border-slate-200/90 hover:border-slate-300'
+                  ? 'bg-white/95 border-white ring-4 ring-rose-500/10 backdrop-blur-xl shadow-lg'
+                  : 'bg-white/70 hover:bg-white/90 backdrop-blur-xl border-white/80 hover:border-white shadow-[0_2px_15px_rgba(0,0,0,0.04)] hover:shadow-md'
               }`}
             >
               {/* Where Button */}
@@ -333,14 +385,14 @@ const Navbar = () => {
                 className={`px-3.5 py-1.5 rounded-full text-xs font-black transition-all cursor-pointer ${
                   activeNavSearchTab === 'where'
                     ? 'bg-white shadow-md text-rose-600 border border-slate-200/80'
-                    : 'hover:bg-slate-100/80 text-slate-800'
+                    : 'hover:bg-white/80 text-slate-800'
                 }`}
                 title="Choose Destination"
               >
                 <span>{t('where')}</span>
               </button>
 
-              <span className="w-px h-4 bg-slate-200 shrink-0"></span>
+              <span className="w-px h-4 bg-slate-300/70 shrink-0"></span>
 
               {/* When Button */}
               <button
@@ -349,14 +401,14 @@ const Navbar = () => {
                 className={`px-3.5 py-1.5 rounded-full text-xs font-black transition-all cursor-pointer ${
                   activeNavSearchTab === 'when'
                     ? 'bg-white shadow-md text-rose-600 border border-slate-200/80'
-                    : 'hover:bg-slate-100/80 text-slate-800'
+                    : 'hover:bg-white/80 text-slate-800'
                 }`}
                 title="Select Dates"
               >
                 <span>{t('when')}</span>
               </button>
 
-              <span className="w-px h-4 bg-slate-200 shrink-0"></span>
+              <span className="w-px h-4 bg-slate-300/70 shrink-0"></span>
 
               {/* Who Button */}
               <button
@@ -365,7 +417,7 @@ const Navbar = () => {
                 className={`px-3.5 py-1.5 rounded-full text-xs font-black transition-all cursor-pointer ${
                   activeNavSearchTab === 'who'
                     ? 'bg-white shadow-md text-rose-600 border border-slate-200/80'
-                    : 'hover:bg-slate-100/80 text-slate-800'
+                    : 'hover:bg-white/80 text-slate-800'
                 }`}
                 title="Select Guests & Rooms"
               >
@@ -376,7 +428,7 @@ const Navbar = () => {
               <button
                 type="button"
                 onClick={handleNavSearchSubmit}
-                className="w-8 h-8 rounded-full bg-[#0284C7] hover:bg-[#0369A1] flex items-center justify-center text-white shrink-0 ml-1 shadow-[0_4px_12px_rgba(2,132,199,0.25)] hover:scale-105 active:scale-95 transition-all cursor-pointer"
+                className="w-8 h-8 rounded-full bg-gradient-to-r from-[#0284C7] to-[#0369A1] hover:from-[#0369A1] hover:to-[#075985] flex items-center justify-center text-white shrink-0 ml-1 shadow-[0_2px_10px_rgba(2,132,199,0.35)] hover:scale-105 active:scale-95 transition-all cursor-pointer"
                 title="Search Stays"
               >
                 <Search className="w-3.5 h-3.5 stroke-[3]" />
@@ -401,11 +453,75 @@ const Navbar = () => {
                   <input
                     type="text"
                     value={searchDestination}
-                    onChange={(e) => setSearchDestination(e.target.value)}
+                    onChange={(e) => {
+                      setIsNavNearMeActive(false);
+                      setSearchDestination(e.target.value);
+                    }}
                     placeholder="Type city name (e.g. Goa, Mumbai, Udaipur)..."
                     className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-rose-600 focus:bg-white"
                   />
                 </div>
+
+                {/* NEAR ME OPTION */}
+                <div
+                  onClick={handleNavNearMe}
+                  className={`flex items-center gap-3 p-2.5 rounded-2xl cursor-pointer transition-all mb-3 border ${
+                    isNavNearMeActive
+                      ? 'bg-sky-50 border-sky-300 ring-2 ring-sky-400/20 shadow-xs'
+                      : isLocatingNav
+                      ? 'bg-sky-50/70 border-sky-200 animate-pulse'
+                      : 'bg-gradient-to-r from-sky-50/80 to-teal-50/60 hover:from-sky-100/90 hover:to-teal-100/70 border-sky-100 hover:border-sky-200 shadow-xs'
+                  }`}
+                  title={t('use_current_location')}
+                >
+                  <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                    isNavNearMeActive
+                      ? 'bg-[#0284C7] text-white shadow-xs'
+                      : isLocatingNav
+                      ? 'bg-[#0284C7] text-white'
+                      : 'bg-white text-[#0284C7] border border-sky-200 shadow-2xs'
+                  }`}>
+                    {isLocatingNav ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : isNavNearMeActive ? (
+                      <Check className="w-4 h-4 stroke-[2.5]" />
+                    ) : (
+                      <Navigation className="w-4 h-4 stroke-[2.5] fill-sky-100" />
+                    )}
+                  </div>
+                  <div className="flex-grow min-w-0">
+                    <div className="flex items-center justify-between">
+                      <h5 className="text-xs font-black text-slate-900 truncate">
+                        {t('near_me')}
+                      </h5>
+                      {isNavNearMeActive && <Check className="w-3.5 h-3.5 text-[#0284C7] shrink-0 stroke-[3]" />}
+                    </div>
+                    <p className="text-[10px] text-slate-500 font-medium truncate mt-0.5">
+                      {isLocatingNav
+                        ? t('detecting_location')
+                        : isNavNearMeActive
+                        ? `${t('showing_stays_near')} ${searchDestination}`
+                        : t('stays_near_you')}
+                    </p>
+                  </div>
+                </div>
+
+                {navLocationError && (
+                  <div className="mb-2 p-2 rounded-xl bg-rose-50 border border-rose-200 flex items-center gap-1.5 text-rose-700 text-[10.5px] font-semibold">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0 text-rose-500" />
+                    <span className="flex-1 truncate">{navLocationError}</span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setNavLocationError(null);
+                      }}
+                      className="text-rose-400 hover:text-rose-600"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                )}
 
                 <div className="space-y-1.5 max-h-64 overflow-y-auto pr-1">
                   {activeDestinations.length > 0 ? (
@@ -630,183 +746,281 @@ const Navbar = () => {
           </div>
 
 
-          {/* User Auth & Host Section Desktop */}
-          <div className="hidden md:flex items-center gap-3 text-xs font-extrabold">
-            {/* Become a Host Link */}
-            <Link
-              to={user && (isHotelOwner || isAdmin) ? "/owner/hotels/new" : "/become-host"}
-              className="px-4 py-2 rounded-full glass-pill-light hover:bg-rose-50/90 text-rose-600 transition-all font-black text-xs flex items-center gap-1.5 border border-rose-200/90 shadow-2xs hover:shadow-md hover:scale-[1.02]"
-            >
-              {t('become_host')}
-            </Link>
+          {/* User Auth, Account & Host Section Desktop */}
+          <div className="hidden md:flex items-center gap-2.5 text-xs font-extrabold">
+            {/* 1. Become a Host Link - when user is NOT logged in */}
+            {!user && (
+              <Link
+                to="/become-host"
+                className="px-3.5 py-1.5 rounded-full text-slate-800 hover:text-rose-600 hover:bg-slate-100/60 transition-all font-extrabold text-xs tracking-tight cursor-pointer"
+              >
+                {t('become_host')}
+              </Link>
+            )}
 
-            {/* Notification Bell */}
+            {/* Notification Bell (Only if user logged in) */}
             <NotificationBell />
 
-            {/* Profile Avatar Button */}
-            <div className="relative" ref={profileDropdownRef}>
-              <button
-                onClick={() => setDropdownOpen(!dropdownOpen)}
-                className="w-10 h-10 rounded-full bg-slate-800 text-white flex items-center justify-center font-extrabold text-sm shadow-sm hover:shadow-md border-2 border-white ring-2 ring-slate-200/80 hover:ring-rose-500 transition-all cursor-pointer overflow-hidden backdrop-blur-md"
-                title={user ? `${user.first_name || user.username}` : 'User Profile'}
-              >
-                {user ? (
-                  user.avatar ? (
-                    <img src={user.avatar} alt={user.username} className="w-full h-full object-cover" />
-                  ) : (
-                    user.first_name ? user.first_name[0].toUpperCase() : user.username[0].toUpperCase()
-                  )
+            {/* 2. Profile Button (👤 / R) - Directly Opens Manage Profile */}
+            <Link
+              to={user ? "/profile" : "/login"}
+              aria-label={user ? t('manage_profile') : t('sign_in')}
+              className="w-9 h-9 rounded-full flex items-center justify-center transition-all cursor-pointer shadow-2xs bg-white hover:bg-[#F8FAFC] text-[#475569] hover:text-slate-900 border border-[#E2E8F0] active:scale-95"
+              title={user ? t('manage_profile') : t('sign_in')}
+            >
+              {user ? (
+                user.avatar ? (
+                  <img src={user.avatar} alt={user.username} className="w-full h-full rounded-full object-cover" />
                 ) : (
-                  <User className="w-5 h-5 text-white" />
-                )}
+                  <span className="font-black text-xs text-slate-800">{user.first_name ? user.first_name[0].toUpperCase() : user.username[0].toUpperCase()}</span>
+                )
+              ) : (
+                <User className="w-4 h-4 text-[#475569] stroke-[1.75]" aria-hidden="true" />
+              )}
+            </Link>
+
+            {/* 3. Menu Button (☰) - Comprehensive Navigation, Profile Actions, Language & Host */}
+            <div className="relative" ref={menuDropdownRef}>
+              <button
+                type="button"
+                onClick={() => setMenuDropdownOpen(!menuDropdownOpen)}
+                aria-label="Toggle user navigation menu"
+                aria-expanded={menuDropdownOpen}
+                aria-haspopup="true"
+                className={`w-9 h-9 rounded-full flex items-center justify-center transition-all cursor-pointer shadow-2xs ${
+                  menuDropdownOpen
+                    ? 'bg-slate-900 text-white shadow-md ring-2 ring-slate-900'
+                    : 'bg-white hover:bg-[#F8FAFC] text-[#475569] hover:text-slate-900 border border-[#E2E8F0]'
+                }`}
+                title="Menu"
+              >
+                <Menu className="w-4 h-4 stroke-[1.75]" aria-hidden="true" />
               </button>
 
-              {dropdownOpen && (
-                <div className="absolute right-0 mt-3 w-64 rounded-3xl bg-white border border-slate-200 shadow-2xl p-2.5 animate-fade-in z-50">
+              {menuDropdownOpen && (
+                <div className="absolute right-0 mt-3 w-72 rounded-3xl bg-white border border-slate-200 shadow-2xl p-3 animate-fade-in z-50 text-left">
                   {user ? (
                     <>
-                      <Link
-                        to="/profile"
-                        onClick={() => setDropdownOpen(false)}
-                        className="block px-3.5 py-2.5 border border-rose-100/80 mb-1 bg-rose-50/60 hover:bg-rose-100/70 rounded-2xl space-y-1 transition-all cursor-pointer group shadow-2xs"
-                        title="Click to view & edit your profile"
-                      >
-                        <div className="flex items-center justify-between">
-                          <p className="text-xs font-extrabold text-slate-900 group-hover:text-rose-600 transition-colors flex items-center gap-1.5">
-                            <span>{user.first_name || user.username} {user.last_name || ''}</span>
-                            <span className="text-[10px] text-rose-500 font-bold opacity-0 group-hover:opacity-100 transition-opacity">→</span>
+                      {/* Compact User Header */}
+                      <div className="px-3 pt-1 pb-2 border-b border-slate-100 mb-1.5 flex items-center justify-between">
+                        <div className="min-w-0 pr-2">
+                          <p className="text-xs font-black text-slate-900 truncate">
+                            {user.first_name || user.username} {user.last_name || ''}
                           </p>
-                          {roleBadges[user.role]}
+                          <p className="text-[10px] text-slate-400 truncate font-mono">{user.email}</p>
                         </div>
-                        <p className="text-[11px] text-slate-500 truncate font-mono">{user.email}</p>
-                      </Link>
+                        {roleBadges[user.role]}
+                      </div>
 
-                      <Link
-                        to="/profile"
-                        onClick={() => setDropdownOpen(false)}
-                        className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer select-none"
-                      >
-                        <User className="w-4 h-4 text-rose-600 shrink-0 pointer-events-none" />
-                        <span className="pointer-events-none">{t('manage_profile')}</span>
-                      </Link>
+                      {/* Primary Navigation Links */}
+                      <div className="space-y-0.5">
+                        <Link
+                          to="/profile"
+                          onClick={() => setMenuDropdownOpen(false)}
+                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer"
+                        >
+                          <User className="w-4 h-4 text-rose-600 shrink-0" />
+                          <span>{t('manage_profile')}</span>
+                        </Link>
 
-                      <Link
-                        to="/my-bookings"
-                        onClick={() => setDropdownOpen(false)}
-                        className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-600 transition-colors"
-                      >
-                        <CalendarCheck className="w-4 h-4 text-rose-600" />
-                        {t('my_bookings')}
-                      </Link>
+                        <Link
+                          to="/my-bookings"
+                          onClick={() => setMenuDropdownOpen(false)}
+                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer"
+                        >
+                          <CalendarCheck className="w-4 h-4 text-rose-600 shrink-0" />
+                          <span>{t('my_bookings')}</span>
+                        </Link>
 
-                      <Link
-                        to="/wishlist"
-                        onClick={() => setDropdownOpen(false)}
-                        className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-600 transition-colors"
-                      >
-                        <Heart className="w-4 h-4 text-rose-600" />
-                        {t('my_wishlist')}
-                      </Link>
+                        <Link
+                          to="/wishlist"
+                          onClick={() => setMenuDropdownOpen(false)}
+                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer"
+                        >
+                          <Heart className="w-4 h-4 text-rose-600 shrink-0" />
+                          <span>{t('my_wishlist')}</span>
+                        </Link>
 
-                      <Link
-                        to="/support/tickets"
-                        onClick={() => setDropdownOpen(false)}
-                        className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-purple-50 hover:text-purple-600 transition-colors"
-                      >
-                        <Sparkles className="w-4 h-4 text-purple-600" />
-                        {t('help_support')}
-                      </Link>
+                        {/* Language - Just like all other items */}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveLangTab('language');
+                            setMenuDropdownOpen(false);
+                            setLangModalOpen(true);
+                          }}
+                          className="w-full flex items-center justify-start !justify-start gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer text-left"
+                          style={{ justifyContent: 'flex-start' }}
+                        >
+                          <Globe className="w-4 h-4 text-rose-600 shrink-0" />
+                          <span>{t('language', 'Language')}</span>
+                          <span className="text-slate-400 font-medium ml-1.5">{currentLangObj.name}</span>
+                        </button>
+                      </div>
 
-                      {isCustomer && (
+                      <div className="h-px bg-slate-100 my-1.5"></div>
+
+                      {/* Become a Host Normal Row Item */}
+                      {!isHotelOwner && !isAdmin && !user?.isStaff && (
                         <Link
                           to="/become-host"
-                          onClick={() => setDropdownOpen(false)}
-                          className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 transition-colors"
+                          onClick={() => setMenuDropdownOpen(false)}
+                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer"
                         >
-                          {t('become_host_list')}
+                          <Building2 className="w-4 h-4 text-rose-600 shrink-0" />
+                          <span>{t('become_host')}</span>
                         </Link>
                       )}
 
+                      {/* Role Based Portals */}
                       {(user.role === 'HOTEL_OWNER' || user.role === 'ADMIN' || user.is_superuser) && (
                         <Link
                           to="/owner/dashboard"
-                          onClick={() => setDropdownOpen(false)}
-                          className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold text-sky-700 hover:bg-sky-50 transition-colors"
+                          onClick={() => setMenuDropdownOpen(false)}
+                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-sky-700 hover:bg-sky-50 transition-colors cursor-pointer"
                         >
-                          <Building2 className="w-4 h-4" />
-                          {t('owner_portal')}
+                          <Building2 className="w-4 h-4 text-sky-600 shrink-0" />
+                          <span>{t('owner_portal')}</span>
                         </Link>
                       )}
 
                       {(user.isStaff || user.role === 'STAFF' || user.role === 'HOTEL_STAFF' || user.role === 'HOTEL_OWNER' || user.role === 'ADMIN' || user.is_superuser) && (
                         <Link
                           to="/staff/dashboard"
-                          onClick={() => setDropdownOpen(false)}
-                          className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold text-indigo-700 hover:bg-indigo-50 transition-colors"
+                          onClick={() => setMenuDropdownOpen(false)}
+                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-indigo-700 hover:bg-indigo-50 transition-colors cursor-pointer"
                         >
-                          <Hotel className="w-4 h-4 text-indigo-600" />
-                          {user.department_name ? `${user.department_name} Portal` : t('staff_desk')}
+                          <Hotel className="w-4 h-4 text-indigo-600 shrink-0" />
+                          <span>{user.department_name ? `${user.department_name} Portal` : t('staff_desk')}</span>
                         </Link>
                       )}
 
                       {(user.role === 'ADMIN' || user.role === 'SUPER_ADMIN' || user.is_superuser) && (
                         <Link
                           to="/admin/dashboard"
-                          onClick={() => setDropdownOpen(false)}
-                          className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold text-amber-700 hover:bg-amber-50 transition-colors"
+                          onClick={() => setMenuDropdownOpen(false)}
+                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-amber-700 hover:bg-amber-50 transition-colors cursor-pointer"
                         >
-                          <ShieldCheck className="w-4 h-4 text-amber-600" />
-                          {t('admin_portal')}
+                          <ShieldCheck className="w-4 h-4 text-amber-600 shrink-0" />
+                          <span>{t('admin_portal')}</span>
                         </Link>
                       )}
 
-                      <Link
-                        to="/profile?tab=settings"
-                        onClick={() => setDropdownOpen(false)}
-                        className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-600 transition-colors border-t border-slate-100 mt-1 pt-2"
-                      >
-                        <Settings className="w-4 h-4 text-slate-600" />
-                        {t('settings_lang')}
-                      </Link>
+                      <div className="h-px bg-slate-100 my-1.5"></div>
 
+                      {/* Support & About */}
+                      <div className="space-y-0.5">
+                        <Link
+                          to="/help"
+                          onClick={() => setMenuDropdownOpen(false)}
+                          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-purple-50 hover:text-purple-600 transition-colors"
+                        >
+                          <Sparkles className="w-4 h-4 text-purple-600 shrink-0" />
+                          <span>{t('help_support')}</span>
+                        </Link>
+
+                        <Link
+                          to="/about"
+                          onClick={() => setMenuDropdownOpen(false)}
+                          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition-colors"
+                        >
+                          <Compass className="w-4 h-4 text-slate-600 shrink-0" />
+                          <span>{t('about')}</span>
+                        </Link>
+                      </div>
+
+                      <div className="h-px bg-slate-100 my-1.5"></div>
+
+                      {/* Sign Out */}
                       <button
-                        onClick={handleLogout}
-                        className="w-full flex items-center gap-2.5 px-3.5 py-2.5 mt-1 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 transition-colors"
+                        type="button"
+                        onClick={() => {
+                          setMenuDropdownOpen(false);
+                          handleLogout();
+                        }}
+                        className="w-full flex items-center justify-start !justify-start gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer text-left"
+                        style={{ justifyContent: 'flex-start' }}
                       >
-                        <LogOut className="w-4 h-4" />
-                        {t('sign_out')}
+                        <LogOut className="w-4 h-4 shrink-0" />
+                        <span>{t('sign_out')}</span>
                       </button>
                     </>
                   ) : (
                     <>
-                      <Link
-                        to="/login"
-                        onClick={() => setDropdownOpen(false)}
-                        className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-black text-slate-900 hover:bg-rose-50 hover:text-rose-600 transition-colors"
-                      >
-                        {t('sign_in')}
-                      </Link>
-                      <Link
-                        to="/register"
-                        onClick={() => setDropdownOpen(false)}
-                        className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-black text-rose-600 hover:bg-rose-50 transition-colors"
-                      >
-                        {t('register')}
-                      </Link>
+                      {/* Logged Out / Guest Options */}
+                      <div className="px-3 py-1.5 border-b border-slate-100 mb-2">
+                        <p className="text-[11px] font-black uppercase tracking-wider text-slate-400">Account Access</p>
+                      </div>
+
+                      <div className="space-y-0.5">
+                        <Link
+                          to="/login"
+                          onClick={() => setMenuDropdownOpen(false)}
+                          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-800 hover:bg-rose-50 hover:text-rose-600 transition-colors"
+                        >
+                          <User className="w-4 h-4 text-rose-600 shrink-0" />
+                          <span>{t('sign_in')}</span>
+                        </Link>
+                        <Link
+                          to="/register"
+                          onClick={() => setMenuDropdownOpen(false)}
+                          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-800 hover:bg-rose-50 hover:text-rose-600 transition-colors"
+                        >
+                          <Sparkles className="w-4 h-4 text-rose-600 shrink-0" />
+                          <span>{t('register')}</span>
+                        </Link>
+
+                        {/* Language - Just like all other items for Guests */}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveLangTab('language');
+                            setMenuDropdownOpen(false);
+                            setLangModalOpen(true);
+                          }}
+                          className="w-full flex items-center justify-start !justify-start gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-800 hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer text-left"
+                          style={{ justifyContent: 'flex-start' }}
+                        >
+                          <Globe className="w-4 h-4 text-rose-600 shrink-0" />
+                          <span>{t('language', 'Language')}</span>
+                          <span className="text-slate-400 font-medium ml-1.5">{currentLangObj.name}</span>
+                        </button>
+                      </div>
+
+                      <div className="h-px bg-slate-100 my-1.5"></div>
+
+                      {/* Become a Host Normal Row Item */}
                       <Link
                         to="/become-host"
-                        onClick={() => setDropdownOpen(false)}
-                        className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-extrabold text-slate-800 hover:bg-rose-50 hover:text-rose-600 transition-colors"
+                        onClick={() => setMenuDropdownOpen(false)}
+                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer"
                       >
-                        {t('become_host_list')}
+                        <Building2 className="w-4 h-4 text-rose-600 shrink-0" />
+                        <span>{t('become_host')}</span>
                       </Link>
-                      <Link
-                        to="/about"
-                        onClick={() => setDropdownOpen(false)}
-                        className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 transition-colors border-t border-slate-100 mt-1 pt-2"
-                      >
-                        {t('about')}
-                      </Link>
+
+                      <div className="h-px bg-slate-100 my-1.5"></div>
+
+                      {/* Support & About */}
+                      <div className="space-y-0.5">
+                        <Link
+                          to="/help"
+                          onClick={() => setMenuDropdownOpen(false)}
+                          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-purple-50 hover:text-purple-600 transition-colors"
+                        >
+                          <Sparkles className="w-4 h-4 text-purple-600 shrink-0" />
+                          <span>{t('help_support')}</span>
+                        </Link>
+
+                        <Link
+                          to="/about"
+                          onClick={() => setMenuDropdownOpen(false)}
+                          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition-colors"
+                        >
+                          <Compass className="w-4 h-4 text-slate-600 shrink-0" />
+                          <span>{t('about')}</span>
+                        </Link>
+                      </div>
                     </>
                   )}
                 </div>
@@ -820,19 +1034,38 @@ const Navbar = () => {
             {/* Mobile Notification Bell */}
             <NotificationBell />
 
+            {/* Mobile Profile Direct Link to Manage Profile */}
+            <Link
+              to={user ? "/profile" : "/login"}
+              className="w-9 h-9 rounded-full flex items-center justify-center transition-all cursor-pointer shadow-2xs bg-white hover:bg-[#F8FAFC] text-[#475569] hover:text-slate-900 border border-[#E2E8F0] active:scale-95"
+              title={user ? t('manage_profile') : t('sign_in')}
+            >
+              {user ? (
+                user.avatar ? (
+                  <img src={user.avatar} alt={user.username} className="w-full h-full rounded-full object-cover" />
+                ) : (
+                  <span className="font-black text-xs text-slate-800">{user.first_name ? user.first_name[0].toUpperCase() : user.username[0].toUpperCase()}</span>
+                )
+              ) : (
+                <User className="w-4 h-4 text-[#475569] stroke-[1.75]" />
+              )}
+            </Link>
+
             {/* Hamburger Toggle */}
             <button
               onClick={() => setMenuOpen(!menuOpen)}
-              className="p-2 rounded-xl text-slate-700 hover:bg-slate-100 cursor-pointer"
+              aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
+              aria-expanded={menuOpen}
+              className="p-1.5 rounded-xl text-slate-700 hover:bg-slate-100 cursor-pointer"
             >
-              {menuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+              {menuOpen ? <X className="w-5 h-5" aria-hidden="true" /> : <Menu className="w-5 h-5" aria-hidden="true" />}
             </button>
           </div>
         </div>
 
         {/* Mobile Dropdown Menu */}
         {menuOpen && (
-          <div className="md:hidden border-t border-slate-200 py-4 px-2 space-y-2 animate-fade-in bg-white">
+          <div className="md:hidden border-t border-white/60 py-4 px-2 space-y-2 animate-fade-in bg-white/85 backdrop-blur-xl shadow-lg rounded-b-2xl">
             
             {/* Become Host Mobile Menu Link */}
             <Link
@@ -889,13 +1122,19 @@ const Navbar = () => {
                 >
                   {t('my_profile')}
                 </Link>
-                <Link
-                  to="/profile?tab=settings"
-                  onClick={() => setMenuOpen(false)}
-                  className="block px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-teal-50 hover:text-teal-600"
+                {/* Language - Just like all other items Mobile */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveLangTab('language');
+                    setMenuOpen(false);
+                    setLangModalOpen(true);
+                  }}
+                  className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-teal-50 hover:text-teal-600 text-left cursor-pointer"
                 >
-                  {t('settings_lang')}
-                </Link>
+                  <Globe className="w-4 h-4 text-slate-600 shrink-0" />
+                  <span>{t('language', 'Language')}</span>
+                </button>
                 {isHotelOwner && (
                   <Link
                     to="/owner/dashboard"
@@ -948,13 +1187,25 @@ const Navbar = () => {
 
       {/* AIRBNB-STYLE LANGUAGE & REGION MODAL (RENDERED VIA PORTAL TO BODY) */}
       {langModalOpen && createPortal(
-        <div className="fixed inset-0 z-[9999] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="bg-white w-full max-w-3xl rounded-3xl shadow-2xl overflow-hidden border border-slate-200 flex flex-col max-h-[85vh] my-auto animate-in zoom-in-95 duration-200">
+        <div
+          className="fixed inset-0 z-[9999] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
+          onClick={() => setLangModalOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="lang-modal-heading"
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white w-full max-w-3xl rounded-3xl shadow-2xl overflow-hidden border border-slate-200 flex flex-col max-h-[85vh] my-auto animate-in zoom-in-95 duration-200"
+          >
             
             {/* Modal Header */}
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
-              <div className="flex items-center gap-6">
+              <div className="flex items-center gap-6" role="tablist" aria-label="Settings selection">
                 <button
+                  id="lang-modal-heading"
+                  role="tab"
+                  aria-selected={activeLangTab === 'language'}
                   onClick={() => setActiveLangTab('language')}
                   className={`text-sm font-extrabold pb-1 transition-all border-b-2 cursor-pointer ${
                     activeLangTab === 'language'
@@ -965,6 +1216,8 @@ const Navbar = () => {
                   Language and region
                 </button>
                 <button
+                  role="tab"
+                  aria-selected={activeLangTab === 'currency'}
                   onClick={() => setActiveLangTab('currency')}
                   className={`text-sm font-extrabold pb-1 transition-all border-b-2 cursor-pointer ${
                     activeLangTab === 'currency'
@@ -978,9 +1231,10 @@ const Navbar = () => {
 
               <button
                 onClick={() => setLangModalOpen(false)}
+                aria-label="Close language and currency settings"
                 className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition-colors cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
 

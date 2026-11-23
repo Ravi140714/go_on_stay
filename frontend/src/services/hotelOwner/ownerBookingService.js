@@ -19,27 +19,22 @@ export const ownerBookingService = {
   },
 
   approveBooking: async (bookingId) => {
-    // Attempt dedicated approval endpoint if supported by backend
-    const response = await apiClient.post(ENDPOINTS.BOOKINGS.OWNER_APPROVAL(bookingId), {
-      action: 'approve',
+    const cleanId = String(bookingId).replace(/^#/, '').trim();
+    const response = await apiClient.post(ENDPOINTS.BOOKINGS.OWNER_APPROVAL(cleanId), {
+      action: 'APPROVE',
+      status: 'APPROVED',
     });
     return response.data;
   },
 
   rejectBooking: async (bookingId, reason = '') => {
-    try {
-      const response = await apiClient.post(ENDPOINTS.BOOKINGS.OWNER_APPROVAL(bookingId), {
-        action: 'reject',
-        reason,
-      });
-      return response.data;
-    } catch (err) {
-      // Fallback to standard booking cancellation
-      const cancelRes = await apiClient.post(ENDPOINTS.BOOKINGS.CANCEL(bookingId), {
-        reason: reason || 'Declined by host',
-      });
-      return cancelRes.data;
-    }
+    const cleanId = String(bookingId).replace(/^#/, '').trim();
+    const response = await apiClient.post(ENDPOINTS.BOOKINGS.OWNER_APPROVAL(cleanId), {
+      action: 'REJECT',
+      status: 'REJECTED',
+      reason: reason || 'Declined by host',
+    });
+    return response.data;
   },
 
   markNoShow: async (bookingId) => {

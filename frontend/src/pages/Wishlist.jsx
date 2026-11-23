@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Heart, MapPin, Star } from 'lucide-react';
 import { wishlistService } from '../services';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { isHotelActive } from '../utils/hotelFilter';
 
 const Wishlist = () => {
   const { showToast } = useAuth();
@@ -37,6 +38,10 @@ const Wishlist = () => {
     }
   };
 
+  const activeItems = useMemo(() => {
+    return (items || []).filter((item) => item?.hotel_details && isHotelActive(item.hotel_details));
+  }, [items]);
+
   return (
     <div className="min-h-screen py-10 px-4 sm:px-6 lg:px-8 bg-gradient-to-b from-[#eaf3f9] via-[#f1f7fb] to-[#f8fafc] text-slate-900">
       <div className="max-w-7xl mx-auto space-y-8">
@@ -55,7 +60,7 @@ const Wishlist = () => {
             <div className="w-8 h-8 border-4 border-teal-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
             <p className="text-xs font-bold text-slate-500">Loading saved wishlist properties...</p>
           </div>
-        ) : items.length === 0 ? (
+        ) : activeItems.length === 0 ? (
           <div className="card-white p-12 text-center space-y-4">
             <Heart className="w-12 h-12 text-teal-600 mx-auto opacity-50" />
             <h3 className="text-lg font-black text-slate-900">{t('wishlist_empty')}</h3>
@@ -68,9 +73,9 @@ const Wishlist = () => {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {items.map((item) => {
+            {activeItems.map((item) => {
               const h = item.hotel_details;
-              if (!h) return null;
+              if (!h || !isHotelActive(h)) return null;
               return (
                 <div key={item.id} className="card-white overflow-hidden flex flex-col group border border-slate-200 hover:shadow-lg transition-all">
                   <div className="relative h-48 bg-slate-200">
@@ -100,10 +105,10 @@ const Wishlist = () => {
                   </div>
 
                   <div className="p-5 flex-grow space-y-3">
-                    <h3 className="text-lg font-extrabold text-slate-900 line-clamp-1">{h.name}</h3>
+                    <h3 className="text-lg font-extrabold text-slate-900 line-clamp-1">{t(h.name)}</h3>
                     <p className="text-xs font-bold text-slate-500 flex items-center gap-1">
                       <MapPin className="w-3.5 h-3.5 text-teal-600 shrink-0" />
-                      {h.address}, {h.city}
+                      {h.address ? t(h.address) : ''}{h.city ? `, ${t(h.city)}` : ''}
                     </p>
                     <div className="pt-2 flex items-center justify-between text-xs border-t border-slate-100 font-bold">
                       <span className="text-slate-500">{t('price_from')}:</span>

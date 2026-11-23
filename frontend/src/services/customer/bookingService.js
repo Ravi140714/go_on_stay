@@ -31,17 +31,20 @@ export const bookingService = {
   },
 
   getCancelPreview: async (id, config = {}) => {
-    const response = await apiClient.get(ENDPOINTS.BOOKINGS.CANCEL(id), config);
+    const cleanId = String(id).replace(/^#/, '').trim();
+    const response = await apiClient.get(ENDPOINTS.BOOKINGS.CANCEL(cleanId), config);
     return response.data;
   },
 
   cancelBooking: async (id, payload = {}) => {
-    const response = await apiClient.post(ENDPOINTS.BOOKINGS.CANCEL(id), payload);
+    const cleanId = String(id).replace(/^#/, '').trim();
+    const response = await apiClient.post(ENDPOINTS.BOOKINGS.CANCEL(cleanId), payload);
     return response.data;
   },
 
   resendConfirmationEmail: async (bookingId) => {
-    const response = await apiClient.post(ENDPOINTS.BOOKINGS.RESEND_EMAIL(bookingId));
+    const cleanId = String(bookingId).replace(/^#/, '').trim();
+    const response = await apiClient.post(ENDPOINTS.BOOKINGS.RESEND_EMAIL(cleanId));
     return response.data;
   },
 };

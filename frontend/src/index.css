@@ -30,6 +30,41 @@ html, body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Accessible Keyboard Focus Indicators (WCAG 2.2 AA Focus Visible 2.4.7) */
+:focus-visible {
+  outline: 2px solid #0284c7;
+  outline-offset: 2px;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #0284c7;
+  outline-offset: 2px;
+}
+
+/* Skip to main content link for keyboard accessibility (WCAG 2.2 AA Bypass Blocks 2.4.1) */
+.skip-link {
+  position: absolute;
+  top: -60px;
+  left: 1rem;
+  background-color: #0f172a;
+  color: #ffffff;
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 800;
+  z-index: 10000;
+  transition: top 0.2s ease-in-out;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.skip-link:focus {
+  top: 1rem;
+}
+
 #root {
   overflow-x: clip;
   width: 100%;
@@ -58,16 +93,30 @@ button {
   cursor: pointer;
 }
 
-/* Clean, Non-Glass Navigation & Card Styles */
+/* Clean, Frosted Blur White Glass Navigation & Card Styles */
 .glass-header {
-  background: #ffffff;
-  border-bottom: 1px solid #e2e8f0;
+  background: rgba(255, 255, 255, 0.75);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.6);
+  box-shadow: 0 4px 30px rgba(0, 0, 0, 0.03);
 }
 
-.glass-pill, .glass-pill-light, .glass-pill-dark {
+.glass-pill, .glass-pill-dark {
   background: rgba(15, 23, 42, 0.7);
   color: #ffffff;
   border: 1px solid rgba(255, 255, 255, 0.15);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.glass-pill-light {
+  background: rgba(255, 255, 255, 0.7);
+  color: #0f172a;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
 }
 
 .card-white {
@@ -93,6 +142,15 @@ button, .btn, a.btn, [class*="btn-"], input[type="button"], input[type="submit"]
   cursor: pointer;
   box-sizing: border-box;
   transition: all 0.15s ease-in-out;
+}
+
+/* Allow explicit left-alignment overrides on dropdown menu items and text buttons */
+button.justify-start,
+button.\!justify-start,
+button.text-left,
+[class*="justify-start"] {
+  justify-content: flex-start !important;
+  text-align: left !important;
 }
 
 button:active, .btn:active, a.btn:active, [class*="btn-"]:active {

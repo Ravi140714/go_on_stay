@@ -3,8 +3,9 @@ import api from '../services/api';
 import { profileService } from '../services';
 import { useAuth } from './AuthContext';
 import { translations, wordReplacements } from '../translations';
+import { translateDynamicText } from '../utils/dynamicTranslator';
 
-export { translations };
+export { translations, translateDynamicText };
 
 export const BACKEND_SUPPORTED_LANGS = ['en', 'hi', 'gu'];
 export const BACKEND_SUPPORTED_CURRENCIES = ['INR', 'USD', 'EUR', 'GBP', 'AED'];
@@ -135,34 +136,42 @@ export const LanguageProvider = ({ children }) => {
     if (langDict[strKey] !== undefined) return langDict[strKey];
 
     // 2. Direct lookup in English dictionary if key is an identifier
-    if (currentLang === 'en' && translations.en[strKey] !== undefined) {
-      return translations.en[strKey];
+    if (currentLang === 'en') {
+      return translations.en[strKey] !== undefined ? translations.en[strKey] : (fallback !== undefined ? fallback : strKey);
     }
 
-    // 3. Dynamic multi-word translation for Hotel Names, Room Names, and Amenities
-    if ((currentLang === 'hi' || currentLang === 'gu') && wordReplacements[currentLang]) {
-      const repMap = wordReplacements[currentLang];
-      const words = strKey.split(/(\s+|[.,/&()-]+)/);
-      let translatedAny = false;
-      const translatedWords = words.map((token) => {
-        const clean = token.trim();
-        if (clean && repMap[clean]) {
-          translatedAny = true;
-          return repMap[clean];
+    // 3. Dynamic multilingual translation for Hotel Names, Descriptions, Rooms, Amenities, Cities
+    if (currentLang === 'hi' || currentLang === 'gu') {
+      const dynamicResult = translateDynamicText(strKey, currentLang);
+      if (dynamicResult && dynamicResult !== strKey) {
+        return dynamicResult;
+      }
+
+      // 4. Legacy word replacements fallback
+      if (wordReplacements[currentLang]) {
+        const repMap = wordReplacements[currentLang];
+        const words = strKey.split(/(\s+|[.,/&()-]+)/);
+        let translatedAny = false;
+        const translatedWords = words.map((token) => {
+          const clean = token.trim();
+          if (clean && repMap[clean]) {
+            translatedAny = true;
+            return repMap[clean];
+          }
+          const cap = clean.charAt(0).toUpperCase() + clean.slice(1).toLowerCase();
+          if (clean && repMap[cap]) {
+            translatedAny = true;
+            return repMap[cap];
+          }
+          return token;
+        });
+        if (translatedAny) {
+          return translatedWords.join('');
         }
-        const cap = clean.charAt(0).toUpperCase() + clean.slice(1).toLowerCase();
-        if (clean && repMap[cap]) {
-          translatedAny = true;
-          return repMap[cap];
-        }
-        return token;
-      });
-      if (translatedAny) {
-        return translatedWords.join('');
       }
     }
 
-    // 4. Fallback to English dictionary or the original key
+    // 5. Fallback to English dictionary or the original key
     return translations.en[strKey] !== undefined
       ? translations.en[strKey]
       : (fallback !== undefined ? fallback : key);
@@ -178,6 +187,7 @@ export const LanguageProvider = ({ children }) => {
         formatPrice,
         updatingLang,
         updatingCurrency,
+        translateDynamicText,
         t
       }}
     >

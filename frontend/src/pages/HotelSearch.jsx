@@ -1,13 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import {
   Search, MapPin, Calendar, Users, Star, Filter, ArrowUpDown,
   SlidersHorizontal, CheckCircle2, Hotel, ShieldCheck, Heart, Sparkles, Tag,
   Utensils, X, RotateCcw, Building2, Waves, Palmtree, Landmark, Compass,
-  LayoutGrid, Map
+  LayoutGrid, Map, Navigation, ArrowRight, Eye
 } from 'lucide-react';
 import api from '../services/api';
 import { hotelService, wishlistService } from '../services';
+import { filterActiveHotels, isHotelActive } from '../utils/hotelFilter';
+import { calculateDistanceKm, getHotelCoordinates, findClosestCity, CITY_COORDINATES } from '../utils/geoUtils';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import VoiceSearchButton from '../components/VoiceSearchButton';
@@ -33,32 +35,6 @@ const getRatingLabel = (rating) => {
   if (num >= 4.0) return 'Very Good';
   if (num >= 3.5) return 'Good';
   return 'Rated';
-};
-
-// Levenshtein similarity calculation (0.0 to 1.0)
-const computeSimilarity = (s1, s2) => {
-  if (s1 === s2) return 1.0;
-  if (!s1 || !s2) return 0.0;
-  const l1 = s1.length;
-  const l2 = s2.length;
-  const maxLen = Math.max(l1, l2);
-  if (maxLen === 0) return 1.0;
-
-  const track = Array(l2 + 1).fill(null).map(() => Array(l1 + 1).fill(null));
-  for (let i = 0; i <= l1; i += 1) track[0][i] = i;
-  for (let j = 0; j <= l2; j += 1) track[j][0] = j;
-
-  for (let j = 1; j <= l2; j += 1) {
-    for (let i = 1; i <= l1; i += 1) {
-      const indicator = s1[i - 1] === s2[j - 1] ? 0 : 1;
-      track[j][i] = Math.min(
-        track[j][i - 1] + 1,
-        track[j - 1][i] + 1,
-        track[j - 1][i - 1] + indicator
-      );
-    }
-  }
-  return (maxLen - track[l2][l1]) / maxLen;
 };
 
 // Common speech recognition variations, phonetics, and travel synonyms
@@ -121,70 +97,25 @@ const calculateHotelMatchScore = (hotel, query) => {
 
   const allHotelText = `${hName} ${hCity} ${hState} ${hAddress} ${hPropType} ${hDesc} ${hAmenities}`;
 
-  // 1. Direct full phrase match
   if (allHotelText.includes(cleanQ)) {
     return 100 + (hName.includes(cleanQ) ? 50 : 0);
   }
 
-  // 2. Tokenized & fuzzy word-by-word matching
   const tokens = extractQueryTokens(cleanQ);
   if (tokens.length === 0) return 50;
 
   let score = 0;
   let matchedTokens = 0;
 
-  const hotelWords = allHotelText.replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length > 1);
-  const nameWords = hName.replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length > 1);
-
   tokens.forEach((token) => {
-    let tokenMatched = false;
-
-    // Check direct substring in hotel name, city, state, or property type
     if (hName.includes(token)) {
       score += 40;
-      tokenMatched = true;
+      matchedTokens += 1;
     } else if (hCity.includes(token) || hState.includes(token)) {
       score += 30;
-      tokenMatched = true;
+      matchedTokens += 1;
     } else if (hPropType.includes(token) || hDesc.includes(token) || hAmenities.includes(token)) {
       score += 15;
-      tokenMatched = true;
-    }
-
-    // Fuzzy / Levenshtein word similarity (e.g. 'radison' vs 'radisson', 'hyaat' vs 'hyatt')
-    if (!tokenMatched) {
-      for (const hw of nameWords) {
-        if (computeSimilarity(token, hw) >= 0.72) {
-          score += 35;
-          tokenMatched = true;
-          break;
-        }
-      }
-    }
-
-    if (!tokenMatched) {
-      for (const hw of hotelWords) {
-        if (computeSimilarity(token, hw) >= 0.75) {
-          score += 20;
-          tokenMatched = true;
-          break;
-        }
-      }
-    }
-
-    // Synonym / related words match
-    if (!tokenMatched) {
-      const syns = RELATED_SYNONYMS[token] || [];
-      for (const syn of syns) {
-        if (allHotelText.includes(syn)) {
-          score += 18;
-          tokenMatched = true;
-          break;
-        }
-      }
-    }
-
-    if (tokenMatched) {
       matchedTokens += 1;
     }
   });
@@ -192,21 +123,11 @@ const calculateHotelMatchScore = (hotel, query) => {
   return matchedTokens > 0 ? score : 0;
 };
 
-// Module-level in-flight request deduplication and caching
-// Guarantees strictly 1 single network request per API even under React StrictMode double-mounting
+// Module-level caching for instantaneous rendering
 let cachedCities = null;
-let inFlightCitiesPromise = null;
-
 let cachedAmenities = null;
-let inFlightAmenitiesPromise = null;
-
-let cachedWishlist = { userId: null, list: null, timestamp: 0 };
-let inFlightWishlistPromise = null;
-
-let inFlightHotelsKey = null;
-let inFlightHotelsPromise = null;
-let lastHotelsKey = null;
-let lastHotelsData = null;
+let cachedAllHotels = null;
+let cachedAllHotelsTimestamp = 0;
 
 const HotelSearch = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -247,132 +168,123 @@ const HotelSearch = () => {
   }, []);
 
   const fetchCities = async () => {
+    if (cachedCities) {
+      setActiveCities(cachedCities);
+      return;
+    }
     try {
       const data = await hotelService.getCities();
       const list = Array.isArray(data) ? data : (data?.results || []);
-      setActiveCities(list || []);
-    } catch (err) {
-      console.error('Failed to fetch active hotel cities:', err);
+      cachedCities = list;
+      setActiveCities(list);
+    } catch (e) {
       setActiveCities([]);
     }
   };
 
   const fetchAmenities = async () => {
+    if (cachedAmenities) {
+      setBackendAmenities(cachedAmenities);
+      return;
+    }
     try {
       const data = await hotelService.getAmenities();
-      const list = data?.results || (Array.isArray(data) ? data : []);
-      if (list.length > 0) {
-        const parsed = list.map((a) => (typeof a === 'string' ? a : a.name)).filter(Boolean);
-        setBackendAmenities(parsed);
-      } else {
-        setBackendAmenities([]);
-      }
-    } catch (err) {
-      console.warn('Failed to fetch backend amenities:', err);
+      const list = Array.isArray(data) ? data : (data?.results || []);
+      const names = list.map((item) => (typeof item === 'string' ? item : item.name)).filter(Boolean);
+      cachedAmenities = names;
+      setBackendAmenities(names);
+    } catch (e) {
       setBackendAmenities([]);
     }
   };
 
-  const availableAmenities = backendAmenities.length > 0 ? backendAmenities : defaultAmenities;
+  const availableAmenities = useMemo(() => {
+    if (backendAmenities && backendAmenities.length > 0) {
+      const combined = [...new Set([...backendAmenities, ...defaultAmenities])];
+      return combined;
+    }
+    return defaultAmenities;
+  }, [backendAmenities]);
 
-  const quickCities = [
-    { name: 'All Cities', value: '' },
-    ...activeCities.map((c) => ({ name: c, value: c }))
-  ];
+  const quickCities = useMemo(() => {
+    const defaultList = [
+      { name: 'All Destinations', value: '' },
+      { name: 'Ahmedabad', value: 'Ahmedabad' },
+      { name: 'Surat', value: 'Surat' },
+      { name: 'Mumbai', value: 'Mumbai' },
+      { name: 'Goa', value: 'Goa' },
+      { name: 'Jaipur', value: 'Jaipur' },
+      { name: 'Udaipur', value: 'Udaipur' }
+    ];
+    if (!activeCities || activeCities.length === 0) return defaultList;
 
-  // URL search parameters
+    const dynamicItems = activeCities.map((city) => ({
+      name: city,
+      value: city
+    }));
+    return [{ name: 'All Destinations', value: '' }, ...dynamicItems];
+  }, [activeCities]);
+
+  // Search parameters from URL
   const qCityParam = searchParams.get('city') || '';
   const qSearchParam = searchParams.get('search') || searchParams.get('query') || '';
-  const todayStr = getTodayStr();
-  const rawParamCheckIn = searchParams.get('check_in') || todayStr;
-  const checkIn = rawParamCheckIn < todayStr ? todayStr : rawParamCheckIn;
-  const rawParamCheckOut = searchParams.get('check_out') || getTomorrowStr(checkIn);
-  const checkOut = rawParamCheckOut <= checkIn ? getTomorrowStr(checkIn) : rawParamCheckOut;
-  const rooms = parseInt(searchParams.get('rooms') || '1');
-  const guests = parseInt(searchParams.get('guests') || '2');
-  const propTypeParam = searchParams.get('property_type') || '';
-  const currentCategory = propTypeParam.includes('VILLA') || propTypeParam.includes('HOMESTAY') ? 'VILLAS' : 'HOTELS';
+  const initialCategoryParam = searchParams.get('property_type');
+  const currentCategory = (initialCategoryParam || '').toUpperCase().includes('VILLA') ? 'VILLAS' : 'HOTELS';
 
-  // Filter States
+  const checkIn = searchParams.get('check_in') || getTodayStr();
+  const checkOut = searchParams.get('check_out') || getTomorrowStr(checkIn);
+  const rooms = parseInt(searchParams.get('rooms') || '1', 10);
+  const guests = parseInt(searchParams.get('guests') || '2', 10);
+  const isNearMe = searchParams.get('near_me') === 'true';
+  const paramLat = searchParams.get('lat') ? parseFloat(searchParams.get('lat')) : null;
+  const paramLng = searchParams.get('lng') ? parseFloat(searchParams.get('lng')) : null;
+
+  // Local state
   const [searchCityInput, setSearchCityInput] = useState(qCityParam || qSearchParam);
   const [priceMax, setPriceMax] = useState(15000);
   const [selectedStars, setSelectedStars] = useState([]);
   const [freeCancellation, setFreeCancellation] = useState(false);
   const [breakfastIncluded, setBreakfastIncluded] = useState(false);
   const [selectedAmenities, setSelectedAmenities] = useState([]);
-
-  // Sorting State
   const [sortBy, setSortBy] = useState('recommended');
 
-  // Hotels Data
-  const [hotels, setHotels] = useState([]);
+  // Hotels Data Pool (contains all hotels across all cities for instant bounds filtering)
+  const [allHotelsPool, setAllHotelsPool] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [viewMode, setViewMode] = useState('list'); // 'list' | 'map'
   const [currentPage, setCurrentPage] = useState(1);
 
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [searchCityInput, priceMax, selectedStars, freeCancellation, breakfastIncluded, selectedAmenities, sortBy, searchParams]);
+  // Map Synchronization State
+  const [mapBounds, setMapBounds] = useState(null);
+  const [currentMapCity, setCurrentMapCity] = useState(qCityParam || '');
+  const [hasUserMovedMap, setHasUserMovedMap] = useState(false);
+  const [hoveredHotelId, setHoveredHotelId] = useState(null);
+  const [selectedHotelId, setSelectedHotelId] = useState(null);
+  const [focusedHotelCoords, setFocusedHotelCoords] = useState(null);
+  const [mobileViewMode, setMobileViewMode] = useState('list'); // 'list' | 'map' on mobile
+
+  // State for Filter Drawer Modal
+  const [showFilterModal, setShowFilterModal] = useState(false);
 
   // Wishlist State & Handlers
-  const [userWishlist, setUserWishlist] = useState(() => {
-    if (user?.id && cachedWishlist.userId === user?.id && cachedWishlist.list) {
-      return cachedWishlist.list;
-    }
-    return [];
-  });
+  const [userWishlist, setUserWishlist] = useState([]);
 
   useEffect(() => {
     if (user?.id) {
       fetchWishlist();
     } else {
       setUserWishlist([]);
-      cachedWishlist = { userId: null, list: null, timestamp: 0 };
     }
   }, [user?.id]);
 
   const fetchWishlist = async () => {
-    const currentUserId = user?.id;
-    if (!currentUserId) return;
-
-    if (cachedWishlist.userId === currentUserId && cachedWishlist.list && (Date.now() - cachedWishlist.timestamp < 30000)) {
-      setUserWishlist(cachedWishlist.list);
-      return;
-    }
-
-    if (inFlightWishlistPromise) {
-      try {
-        const list = await inFlightWishlistPromise;
-        if (list) setUserWishlist(list);
-      } catch (e) { }
-      return;
-    }
-
-    inFlightWishlistPromise = wishlistService.getWishlist()
-      .then((data) => {
-        const rawList = data?.results || (Array.isArray(data) ? data : []);
-        const ids = rawList.map((item) => (typeof item === 'object' && item !== null ? item.hotel : item)).filter(Boolean);
-        cachedWishlist = {
-          userId: currentUserId,
-          list: ids,
-          timestamp: Date.now()
-        };
-        return ids;
-      })
-      .catch((err) => {
-        console.error('Failed to load user wishlist:', err);
-        return [];
-      })
-      .finally(() => {
-        inFlightWishlistPromise = null;
-      });
-
     try {
-      const list = await inFlightWishlistPromise;
-      if (list) {
-        setUserWishlist(list);
-      }
-    } catch (e) { }
+      const data = await wishlistService.getWishlist();
+      const rawList = data?.results || (Array.isArray(data) ? data : []);
+      const ids = rawList.map((item) => (typeof item === 'object' && item !== null ? item.hotel : item)).filter(Boolean);
+      setUserWishlist(ids);
+    } catch (e) {
+      console.warn('Failed to load wishlist:', e);
+    }
   };
 
   const handleToggleWishlist = async (e, hotel) => {
@@ -386,18 +298,10 @@ const HotelSearch = () => {
     try {
       const data = await wishlistService.toggleWishlist(hotel.id);
       if (data.is_favorited) {
-        setUserWishlist((prev) => {
-          const next = [...prev, hotel.id];
-          cachedWishlist = { userId: user?.id, list: next, timestamp: Date.now() };
-          return next;
-        });
+        setUserWishlist((prev) => [...prev, hotel.id]);
         showToast(`Saved "${hotel.name}" to your wishlist! ❤️`);
       } else {
-        setUserWishlist((prev) => {
-          const next = prev.filter((id) => id !== hotel.id);
-          cachedWishlist = { userId: user?.id, list: next, timestamp: Date.now() };
-          return next;
-        });
+        setUserWishlist((prev) => prev.filter((id) => id !== hotel.id));
         showToast(`Removed "${hotel.name}" from your wishlist.`);
       }
     } catch (err) {
@@ -407,96 +311,113 @@ const HotelSearch = () => {
 
   // Sync search input when URL changes
   useEffect(() => {
-    setSearchCityInput(qCityParam || qSearchParam);
+    const newCity = qCityParam || qSearchParam;
+    setSearchCityInput(newCity);
+    setCurrentMapCity(newCity);
+    setHasUserMovedMap(false);
   }, [qCityParam, qSearchParam]);
 
-  // Serialized search parameters to avoid re-running when string has not changed
-  const searchParamsString = searchParams.toString();
-
-  // Fetch hotels whenever URL parameters change
+  // Fetch all hotels once or when property_type changes
   useEffect(() => {
-    fetchHotels();
-  }, [searchParamsString]);
+    fetchAllHotels();
+  }, [currentCategory]);
 
-  const fetchHotels = async () => {
-    const activeCity = searchParams.get('city') || '';
-    const activeQuery = searchParams.get('search') || searchParams.get('query') || '';
-    const activePropType = searchParams.get('property_type') || '';
-    const activeCheckIn = searchParams.get('check_in') || '';
-    const activeCheckOut = searchParams.get('check_out') || '';
-    const activeRooms = searchParams.get('rooms') || '';
-    const activeGuests = searchParams.get('guests') || '';
-
-    const searchPayload = {};
-    if (activeCity) searchPayload.city = activeCity;
-    if (activeQuery) searchPayload.search = activeQuery;
-    if (activePropType) searchPayload.property_type = activePropType;
-    if (activeCheckIn) searchPayload.check_in = activeCheckIn;
-    if (activeCheckOut) searchPayload.check_out = activeCheckOut;
-    if (activeRooms) searchPayload.rooms = activeRooms;
-    if (activeGuests) searchPayload.guests = activeGuests;
-
-    const queryString = new URLSearchParams(searchPayload).toString();
-
-    // 1. Deduplicate identical in-flight requests (e.g. from StrictMode remount)
-    if (inFlightHotelsKey === queryString && inFlightHotelsPromise) {
-      try {
-        const data = await inFlightHotelsPromise;
-        if (data) setHotels(data);
-      } catch (err) { }
-      return;
-    }
-
-    // 2. If exact query was already fetched and available, use it without re-fetching
-    if (lastHotelsKey === queryString && lastHotelsData && !inFlightHotelsPromise) {
-      setHotels(lastHotelsData);
-      setLoading(false);
-      return;
-    }
-
+  const fetchAllHotels = async () => {
     setLoading(true);
-    inFlightHotelsKey = queryString;
-    inFlightHotelsPromise = hotelService.searchHotels(searchPayload)
-      .then((resData) => {
-        const data = resData?.results || (Array.isArray(resData) ? resData : []);
-        lastHotelsKey = queryString;
-        lastHotelsData = data;
-        return data;
-      })
-      .catch((err) => {
-        console.error('Search API error:', err);
-        showToast('Failed to fetch hotel search results.', 'error');
-        return [];
-      })
-      .finally(() => {
-        inFlightHotelsPromise = null;
-        inFlightHotelsKey = null;
-        setLoading(false);
-      });
-
     try {
-      const data = await inFlightHotelsPromise;
-      if (data) {
-        setHotels(data);
+      const params = {};
+      if (currentCategory === 'VILLAS') {
+        params.property_type = 'VILLA,HOMESTAY';
+      } else {
+        params.property_type = 'HOTEL,RESORT';
       }
-    } catch (err) { }
+
+      const resData = await hotelService.getHotels(params);
+      const rawList = resData?.results || (Array.isArray(resData) ? resData : []);
+      const activeData = filterActiveHotels(rawList);
+      setAllHotelsPool(activeData);
+      cachedAllHotels = activeData;
+      cachedAllHotelsTimestamp = Date.now();
+    } catch (err) {
+      console.error('Failed to load hotels pool:', err);
+      showToast('Failed to load hotels. Please check network connection.', 'error');
+      setAllHotelsPool([]);
+    } finally {
+      setLoading(false);
+    }
   };
 
+  // Callback when Leaflet Map bounds change (dragged, panned, zoomed)
+  const handleMapBoundsChange = useCallback((boundsData) => {
+    setMapBounds(boundsData);
+    setHasUserMovedMap(true);
+
+    if (!boundsData || !allHotelsPool.length) return;
+
+    // Detect hotels strictly within new visible map boundaries
+    const inViewHotels = allHotelsPool.filter((hotel) => {
+      const coords = getHotelCoordinates(hotel);
+      if (!coords) return false;
+      const lat = Array.isArray(coords) ? coords[0] : coords.lat;
+      const lng = Array.isArray(coords) ? coords[1] : coords.lng;
+      if (lat == null || lng == null) return false;
+      return (
+        lat >= boundsData.south &&
+        lat <= boundsData.north &&
+        lng >= boundsData.west &&
+        lng <= boundsData.east
+      );
+    });
+
+    // Detect the primary city from visible hotels
+    const cityCountMap = {};
+    inViewHotels.forEach((h) => {
+      if (h.city) {
+        cityCountMap[h.city] = (cityCountMap[h.city] || 0) + 1;
+      }
+    });
+
+    let bestCity = '';
+    let maxCount = 0;
+    Object.entries(cityCountMap).forEach(([cityName, count]) => {
+      if (count > maxCount) {
+        maxCount = count;
+        bestCity = cityName;
+      }
+    });
+
+    // If no hotels visible, find mathematically closest recognized city to map center
+    if (!bestCity && boundsData.center) {
+      const closest = findClosestCity(boundsData.center[0], boundsData.center[1], activeCities);
+      bestCity = closest?.cityName || '';
+    }
+
+    if (bestCity) {
+      setCurrentMapCity(bestCity);
+    }
+  }, [allHotelsPool, activeCities]);
+
+  // Handle City Search Form Submit
   const handleCitySearchSubmit = (e) => {
     if (e) e.preventDefault();
+    const clean = searchCityInput.trim();
     const newParams = new URLSearchParams(searchParams);
-    if (searchCityInput.trim()) {
-      newParams.set('city', searchCityInput.trim());
+    if (clean) {
+      newParams.set('city', clean);
       newParams.delete('search');
     } else {
       newParams.delete('city');
       newParams.delete('search');
     }
     setSearchParams(newParams, { preventScrollReset: true });
+    setCurrentMapCity(clean);
+    setHasUserMovedMap(false);
   };
 
   const handleQuickCitySelect = (cityName) => {
     setSearchCityInput(cityName);
+    setCurrentMapCity(cityName);
+    setHasUserMovedMap(false);
     const newParams = new URLSearchParams(searchParams);
     if (cityName) {
       newParams.set('city', cityName);
@@ -507,6 +428,132 @@ const HotelSearch = () => {
     }
     setSearchParams(newParams, { preventScrollReset: true });
   };
+
+  const handleCardClick = (hotel) => {
+    const coords = getHotelCoordinates(hotel);
+    setFocusedHotelCoords(coords);
+    setSelectedHotelId(hotel.id);
+  };
+
+  const handleMarkerSelect = (hotel) => {
+    if (!hotel) {
+      setSelectedHotelId(null);
+      return;
+    }
+    setSelectedHotelId(hotel.id);
+    const el = document.getElementById(`hotel-card-${hotel.id}`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  };
+
+  // Filter Hotels based on Map Bounds, Filters, and Search Query
+  const displayedHotels = useMemo(() => {
+    if (!allHotelsPool || allHotelsPool.length === 0) return [];
+
+    let list = allHotelsPool;
+
+    // 1. Geographical Map Bounds Filtering (or initial city filter before first map drag)
+    if (hasUserMovedMap && mapBounds) {
+      list = list.filter((hotel) => {
+        const coords = getHotelCoordinates(hotel);
+        if (!coords) return false;
+        const lat = Array.isArray(coords) ? coords[0] : coords.lat;
+        const lng = Array.isArray(coords) ? coords[1] : coords.lng;
+        if (lat == null || lng == null) return false;
+        return (
+          lat >= mapBounds.south &&
+          lat <= mapBounds.north &&
+          lng >= mapBounds.west &&
+          lng <= mapBounds.east
+        );
+      });
+    } else {
+      // Initial Search / City Filter
+      const activeFilter = (qCityParam || searchCityInput || '').trim();
+      if (activeFilter && activeFilter.toLowerCase() !== 'all destinations' && activeFilter.toLowerCase() !== 'all cities') {
+        const clean = activeFilter.toLowerCase().split(',')[0].trim();
+        list = list.filter((hotel) => {
+          const name = (hotel.name || '').toLowerCase();
+          const city = (hotel.city || '').toLowerCase();
+          const state = (hotel.state || '').toLowerCase();
+          const address = (hotel.address || '').toLowerCase();
+          return name.includes(clean) || city.includes(clean) || clean.includes(city) || state.includes(clean) || address.includes(clean);
+        });
+      }
+    }
+
+    // 2. Add distance calculations if coordinates available
+    if (paramLat != null && paramLng != null) {
+      list = list.map((hotel) => {
+        const coords = getHotelCoordinates(hotel);
+        const lat = Array.isArray(coords) ? coords[0] : coords?.lat;
+        const lng = Array.isArray(coords) ? coords[1] : coords?.lng;
+        const dist = (lat != null && lng != null) ? calculateDistanceKm(paramLat, paramLng, lat, lng) : null;
+        return { ...hotel, distanceKm: dist };
+      });
+    }
+
+    // 3. Price Filter
+    if (priceMax < 15000) {
+      list = list.filter((h) => (h.starting_price || 0) <= priceMax);
+    }
+
+    // 4. Star Rating Filter
+    if (selectedStars.length > 0) {
+      list = list.filter((h) => selectedStars.includes(Number(h.star_rating)));
+    }
+
+    // 5. Booking Options Filtering
+    if (freeCancellation) {
+      list = list.filter((h) => h.rooms?.some((r) => r.free_cancellation) || h.free_cancellation);
+    }
+    if (breakfastIncluded) {
+      list = list.filter((h) => h.rooms?.some((r) => r.breakfast_included) || h.breakfast_included);
+    }
+
+    // 6. Amenities Filter
+    if (selectedAmenities.length > 0) {
+      list = list.filter((h) => {
+        const hotelAmenities = (h.amenities || []).map((a) => (typeof a === 'string' ? a : a.name || '').toLowerCase());
+        return selectedAmenities.every((reqAm) => hotelAmenities.some((ha) => ha.includes(reqAm.toLowerCase())));
+      });
+    }
+
+    // 7. Sorting
+    list.sort((a, b) => {
+      if (isNearMe && (a.distanceKm != null || b.distanceKm != null)) {
+        if (a.distanceKm != null && b.distanceKm != null) {
+          if (a.distanceKm !== b.distanceKm) return a.distanceKm - b.distanceKm;
+        } else if (a.distanceKm != null) return -1;
+        else if (b.distanceKm != null) return 1;
+      }
+
+      if (sortBy === 'price_low') return (a.starting_price || 0) - (b.starting_price || 0);
+      if (sortBy === 'price_high') return (b.starting_price || 0) - (a.starting_price || 0);
+
+      const ratingA = a.guest_rating !== null && a.guest_rating !== undefined ? parseFloat(a.guest_rating) : (a.star_rating || 0);
+      const ratingB = b.guest_rating !== null && b.guest_rating !== undefined ? parseFloat(b.guest_rating) : (b.star_rating || 0);
+      if (ratingB !== ratingA) return ratingB - ratingA;
+
+      const countA = a.reviews_count || 0;
+      const countB = b.reviews_count || 0;
+      if (countB !== countA) return countB - countA;
+
+      return (b.star_rating || 0) - (a.star_rating || 0);
+    });
+
+    return list;
+  }, [allHotelsPool, hasUserMovedMap, mapBounds, qCityParam, searchCityInput, priceMax, selectedStars, freeCancellation, breakfastIncluded, selectedAmenities, sortBy, isNearMe, paramLat, paramLng]);
+
+  const activeFiltersCount =
+    (selectedStars.length > 0 ? 1 : 0) +
+    (priceMax < 15000 ? 1 : 0) +
+    (freeCancellation ? 1 : 0) +
+    (breakfastIncluded ? 1 : 0) +
+    selectedAmenities.length;
+
+  const displayCityName = currentMapCity || qCityParam || searchCityInput || 'All Cities';
 
   const handleStarToggle = (star) => {
     if (selectedStars.includes(star)) {
@@ -531,254 +578,293 @@ const HotelSearch = () => {
     setBreakfastIncluded(false);
     setSelectedAmenities([]);
     setSearchCityInput('');
+    setCurrentMapCity('');
+    setHasUserMovedMap(false);
     setSearchParams(
       new URLSearchParams({ check_in: checkIn, check_out: checkOut, rooms: rooms.toString(), guests: guests.toString() }),
       { preventScrollReset: true }
     );
   };
 
-  // Client-Side Multi-Criteria Filtering with Intelligent Fuzzy & Partial Token Matching
-  const activeCityFilter = (searchParams.get('city') || searchCityInput || '').trim();
-
-  const filteredHotels = hotels
-    .map((hotel) => {
-      const score = activeCityFilter ? calculateHotelMatchScore(hotel, activeCityFilter) : 100;
-      return { ...hotel, _matchScore: score };
-    })
-    .filter((hotel) => {
-      // Voice / Text search match (must have score > 0 if active search filter is applied)
-      if (activeCityFilter && hotel._matchScore <= 0) return false;
-
-      // Price Filtering
-      const startingPrice = hotel.starting_price || 0;
-      if (startingPrice > priceMax) return false;
-
-      // Star Rating Filtering
-      if (selectedStars.length > 0 && !selectedStars.includes(hotel.star_rating)) return false;
-
-      // Booking Options Filtering
-      if (freeCancellation && hotel.rooms && !hotel.rooms.some((r) => r.free_cancellation)) return false;
-      if (breakfastIncluded && hotel.rooms && !hotel.rooms.some((r) => r.breakfast_included)) return false;
-
-      // Amenities Filtering
-      if (selectedAmenities.length > 0) {
-        const hotelAmenityNames = (hotel.amenities || []).map((a) => (a.name || '').toLowerCase());
-        const hasAllAmenities = selectedAmenities.every((selectedA) =>
-          hotelAmenityNames.some((hA) => hA.includes(selectedA.toLowerCase()))
-        );
-        if (!hasAllAmenities) return false;
-      }
-
-      return true;
-    });
-
-  // Sorting (Relevance / Match Score first when searching -> Recommended / Price / Rating)
-  const sortedHotels = [...filteredHotels].sort((a, b) => {
-    // When query is active, sort by highest match score first
-    if (activeCityFilter && (b._matchScore || 0) !== (a._matchScore || 0)) {
-      return (b._matchScore || 0) - (a._matchScore || 0);
-    }
-
-    if (sortBy === 'price_low') return (a.starting_price || 0) - (b.starting_price || 0);
-    if (sortBy === 'price_high') return (b.starting_price || 0) - (a.starting_price || 0);
-
-    // Rating / Recommended sorting: 5 rating first -> more reviews -> star rating
-    const ratingA = a.guest_rating !== null && a.guest_rating !== undefined ? parseFloat(a.guest_rating) : (a.star_rating || 0);
-    const ratingB = b.guest_rating !== null && b.guest_rating !== undefined ? parseFloat(b.guest_rating) : (b.star_rating || 0);
-    if (ratingB !== ratingA) return ratingB - ratingA;
-
-    const countA = a.reviews_count || 0;
-    const countB = b.reviews_count || 0;
-    if (countB !== countA) return countB - countA;
-
-    return (b.star_rating || 0) - (a.star_rating || 0);
-  });
-
-
-  const activeFiltersCount =
-    (selectedStars.length > 0 ? 1 : 0) +
-    (priceMax < 15000 ? 1 : 0) +
-    (freeCancellation ? 1 : 0) +
-    (breakfastIncluded ? 1 : 0) +
-    selectedAmenities.length;
-
-  const displayCityName = searchParams.get('city') || searchCityInput || 'All Cities';
-
-  // State for Filter Drawer Modal
-  const [showFilterModal, setShowFilterModal] = useState(false);
-
   return (
-    <div className="bg-[#eaf3f9] text-slate-900 min-h-screen pb-16">
+    <div className="bg-[#f8fafc] text-slate-900 flex flex-col lg:h-[calc(100vh-80px)] overflow-hidden">
 
-      {/* Main Content Layout */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-4">
+      {/* TOP COMPACT FILTER & CATEGORY HEADER */}
+      <div className="shrink-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/90 shadow-2xs px-4 sm:px-6 lg:px-8 py-2">
+        <div className="flex flex-col lg:flex-row items-center justify-between gap-3">
 
-        {/* TOP CATEGORY SWITCHER TABS: [Hotels] | [Villas & Homestays] */}
-        <div className="bg-[#eaf3f9] rounded-2xl border border-sky-200/80 shadow-xs px-4 pt-3 pb-1">
-          <CategoryTabs
-            selectedCategory={currentCategory}
-            onSelectCategory={(cat) => {
-              const newParams = new URLSearchParams(searchParams);
-              if (cat === 'VILLAS') {
-                newParams.set('property_type', 'VILLA,HOMESTAY');
-              } else {
-                newParams.set('property_type', 'HOTEL,RESORT');
-              }
-              setSearchParams(newParams);
-            }}
-            className="mb-0 border-b-0"
-          />
-        </div>
-
-        {/* Results Header, Filters Button & Sorting Bar */}
-        <div className="card-white p-4 sm:p-5 border border-slate-200 shadow-sm space-y-3.5">
-          {/* Top Row: Title + Stays Badge strictly in 1 clean horizontal line */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-slate-100">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <h2 className="text-lg sm:text-xl md:text-2xl font-black text-slate-900 tracking-tight whitespace-nowrap">
-                {currentCategory === 'VILLAS' ? 'Villas & Homestays' : 'Hotels'} in{' '}
-                <span className="text-rose-600">{displayCityName || 'All Destinations'}</span>
-              </h2>
-              <span className="text-xs bg-rose-50 text-rose-700 px-3 py-1 rounded-full border border-rose-200 font-black whitespace-nowrap shrink-0 shadow-2xs">
-                {sortedHotels.length} {sortedHotels.length === 1 ? 'Stay' : 'Stays'}
-              </span>
-            </div>
-            <p className="text-xs text-slate-500 font-semibold whitespace-nowrap shrink-0">
-              Verified available for <span className="text-slate-800 font-bold">{checkIn} → {checkOut}</span> ({guests} {guests === 1 ? 'Guest' : 'Guests'}, {rooms} {rooms === 1 ? 'Room' : 'Rooms'})
-            </p>
+          {/* LEFT 60% SECTION: "Hotels" & "Villas" centered right in the middle of the hotel section! */}
+          <div className="w-full lg:w-[60%] xl:w-[62%] flex items-center justify-center">
+            <CategoryTabs
+              selectedCategory={currentCategory}
+              onSelectCategory={(cat) => {
+                const newParams = new URLSearchParams(searchParams);
+                if (cat === 'VILLAS') {
+                  newParams.set('property_type', 'VILLA,HOMESTAY');
+                } else {
+                  newParams.set('property_type', 'HOTEL,RESORT');
+                }
+                setSearchParams(newParams);
+              }}
+              className="mb-0 border-b-0 py-0"
+            />
           </div>
 
-          {/* Action Row: Search Input + View Mode Switcher + Filters + Sorting */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-
-            {/* Quick City Search with Voice */}
-            <form onSubmit={handleCitySearchSubmit} className="flex items-center gap-2 bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 focus-within:border-rose-600 focus-within:bg-white transition-all w-full md:w-80">
-              <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-              <input
-                type="text"
-                value={searchCityInput}
-                onChange={(e) => setSearchCityInput(e.target.value)}
-                placeholder="Search destination..."
-                className="w-full bg-transparent text-xs font-bold outline-none text-slate-900"
-              />
-              <VoiceSearchButton
-                onTranscript={(spoken) => {
-                  setSearchCityInput(spoken);
-                }}
-                onSearch={(spoken) => {
-                  setSearchCityInput(spoken);
-                  const newParams = new URLSearchParams(searchParams);
-                  if (spoken.trim()) {
-                    newParams.set('city', spoken.trim());
-                  } else {
-                    newParams.delete('city');
-                  }
-                  setSearchParams(newParams);
-                }}
-              />
-            </form>
-
-            {/* View Mode Toggle, Filters, and Sort Buttons */}
-            <div className="flex flex-wrap items-center gap-2.5">
-              {/* View Mode Toggle: List View / Map View */}
-              <div className="flex items-center bg-slate-100 p-1 rounded-full border border-slate-200 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setViewMode('list')}
-                  className={`py-1.5 px-3 rounded-full font-black text-xs flex items-center gap-1.5 transition-all cursor-pointer ${viewMode === 'list'
-                    ? 'bg-[#0284C7] text-white shadow-[0_4px_12px_rgba(2,132,199,0.25)]'
-                    : 'text-[#475569] hover:text-[#0F172A]'
-                    }`}
-                  title="Switch to List View"
-                >
-                  <LayoutGrid className={`w-3.5 h-3.5 ${viewMode === 'list' ? 'text-white' : 'text-[#475569]'}`} />
-                  <span>{t('list_view')}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode('map')}
-                  className={`py-1.5 px-3 rounded-full font-black text-xs flex items-center gap-1.5 transition-all cursor-pointer ${viewMode === 'map'
-                    ? 'bg-[#0284C7] text-white shadow-[0_4px_12px_rgba(2,132,199,0.25)]'
-                    : 'text-[#475569] hover:text-[#0F172A]'
-                    }`}
-                  title="Switch to Map View"
-                >
-                  <Map className={`w-3.5 h-3.5 ${viewMode === 'map' ? 'text-white' : 'text-[#475569]'}`} />
-                  <span>{t('map_view')}</span>
-                </button>
-              </div>
-
-              {/* Filter Drawer Toggle Button */}
-              <button
-                type="button"
-                onClick={() => setShowFilterModal(true)}
-                className="py-2 px-3.5 rounded-full border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#475569] hover:text-[#0F172A] transition-all font-black text-xs flex items-center gap-2 shadow-2xs hover:shadow-xs cursor-pointer shrink-0"
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5 text-[#0284C7]" />
-                <span>{t('filters')}</span>
-                {activeFiltersCount > 0 ? (
-                  <span className="w-5 h-5 rounded-full bg-[#0284C7] text-white text-[10px] font-black flex items-center justify-center">
-                    {activeFiltersCount}
-                  </span>
-                ) : (
-                  <span className="text-[10px] text-slate-400 font-bold uppercase">{t('all')}</span>
-                )}
-              </button>
-
-              {/* Sort Dropdown */}
-              <div className="flex items-center gap-2 text-xs font-extrabold shrink-0">
-                <span className="text-slate-500 hidden sm:flex items-center gap-1 shrink-0">
-                  <ArrowUpDown className="w-3.5 h-3.5 text-rose-600" /> {t('sort_by')}:
+          {/* RIGHT 40% SECTION: Filter Buttons & Sort aligned over the map section */}
+          <div className="w-full lg:w-[40%] xl:w-[38%] flex items-center justify-center lg:justify-end gap-2 overflow-x-auto pb-1 lg:pb-0 scrollbar-none">
+            {/* Filter Drawer Button */}
+            <button
+              type="button"
+              onClick={() => setShowFilterModal(true)}
+              className="py-1.5 px-3 rounded-full border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 transition-all font-extrabold text-xs flex items-center gap-1.5 shadow-2xs shrink-0 cursor-pointer"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5 text-[#0284C7]" />
+              <span>{t('filters')}</span>
+              {activeFiltersCount > 0 && (
+                <span className="w-4 h-4 rounded-full bg-[#0284C7] text-white text-[9.5px] font-black flex items-center justify-center">
+                  {activeFiltersCount}
                 </span>
-                <select
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value)}
-                  className="w-full sm:w-auto px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl font-extrabold text-xs text-slate-900 focus:border-rose-600 outline-none cursor-pointer"
+              )}
+            </button>
+
+            {/* Sort Dropdown */}
+            <div className="flex items-center gap-1 text-xs font-extrabold shrink-0">
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+                className="px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-full font-extrabold text-xs text-slate-900 focus:border-[#0284C7] outline-none cursor-pointer"
+              >
+                <option value="recommended">{t('sort_recommended')}</option>
+                <option value="price_low">{t('sort_price_low_high')}</option>
+                <option value="price_high">{t('sort_price_high_low')}</option>
+                <option value="rating">{t('sort_rating_high_low')}</option>
+              </select>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      {/* MAIN 60:40 SPLIT LAYOUT - Independent Left Scroll, 100% Fixed Right Map */}
+      <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
+
+        {/* LEFT 60% COLUMN: HOTEL LISTING SECTION (Independently Scrollable) */}
+        <div className={`w-full ${mobileViewMode === 'map' ? 'hidden lg:flex' : 'flex'} flex-col lg:w-[60%] xl:w-[62%] h-full overflow-y-auto px-4 sm:px-6 lg:px-8 py-4 space-y-4`}>
+          
+          {/* Search Summary Header */}
+          <div className="flex items-center justify-between pb-3 border-b border-slate-200/80 shrink-0">
+            <div>
+              <h1 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+                <span>
+                  {displayedHotels.length} {displayedHotels.length === 1 ? 'stay' : 'stays'} in {t(displayCityName)}
+                </span>
+                {hasUserMovedMap && (
+                  <span className="text-[10px] font-black uppercase text-[#0284C7] bg-sky-50 border border-sky-200 px-2 py-0.5 rounded-full">
+                    Map Area
+                  </span>
+                )}
+              </h1>
+              <p className="text-[11px] sm:text-xs text-slate-500 font-semibold mt-0.5">
+                Available for {checkIn} → {checkOut} • {guests} {guests === 1 ? 'Guest' : 'Guests'}, {rooms} {rooms === 1 ? 'Room' : 'Rooms'}
+              </p>
+            </div>
+
+            {/* Price Note pill */}
+            <div className="hidden sm:flex items-center gap-1.5 text-xs font-bold text-slate-600 bg-slate-100 px-3 py-1 rounded-full border border-slate-200 shrink-0">
+              <Tag className="w-3.5 h-3.5 text-rose-500" />
+              <span>Prices include all fees</span>
+            </div>
+          </div>
+
+          {/* Hotel Cards Grid - Compact & Responsive */}
+          {loading ? (
+            <div className="text-center py-20 card-white border border-slate-200 rounded-2xl">
+              <div className="w-9 h-9 border-3 border-[#0284C7] border-t-transparent rounded-full animate-spin mx-auto mb-2.5"></div>
+              <p className="text-xs font-bold text-slate-500">Discovering verified stays in {t(displayCityName)}...</p>
+            </div>
+          ) : displayedHotels.length === 0 ? (
+            <div className="card-white p-8 text-center space-y-3.5 border border-slate-200 rounded-2xl">
+              <Compass className="w-10 h-10 text-[#0284C7] mx-auto opacity-40 animate-spin" />
+              <h3 className="text-base font-black text-slate-900">No Stays Found in this Area</h3>
+              <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed font-medium">
+                We couldn't find any available properties matching your filters in this map section.
+                Try zooming out, dragging the map, or jump directly to one of these popular cities:
+              </p>
+              <div className="pt-1 flex flex-wrap justify-center gap-2">
+                {['Ahmedabad', 'Surat', 'Mumbai', 'Goa', 'Jaipur', 'Udaipur'].map((city) => (
+                  <button
+                    key={city}
+                    type="button"
+                    onClick={() => handleQuickCitySelect(city)}
+                    className="px-3 py-1 rounded-full text-xs font-extrabold bg-sky-50 text-sky-800 hover:bg-sky-100 border border-sky-200 transition-all cursor-pointer"
+                  >
+                    {city}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={handleResetFilters}
+                  className="btn-rose px-3.5 py-1 text-xs font-bold rounded-full cursor-pointer ml-1"
                 >
-                  <option value="recommended">{t('sort_recommended')}</option>
-                  <option value="price_low">{t('sort_price_low_high')}</option>
-                  <option value="price_high">{t('sort_price_high_low')}</option>
-                  <option value="rating">{t('sort_rating_high_low')}</option>
-                </select>
+                  Reset All Filters
+                </button>
               </div>
             </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
+              {displayedHotels.map((hotel) => {
+                const isHovered = hoveredHotelId === hotel.id;
+                const isSelected = selectedHotelId === hotel.id;
+                const price = hotel.starting_price || 2499;
+                const originalPrice = Math.round(price * 1.25);
+                const isGuestFavourite = Number(hotel.guest_rating) >= 4.7;
 
-          </div>
+                return (
+                  <div
+                    key={hotel.id}
+                    id={`hotel-card-${hotel.id}`}
+                    onMouseEnter={() => setHoveredHotelId(hotel.id)}
+                    onMouseLeave={() => setHoveredHotelId(null)}
+                    onClick={() => handleCardClick(hotel)}
+                    className={`group bg-white rounded-2xl overflow-hidden border transition-all duration-200 cursor-pointer flex flex-col justify-between ${
+                      isSelected
+                        ? 'border-[#0284C7] ring-2 ring-sky-500/30 shadow-lg'
+                        : isHovered
+                        ? 'border-slate-300 shadow-md -translate-y-0.5'
+                        : 'border-slate-200 hover:border-slate-300 hover:shadow-xs'
+                    }`}
+                  >
+                    {/* Compact Image Thumbnail */}
+                    <div className="relative h-44 sm:h-48 w-full bg-slate-100 overflow-hidden">
+                      <img
+                        src={hotel.primary_image || hotel.cover_image || (hotel.images && hotel.images[0]?.display_url) || 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80'}
+                        alt={hotel.name}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        loading="lazy"
+                      />
+
+                      {/* Top Left Badge: Guest Favourite or Star Rating */}
+                      <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+                        {isGuestFavourite ? (
+                          <span className="bg-white/95 backdrop-blur-xs text-slate-900 font-extrabold text-[10px] px-2 py-0.5 rounded-full shadow-sm border border-slate-200/80">
+                            Guest favourite
+                          </span>
+                        ) : hotel.star_rating ? (
+                          <span className="bg-slate-900/80 backdrop-blur-xs text-white font-extrabold text-[10px] px-2 py-0.5 rounded-full shadow-sm flex items-center gap-1 border border-white/20">
+                            <Star className="w-2.5 h-2.5 fill-amber-400 text-amber-400" />
+                            <span>{hotel.star_rating}★ Hotel</span>
+                          </span>
+                        ) : null}
+                      </div>
+
+                      {/* Top Right Wishlist Button */}
+                      <button
+                        type="button"
+                        onClick={(e) => handleToggleWishlist(e, hotel)}
+                        className={`absolute top-2.5 right-2.5 p-1.5 rounded-full backdrop-blur-md shadow-sm transition-all z-10 cursor-pointer ${
+                          userWishlist.includes(hotel.id)
+                            ? 'bg-rose-600 text-white hover:bg-rose-700 scale-105'
+                            : 'bg-slate-900/50 text-white hover:bg-rose-600'
+                        }`}
+                        title={userWishlist.includes(hotel.id) ? 'Remove from Wishlist' : 'Save to Wishlist'}
+                      >
+                        <Heart className={`w-3.5 h-3.5 ${userWishlist.includes(hotel.id) ? 'fill-current' : ''}`} />
+                      </button>
+
+                      {/* Bottom Left City Tag */}
+                      <div className="absolute bottom-2 left-2 bg-slate-900/75 backdrop-blur-xs text-white text-[9.5px] font-bold px-1.5 py-0.5 rounded flex items-center gap-1">
+                        <MapPin className="w-2.5 h-2.5 text-rose-400" />
+                        <span>{t(hotel.city || 'Prime Location')}</span>
+                      </div>
+
+                      {/* Bottom Right Distance Tag */}
+                      {hotel.distanceKm != null && (
+                        <div className="absolute bottom-2 right-2 bg-[#0284C7]/90 backdrop-blur-xs text-white text-[9.5px] font-black px-1.5 py-0.5 rounded flex items-center gap-1">
+                          <Navigation className="w-2.5 h-2.5 fill-current" />
+                          <span>{hotel.distanceKm} km</span>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Compact Card Content Details */}
+                    <div className="p-3 flex-1 flex flex-col justify-between space-y-2">
+                      <div>
+                        {/* Title & Star Rating Line */}
+                        <div className="flex items-start justify-between gap-1">
+                          <h3 className="font-extrabold text-xs sm:text-sm text-slate-900 group-hover:text-[#0284C7] transition-colors line-clamp-1">
+                            {t(hotel.name)}
+                          </h3>
+                          <div className="flex items-center gap-0.5 shrink-0 text-xs font-black text-slate-800">
+                            <Star className="w-3 h-3 fill-amber-400 text-amber-400 shrink-0" />
+                            <span>{hotel.guest_rating ? Number(hotel.guest_rating).toFixed(1) : (hotel.star_rating || 4.5)}</span>
+                            {hotel.reviews_count > 0 && (
+                              <span className="text-slate-400 text-[10px] font-medium">({hotel.reviews_count})</span>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Locality & Amenities info */}
+                        <p className="text-[11px] text-slate-500 font-medium line-clamp-1 mt-0.5">
+                          {hotel.address ? t(hotel.address) : (hotel.city ? `${t(hotel.city)}, India` : 'Verified Stay')}
+                        </p>
+                        <p className="text-[10px] text-slate-400 line-clamp-1 mt-0.5">
+                          {hotel.amenities && hotel.amenities.length > 0
+                            ? hotel.amenities.slice(0, 3).map(a => typeof a === 'string' ? a : a.name).join(' • ')
+                            : 'High-speed Wi-Fi • AC • Room Service'}
+                        </p>
+                      </div>
+
+                      {/* Price & Book Button */}
+                      <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                        <div>
+                          <div className="flex items-baseline gap-1">
+                            {originalPrice > price && (
+                              <span className="text-[10.5px] text-slate-400 line-through font-semibold">
+                                ₹{originalPrice.toLocaleString('en-IN')}
+                              </span>
+                            )}
+                            <span className="text-sm sm:text-base font-black text-slate-900">
+                              ₹{price.toLocaleString('en-IN')}
+                            </span>
+                            <span className="text-[10px] text-slate-500 font-medium">/ night</span>
+                          </div>
+                        </div>
+
+                        <Link
+                          to={`/hotels/${hotel.id}?check_in=${checkIn}&check_out=${checkOut}&rooms=${rooms}&guests=${guests}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="bg-[#0284C7] hover:bg-[#0369A1] text-white text-[10.5px] font-black py-1.5 px-3 rounded-xl transition-all shadow-2xs hover:shadow-sm cursor-pointer shrink-0"
+                        >
+                          {t('view_details')}
+                        </Link>
+                      </div>
+                    </div>
+
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Pagination Controls */}
+          {displayedHotels.length > 16 && (
+            <div className="pt-2 pb-6">
+              <Pagination
+                currentPage={currentPage}
+                totalPages={Math.ceil(displayedHotels.length / 16)}
+                onPageChange={(p) => setCurrentPage(p)}
+              />
+            </div>
+          )}
+
         </div>
 
-        {/* Hotel Cards List (Full Width) */}
-        {loading ? (
-          <div className="text-center py-20 card-white">
-            <div className="w-10 h-10 border-4 border-rose-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-            <p className="text-xs font-bold text-slate-500">Searching available hotels in {displayCityName}...</p>
-          </div>
-        ) : sortedHotels.length === 0 ? (
-          <div className="card-white p-12 text-center space-y-4">
-            <Hotel className="w-12 h-12 text-rose-600 mx-auto opacity-50" />
-            <h3 className="text-lg font-black text-slate-900">No Hotels Found for "{displayCityName}"</h3>
-            <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
-              We couldn't find any properties matching your current filter criteria in {displayCityName}. Try clearing filters or exploring another destination!
-            </p>
-            <div className="pt-2 flex flex-wrap justify-center gap-2">
-              <button
-                onClick={handleResetFilters}
-                className="btn-rose px-5 py-2.5 text-xs font-extrabold uppercase rounded-xl"
-              >
-                {t('clear_filters')}
-              </button>
-              <button
-                onClick={() => handleQuickCitySelect('')}
-                className="btn-secondary px-5 py-2.5 text-xs font-extrabold uppercase rounded-xl"
-              >
-                {t('view_all_hotels')}
-              </button>
-            </div>
-          </div>
-        ) : viewMode === 'map' ? (
-          /* Interactive Map View with Airbnb Price Badges */
-          <div className="space-y-4">
+        {/* RIGHT 40% COLUMN: 100% FIXED INTERACTIVE MAP (Completely Stationary, Zero Reflexion) */}
+        <div className={`w-full ${mobileViewMode === 'list' ? 'hidden lg:block' : 'block'} lg:w-[40%] xl:w-[38%] h-full p-3 sm:p-4 pl-0 shrink-0 overflow-hidden`}>
+          <div className="w-full h-full rounded-2xl overflow-hidden shadow-md border border-slate-200/90 relative bg-slate-100">
             <HotelMapView
-              hotels={sortedHotels}
+              allHotels={allHotelsPool}
+              hotels={displayedHotels}
               checkIn={checkIn}
               checkOut={checkOut}
               rooms={rooms}
@@ -786,139 +872,40 @@ const HotelSearch = () => {
               userWishlist={userWishlist}
               onToggleWishlist={handleToggleWishlist}
               activeCity={displayCityName}
+              hoveredHotelId={hoveredHotelId}
+              selectedHotelId={selectedHotelId}
+              onSelectHotel={handleMarkerSelect}
+              onBoundsChange={handleMapBoundsChange}
+              focusedHotelCoords={focusedHotelCoords}
+              className="w-full h-full"
             />
           </div>
-        ) : (
-          <div className="space-y-6">
-            {sortedHotels.slice((currentPage - 1) * 10, currentPage * 10).map((hotel) => (
-              <div key={hotel.id} className="card-white overflow-hidden flex flex-col md:flex-row group border border-slate-200 hover:shadow-xl transition-all duration-300 rounded-3xl">
-
-                {/* Hotel Cover Image & Frosted Glass Badges */}
-                <div className="w-full md:w-80 h-56 md:h-[230px] relative bg-slate-200 shrink-0 overflow-hidden">
-                  <img
-                    src={hotel.primary_image || 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80'}
-                    alt={hotel.name}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
-                  {/* Star Rating Frosted Glass Pill */}
-                  <div className="absolute top-3 left-3 glass-pill text-white text-[11px] font-black px-3 py-1 rounded-full shadow-lg border border-white/30 flex items-center gap-1.5">
-                    <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400 shrink-0" />
-                    <span>{hotel.star_rating || 5}-Star Luxury</span>
-                  </div>
-
-
-
-                  {/* Wishlist Heart Button */}
-                  <button
-                    type="button"
-                    onClick={(e) => handleToggleWishlist(e, hotel)}
-                    className={`absolute top-3 right-3 p-2.5 rounded-full backdrop-blur-md shadow-lg transition-all duration-300 z-10 cursor-pointer ${userWishlist.includes(hotel.id)
-                      ? 'bg-rose-600 text-white hover:bg-rose-700 scale-105'
-                      : 'bg-slate-900/60 text-white hover:bg-rose-600 hover:text-white'
-                      }`}
-                    title={userWishlist.includes(hotel.id) ? 'Remove from Wishlist' : 'Save to Wishlist'}
-                  >
-                    <Heart className={`w-4 h-4 ${userWishlist.includes(hotel.id) ? 'fill-current' : ''}`} />
-                  </button>
-                </div>
-
-                {/* Info Body */}
-                <div className="p-5 flex-1 flex flex-col justify-between space-y-3">
-
-                  <div className="space-y-2">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <h3 className="text-xl font-black text-slate-900 group-hover:text-rose-600 transition-colors">
-                          {hotel.name}
-                        </h3>
-                        <p className="text-xs font-bold text-slate-500 flex items-center gap-1 mt-1">
-                          <MapPin className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-                          {hotel.address}, {hotel.city}, {hotel.state}
-                        </p>
-                      </div>
-
-                      {hotel.reviews_count > 0 && hotel.guest_rating ? (
-                        <div className="flex items-center gap-2.5 bg-slate-50 border border-slate-200/90 px-3 py-1.5 rounded-2xl shrink-0 shadow-2xs">
-                          <div className="text-right">
-                            <span className="text-xs font-black text-slate-900 block leading-tight">
-                              {getRatingLabel(hotel.guest_rating)}
-                            </span>
-                            <span className="text-[10px] text-slate-500 font-semibold block">
-                              {hotel.reviews_count} {hotel.reviews_count === 1 ? 'review' : 'reviews'}
-                            </span>
-                          </div>
-                          <div className="bg-emerald-600 text-white font-black text-xs px-2.5 py-1 rounded-xl flex items-center gap-1 shadow-sm">
-                            <Star className="w-3.5 h-3.5 fill-amber-300 text-amber-300 shrink-0" />
-                            <span>{Number(hotel.guest_rating).toFixed(1)}</span>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="flex items-center gap-2 bg-amber-50/80 border border-amber-200 px-3 py-1.5 rounded-2xl shrink-0">
-                          <div className="text-right">
-                            <span className="text-xs font-black text-amber-900 block leading-tight">Newly Listed</span>
-                            <span className="text-[10px] text-amber-700 font-semibold block">0 reviews</span>
-                          </div>
-                          <div className="bg-amber-500 text-white font-black text-xs px-2.5 py-1 rounded-xl flex items-center gap-1 shadow-sm">
-                            <Sparkles className="w-3.5 h-3.5 text-white shrink-0" />
-                            <span>New</span>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-
-                    <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed font-normal">
-                      {hotel.description || 'Experience world-class hospitality, fine dining, and prime city locations.'}
-                    </p>
-                  </div>
-
-                  {/* Amenities Pills */}
-                  <div className="flex flex-wrap gap-2">
-                    {hotel.amenities && hotel.amenities.slice(0, 4).map((a) => (
-                      <span key={a.id || a.name} className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-800 border border-rose-100 text-[11px] font-bold">
-                        {a.name}
-                      </span>
-                    ))}
-                  </div>
-
-                  {/* Pricing & View Rooms CTA */}
-                  <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                    <div>
-                      <p className="text-[11px] text-slate-400 font-bold uppercase tracking-wider">{t('price_from')}</p>
-                      <div className="flex items-baseline gap-1">
-                        <span className="text-2xl font-black text-rose-600">₹{(hotel.starting_price || 2500).toLocaleString()}</span>
-                        <span className="text-xs text-slate-500 font-bold">/ {t('night')}</span>
-                      </div>
-                    </div>
-
-                    <Link
-                      to={`/hotels/${hotel.id}?check_in=${checkIn}&check_out=${checkOut}&rooms=${rooms}&guests=${guests}`}
-                      className="btn-rose w-full sm:w-auto py-2.5 sm:py-3 px-5 sm:px-6 text-xs uppercase tracking-wider font-extrabold shadow-md shadow-rose-600/25 justify-center text-center"
-                    >
-                      {t('view_details')}
-                    </Link>
-                  </div>
-
-                </div>
-
-              </div>
-            ))}
-            <Pagination
-              currentPage={currentPage}
-              totalItems={sortedHotels.length}
-              itemsPerPage={10}
-              onPageChange={(p) => {
-                setCurrentPage(p);
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              color="rose"
-            />
-          </div>
-        )}
+        </div>
 
       </div>
 
+      {/* MOBILE FLOATING TOGGLE BUTTON: [ 🗺️ Show Map ] / [ 📋 Show List ] */}
+      <div className="lg:hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50">
+        <button
+          type="button"
+          onClick={() => setMobileViewMode(mobileViewMode === 'list' ? 'map' : 'list')}
+          className="bg-slate-900 hover:bg-slate-800 text-white font-black text-xs px-5 py-2.5 rounded-full shadow-2xl flex items-center gap-2 active:scale-95 transition-all border border-slate-700 cursor-pointer"
+        >
+          {mobileViewMode === 'list' ? (
+            <>
+              <Map className="w-4 h-4 text-sky-400" />
+              <span>Show Map</span>
+            </>
+          ) : (
+            <>
+              <LayoutGrid className="w-4 h-4 text-sky-400" />
+              <span>Show List</span>
+            </>
+          )}
+        </button>
+      </div>
 
-      {/* FILTER SLIDE-OVER MODAL DRAWER */}
+      {/* FILTER DRAWER MODAL */}
       {showFilterModal && (
         <div className="fixed inset-0 z-[999] bg-slate-950/60 backdrop-blur-xs flex justify-end animate-fade-in">
           <div className="bg-white w-full max-w-md h-full shadow-2xl flex flex-col justify-between border-l border-slate-200 animate-slide-left">
@@ -926,10 +913,10 @@ const HotelSearch = () => {
             {/* Modal Header */}
             <div className="p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
               <div className="flex items-center gap-2">
-                <SlidersHorizontal className="w-5 h-5 text-rose-600" />
+                <SlidersHorizontal className="w-5 h-5 text-[#0284C7]" />
                 <h3 className="text-base font-black text-slate-900">{t('filters')}</h3>
                 {activeFiltersCount > 0 && (
-                  <span className="w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center">
+                  <span className="w-5 h-5 rounded-full bg-[#0284C7] text-white text-[10px] font-black flex items-center justify-center">
                     {activeFiltersCount}
                   </span>
                 )}
@@ -949,33 +936,30 @@ const HotelSearch = () => {
               {/* 1. Destination Search Box */}
               <div className="space-y-2">
                 <label className="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
-                  <MapPin className="w-4 h-4 text-rose-600" /> {t('location')}
+                  <MapPin className="w-4 h-4 text-[#0284C7]" /> {t('location')}
                 </label>
-                <form onSubmit={(e) => { handleCitySearchSubmit(e); }} className="flex gap-2 items-center">
+                <form onSubmit={(e) => { e.preventDefault(); handleCitySearchSubmit(e); }} className="flex gap-2 items-center">
                   <div className="relative flex-1">
                     <input
                       type="text"
                       value={searchCityInput}
                       onChange={(e) => setSearchCityInput(e.target.value)}
                       placeholder={t('search_destinations')}
-                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-rose-600 focus:bg-white pr-9"
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#0284C7] focus:bg-white pr-9"
                     />
                     <div className="absolute right-1 top-1/2 -translate-y-1/2">
                       <VoiceSearchButton
                         onTranscript={(spoken) => setSearchCityInput(spoken)}
                         onSearch={(spoken) => {
                           setSearchCityInput(spoken);
-                          const newParams = new URLSearchParams(searchParams);
-                          if (spoken.trim()) newParams.set('city', spoken.trim());
-                          else newParams.delete('city');
-                          setSearchParams(newParams);
+                          handleQuickCitySelect(spoken);
                         }}
                       />
                     </div>
                   </div>
                   <button
                     type="submit"
-                    className="btn-rose px-4 py-2.5 text-xs font-bold rounded-xl shrink-0"
+                    className="bg-[#0284C7] hover:bg-[#0369A1] text-white px-4 py-2.5 text-xs font-bold rounded-xl shrink-0 cursor-pointer"
                   >
                     <Search className="w-4 h-4 stroke-[3]" />
                   </button>
@@ -989,18 +973,21 @@ const HotelSearch = () => {
                 </span>
                 <div className="flex flex-wrap gap-1.5">
                   {quickCities.map((cityObj) => {
-                    const isSelected = (searchParams.get('city') || '') === cityObj.value;
+                    const isSelected = displayCityName.toLowerCase() === cityObj.value.toLowerCase();
                     return (
                       <button
                         key={cityObj.name}
                         type="button"
-                        onClick={() => handleQuickCitySelect(cityObj.value)}
-                        className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${isSelected
-                          ? 'bg-rose-600 text-white shadow-sm font-black'
-                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                          }`}
+                        onClick={() => {
+                          handleQuickCitySelect(cityObj.value);
+                        }}
+                        className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                          isSelected
+                            ? 'bg-[#0284C7] text-white shadow-sm font-black'
+                            : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                        }`}
                       >
-                        {cityObj.name}
+                        {t(cityObj.name)}
                       </button>
                     );
                   })}
@@ -1011,7 +998,7 @@ const HotelSearch = () => {
               <div className="space-y-2 pt-4 border-t border-slate-100">
                 <div className="flex items-center justify-between text-xs font-black">
                   <span className="text-slate-800 uppercase tracking-wider text-xs">{t('price_range')}</span>
-                  <span className="text-rose-600 font-extrabold text-sm">₹{priceMax.toLocaleString()}</span>
+                  <span className="text-[#0284C7] font-extrabold text-sm">₹{priceMax.toLocaleString()}</span>
                 </div>
                 <input
                   type="range"
@@ -1019,8 +1006,8 @@ const HotelSearch = () => {
                   max="15000"
                   step="500"
                   value={priceMax}
-                  onChange={(e) => setPriceMax(parseInt(e.target.value))}
-                  className="w-full accent-rose-600 cursor-pointer"
+                  onChange={(e) => setPriceMax(parseInt(e.target.value, 10))}
+                  className="w-full accent-[#0284C7] cursor-pointer"
                 />
                 <div className="flex justify-between text-xs font-bold text-slate-400">
                   <span>₹1,000</span>
@@ -1041,7 +1028,7 @@ const HotelSearch = () => {
                           type="checkbox"
                           checked={selectedStars.includes(star)}
                           onChange={() => handleStarToggle(star)}
-                          className="w-4 h-4 text-rose-600 rounded border-slate-300 focus:ring-rose-500 accent-rose-600 cursor-pointer"
+                          className="w-4 h-4 text-[#0284C7] rounded border-slate-300 focus:ring-[#0284C7] accent-[#0284C7] cursor-pointer"
                         />
                         <span>{star} Star Luxury</span>
                       </div>
@@ -1066,7 +1053,7 @@ const HotelSearch = () => {
                       type="checkbox"
                       checked={freeCancellation}
                       onChange={(e) => setFreeCancellation(e.target.checked)}
-                      className="w-4 h-4 text-rose-600 rounded border-slate-300 focus:ring-rose-500 accent-rose-600 cursor-pointer"
+                      className="w-4 h-4 text-[#0284C7] rounded border-slate-300 focus:ring-[#0284C7] accent-[#0284C7] cursor-pointer"
                     />
                     <span className="flex items-center gap-1.5 text-slate-800 font-bold">
                       <CheckCircle2 className="w-4 h-4 text-emerald-600" /> {t('free_cancellation')}
@@ -1078,7 +1065,7 @@ const HotelSearch = () => {
                       type="checkbox"
                       checked={breakfastIncluded}
                       onChange={(e) => setBreakfastIncluded(e.target.checked)}
-                      className="w-4 h-4 text-rose-600 rounded border-slate-300 focus:ring-rose-500 accent-rose-600 cursor-pointer"
+                      className="w-4 h-4 text-[#0284C7] rounded border-slate-300 focus:ring-[#0284C7] accent-[#0284C7] cursor-pointer"
                     />
                     <span className="flex items-center gap-1.5 text-slate-800 font-bold">
                       <Utensils className="w-4 h-4 text-amber-600" /> {t('breakfast_included')}
@@ -1099,9 +1086,9 @@ const HotelSearch = () => {
                         type="checkbox"
                         checked={selectedAmenities.includes(amenity)}
                         onChange={() => handleAmenityToggle(amenity)}
-                        className="w-4 h-4 text-rose-600 rounded border-slate-300 focus:ring-rose-500 accent-rose-600 cursor-pointer"
+                        className="w-4 h-4 text-[#0284C7] rounded border-slate-300 focus:ring-[#0284C7] accent-[#0284C7] cursor-pointer"
                       />
-                      <span className="truncate">{amenity}</span>
+                      <span className="truncate">{t(amenity)}</span>
                     </label>
                   ))}
                 </div>
@@ -1121,7 +1108,7 @@ const HotelSearch = () => {
               <button
                 type="button"
                 onClick={() => setShowFilterModal(false)}
-                className="btn-rose py-3 px-6 text-xs uppercase font-black rounded-xl shadow-md flex-grow text-center cursor-pointer"
+                className="bg-[#0284C7] hover:bg-[#0369A1] text-white py-3 px-6 text-xs uppercase font-black rounded-xl shadow-md flex-grow text-center cursor-pointer transition-all"
               >
                 {t('apply_filters')}
               </button>

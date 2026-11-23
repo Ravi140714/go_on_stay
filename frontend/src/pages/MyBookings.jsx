@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import api from '../services/api';
 import { bookingService, reviewService } from '../services';
+import { adminRefundService } from '../services/admin/adminRefundService';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { formatDisplayDate } from '../utils/dateUtils';
@@ -57,13 +58,85 @@ const maskBankAcc = (acc) => {
   return 'XXXXXX' + clean.slice(-4);
 };
 
-const getOwnerApproval = (bookingOrId) => {
+export const getOwnerApproval = (bookingOrId) => {
   if (!bookingOrId) return null;
   if (typeof bookingOrId === 'object') {
     const oStatus = bookingOrId.owner_approval_status || bookingOrId.cancellation_breakdown?.owner_approval?.status;
     if (oStatus) return { status: String(oStatus).toUpperCase() };
   }
   return null;
+};
+
+export const resolveBookingCancellationState = (b) => {
+  if (!b) return { status: 'CONFIRMED', label: 'CONFIRMED', color: 'bg-teal-50 text-teal-800 border-teal-200' };
+
+  const bStatus = (b.booking_status || b.status || '').toUpperCase();
+  const pStatus = (b.payment_status || '').toUpperCase();
+  const rStatus = (b.refund_status || '').toUpperCase();
+  const cStatus = (b.cancellation_status || '').toUpperCase();
+
+  // 1. REFUNDED (Successful refund confirmed & disbursed)
+  if (bStatus === 'REFUNDED' || pStatus === 'REFUNDED' || rStatus === 'REFUNDED' || rStatus === 'PROCESSED') {
+    return {
+      status: 'REFUNDED',
+      label: 'REFUNDED',
+      color: 'bg-emerald-50 text-emerald-800 border-emerald-300',
+      isRefunded: true
+    };
+  }
+
+  // 2. REFUND_FAILED (Refund processing failed)
+  if (bStatus === 'REFUND_FAILED' || pStatus === 'REFUND_FAILED' || rStatus === 'REFUND_FAILED' || rStatus === 'FAILED') {
+    return {
+      status: 'REFUND_FAILED',
+      label: 'REFUND_FAILED',
+      color: 'bg-rose-50 text-rose-800 border-rose-300',
+      isFailed: true
+    };
+  }
+
+  // 3. REFUND_PROCESSING
+  if (pStatus === 'REFUND_PROCESSING' || rStatus === 'PROCESSING' || rStatus === 'REFUND_PROCESSING') {
+    return {
+      status: 'REFUND_PROCESSING',
+      label: 'REFUND PROCESSING',
+      color: 'bg-purple-50 text-purple-800 border-purple-200',
+      isProcessing: true
+    };
+  }
+
+  // 4. CANCELLED (Room Reservation Released, Sent to Admin for Refund Review)
+  const isCancelled =
+    bStatus === 'CANCELLED' ||
+    cStatus === 'CANCELLED' ||
+    bStatus === 'CANCEL_REQUESTED' ||
+    cStatus === 'CANCEL_REQUESTED' ||
+    bStatus === 'OWNER_APPROVED' ||
+    cStatus === 'OWNER_APPROVED' ||
+    pStatus === 'REFUND_PENDING' ||
+    Boolean(b.cancellation_reason || b.cancellation_breakdown);
+
+  if (isCancelled) {
+    return {
+      status: 'CANCELLED',
+      label: 'CANCELLED',
+      color: 'bg-rose-50 text-rose-800 border-rose-300',
+      isCancelled: true,
+      isPendingRefund: pStatus === 'REFUND_PENDING' || !rStatus
+    };
+  }
+
+  // Normal stay statuses
+  if (bStatus === 'CHECKED_IN') return { status: 'CHECKED_IN', label: 'CHECKED IN', color: 'bg-blue-50 text-blue-800 border-blue-200' };
+  if (bStatus === 'COMPLETED' || bStatus === 'CHECKED_OUT') return { status: 'COMPLETED', label: 'COMPLETED', color: 'bg-emerald-50 text-emerald-800 border-emerald-200' };
+  if (bStatus === 'NO_SHOW') return { status: 'NO_SHOW', label: 'NO SHOW', color: 'bg-slate-100 text-slate-700 border-slate-200' };
+  if (bStatus === 'PENDING_PAYMENT') return { status: 'PENDING_PAYMENT', label: 'PENDING PAYMENT', color: 'bg-amber-50 text-amber-800 border-amber-200' };
+
+  return {
+    status: bStatus || 'CONFIRMED',
+    label: bStatus || 'CONFIRMED',
+    color: 'bg-teal-50 text-teal-800 border-teal-200'
+  };
 };
 
 const MyBookings = () => {
@@ -96,6 +169,20 @@ const MyBookings = () => {
 
   useEffect(() => {
     fetchMyBookings();
+
+    const handleRealtimeSync = () => {
+      fetchMyBookings();
+    };
+
+    window.addEventListener('booking:refunded', handleRealtimeSync);
+    window.addEventListener('cancellation:updated', handleRealtimeSync);
+    window.addEventListener('storage', handleRealtimeSync);
+
+    return () => {
+      window.removeEventListener('booking:refunded', handleRealtimeSync);
+      window.removeEventListener('cancellation:updated', handleRealtimeSync);
+      window.removeEventListener('storage', handleRealtimeSync);
+    };
   }, []);
 
   const fetchMyBookings = async () => {
@@ -131,37 +218,83 @@ const MyBookings = () => {
           if (p) {
             const bStatus = (b.booking_status || '').toUpperCase();
             const pStatus = (b.payment_status || '').toUpperCase();
-            if (bStatus !== 'CANCELLED' && bStatus !== 'REFUNDED' && pStatus !== 'REFUNDED') {
+            const isFullyRefunded = bStatus === 'REFUNDED' || pStatus === 'REFUNDED' || p.status === 'REFUNDED' || p.refund_status === 'REFUNDED';
+
+            if (isFullyRefunded) {
               return {
                 ...b,
-                booking_status: p.booking_status || 'CANCEL_REQUESTED',
-                cancellation_status: p.cancellation_status || 'CANCEL_REQUESTED',
-                payment_status: p.payment_status || b.payment_status,
-                owner_approval_status: p.owner_approval_status || 'PENDING',
-                refundable_amount: p.refundable_amount || b.refundable_amount,
+                booking_status: 'REFUNDED',
+                payment_status: 'REFUNDED',
+                refund_status: 'REFUNDED',
+                cancellation_status: 'REFUNDED',
+                refund_arn: p.refund_arn || b.refund_arn || b.razorpay_refund_id,
+                refundable_amount: p.refundable_amount || b.refundable_amount || b.refund_amount,
                 cancellation_charge: p.cancellation_charge || b.cancellation_charge,
-                cancellation_fee_percentage: p.cancellation_fee_percentage || b.cancellation_fee_percentage,
-                cancellation_reason: p.cancellation_reason || b.cancellation_reason,
-                cancellation_breakdown: {
-                  ...(b.cancellation_breakdown || {}),
-                  owner_approval: { status: p.owner_approval_status || 'PENDING' }
-                }
-              };
-            } else if (p.owner_approval_status) {
-              return {
-                ...b,
-                owner_approval_status: p.owner_approval_status,
-                cancellation_breakdown: {
-                  ...(b.cancellation_breakdown || {}),
-                  owner_approval: { status: p.owner_approval_status }
-                }
+                refunded_at: p.refunded_at || b.refunded_at || b.updated_at
               };
             }
+            return {
+              ...b,
+              booking_status: p.booking_status || b.booking_status,
+              cancellation_status: p.cancellation_status || b.cancellation_status || 'CANCEL_REQUESTED',
+              payment_status: p.payment_status || b.payment_status,
+              owner_approval_status: p.owner_approval_status || b.owner_approval_status || 'PENDING',
+              refundable_amount: p.refundable_amount || b.refundable_amount,
+              cancellation_charge: p.cancellation_charge || b.cancellation_charge,
+              cancellation_fee_percentage: p.cancellation_fee_percentage || b.cancellation_fee_percentage,
+              cancellation_reason: p.cancellation_reason || b.cancellation_reason,
+              rejection_reason: p.rejection_reason || b.rejection_reason,
+              cancellation_breakdown: {
+                ...(b.cancellation_breakdown || {}),
+                owner_approval: { 
+                  status: p.owner_approval_status || b.cancellation_breakdown?.owner_approval?.status || 'PENDING',
+                  reason: p.rejection_reason || b.cancellation_breakdown?.owner_approval?.reason || ''
+                }
+              }
+            };
           }
           return b;
         });
 
       setBookings(mergedList);
+
+      // Asynchronously synchronize live gateway refund status from backend for active refund candidates
+      (async () => {
+        try {
+          const candidates = mergedList.filter(item => {
+            const s = (item.booking_status || item.status || '').toUpperCase();
+            const p = (item.payment_status || '').toUpperCase();
+            return s === 'REFUNDED' || p === 'REFUNDED' || s === 'CANCELLED' || p === 'REFUND_PENDING';
+          });
+
+          for (const cand of candidates.slice(0, 5)) {
+            const cleanId = String(cand.booking_id || cand.id).replace(/^#/, '');
+            try {
+              const liveStatus = await adminRefundService.getRefundStatus(cleanId);
+              if (liveStatus && (liveStatus.status === 'PROCESSED' || liveStatus.status === 'REFUNDED')) {
+                setBookings(prev => prev.map(item => {
+                  if (String(item.id) === String(cand.id) || String(item.booking_id) === String(cand.booking_id)) {
+                    return {
+                      ...item,
+                      booking_status: 'REFUNDED',
+                      payment_status: 'REFUNDED',
+                      refund_status: 'REFUNDED',
+                      refund_arn: liveStatus.refund_id || liveStatus.payout_id || item.refund_arn,
+                      refund_amount: liveStatus.amount || item.refundable_amount,
+                      refunded_at: liveStatus.processed_at || item.refunded_at
+                    };
+                  }
+                  return item;
+                }));
+              }
+            } catch (syncErr) {
+              // Ignore single sync error
+            }
+          }
+        } catch (e) {
+          // Ignore background sync errors
+        }
+      })();
     } catch (err) {
       console.error('Failed to load trips:', err);
       if (err.response?.status === 401) {
@@ -267,18 +400,13 @@ const MyBookings = () => {
         if (isMatch) {
           return {
             ...b,
-            booking_status: 'CANCEL_REQUESTED',
-            cancellation_status: 'CANCEL_REQUESTED',
-            payment_status: b.payment_status,
-            owner_approval_status: 'PENDING',
+            booking_status: 'CANCELLED',
+            cancellation_status: 'CANCELLED',
+            payment_status: 'REFUND_PENDING',
             refundable_amount: refundAmount,
             cancellation_charge: cancellationCharge,
             cancellation_fee_percentage: cancellationFeePct,
             cancellation_reason: finalReason,
-            cancellation_breakdown: {
-              ...(b.cancellation_breakdown || {}),
-              owner_approval: { status: 'PENDING' }
-            }
           };
         }
         return b;
@@ -309,7 +437,7 @@ const MyBookings = () => {
         console.warn('Cancellation backend call note:', lastErr);
       }
 
-      showToast(`🎉 Cancellation requested! Sent to Hotel Owner for approval. Refund due: ₹${refundAmount} (will be refunded to original payment method).`, 'success');
+      showToast(`🎉 Booking cancelled successfully! Room reservation released. Refund due: ₹${refundAmount} forwarded directly to Super Admin for disbursal.`, 'success');
       
       setCancelModalBooking(null);
       await fetchMyBookings();
@@ -360,55 +488,43 @@ const MyBookings = () => {
   const canCancelBooking = (b) => {
     if (!b) return false;
     const todayStr = new Date().toISOString().split('T')[0];
-    const bStatus = (b.booking_status || b.status || '').toUpperCase();
-    const cStatus = (b.cancellation_status || '').toUpperCase();
-    const oStatus = (b.owner_approval_status || b.cancellation_breakdown?.owner_approval?.status || '').toUpperCase();
+    const state = resolveBookingCancellationState(b);
 
-    if ([
-      'CHECKED_OUT', 'COMPLETED', 'CHECKED_IN', 'CANCELLED', 'REFUNDED',
-      'CANCEL_REQUESTED', 'CANCELLATION_REQUESTED', 'OWNER_APPROVED',
-      'REFUND_PENDING', 'REFUND_PROCESSING'
-    ].includes(bStatus) ||
-    [
-      'CANCEL_REQUESTED', 'CANCELLATION_REQUESTED', 'OWNER_APPROVED',
-      'REFUND_PENDING', 'REFUND_PROCESSING'
-    ].includes(cStatus) ||
-    oStatus === 'APPROVED' || oStatus === 'PENDING') {
+    // If already in any cancellation stage or completed/refunded, cannot request cancel again
+    if (state.isRefunded || state.isCancelled || state.isProcessing) {
+      return false;
+    }
+    const bStatus = (b.booking_status || b.status || '').toUpperCase();
+    if (['CHECKED_OUT', 'COMPLETED', 'CHECKED_IN', 'REFUNDED', 'CANCELLED'].includes(bStatus)) {
       return false;
     }
     if (b.check_out && b.check_out <= todayStr) {
       return false;
     }
-    return bStatus === 'CONFIRMED' || bStatus === 'PENDING_PAYMENT' || bStatus === 'OWNER_REJECTED' || oStatus === 'REJECTED';
+    return bStatus === 'CONFIRMED' || bStatus === 'PENDING_PAYMENT';
   };
 
   const filteredBookings = bookings.filter((b) => {
     if (!b) return false;
+    const state = resolveBookingCancellationState(b);
     const bStatus = (b.booking_status || b.status || '').toUpperCase();
-    const pStatus = (b.payment_status || '').toUpperCase();
-    const rStatus = (b.refund_status || '').toUpperCase();
-    const cStatus = (b.cancellation_status || '').toUpperCase();
 
-    if (activeTab === 'CONFIRMED') return bStatus === 'CONFIRMED' || bStatus === 'CHECKED_IN';
+    if (activeTab === 'CONFIRMED') {
+      return (
+        (bStatus === 'CONFIRMED' || bStatus === 'CHECKED_IN') && !state.isCancelled && !state.isRefunded
+      );
+    }
     if (activeTab === 'CANCELLED') {
       return (
-        bStatus === 'CANCELLED' ||
-        bStatus === 'REFUNDED' ||
-        bStatus === 'CANCEL_REQUESTED' ||
-        bStatus === 'CANCELLATION_REQUESTED' ||
-        bStatus === 'OWNER_APPROVED' ||
-        bStatus === 'OWNER_REJECTED' ||
-        cStatus === 'CANCEL_REQUESTED' ||
-        cStatus === 'CANCELLATION_REQUESTED' ||
-        cStatus === 'OWNER_APPROVED' ||
-        cStatus === 'OWNER_REJECTED' ||
-        pStatus === 'REFUND_PENDING' ||
-        pStatus === 'REFUNDED' ||
-        rStatus === 'REFUNDED'
+        state.isCancelled ||
+        state.isRefunded ||
+        state.isFailed ||
+        state.isProcessing ||
+        bStatus === 'CANCELLED'
       );
     }
     if (activeTab === 'COMPLETED') return bStatus === 'COMPLETED' || bStatus === 'CHECKED_OUT';
-    return true;
+    return true; // 'ALL'
   });
 
   return (
@@ -481,10 +597,10 @@ const MyBookings = () => {
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <h3 className="text-xl font-black text-slate-900">{b.hotel_details?.name}</h3>
+                        <h3 className="text-xl font-black text-slate-900">{t(b.hotel_details?.name)}</h3>
                         <p className="text-xs font-bold text-slate-500 flex items-center gap-1">
                           <MapPin className="w-3.5 h-3.5 text-teal-600 shrink-0" />
-                          {b.hotel_details?.address}, {b.hotel_details?.city}
+                          {b.hotel_details?.address ? t(b.hotel_details?.address) : ''}{b.hotel_details?.city ? `, ${t(b.hotel_details?.city)}` : ''}
                         </p>
                       </div>
 
@@ -496,27 +612,9 @@ const MyBookings = () => {
                           </div>
                         )}
                         {(() => {
-                          const bStatus = (b.booking_status || b.status || '').toUpperCase();
-                          const pStatus = (b.payment_status || '').toUpperCase();
-                          const rStatus = (b.refund_status || '').toUpperCase();
-                          const cStatus = (b.cancellation_status || '').toUpperCase();
-                          const oStatus = (b.owner_approval_status || b.cancellation_breakdown?.owner_approval?.status || '').toUpperCase();
+                          const state = resolveBookingCancellationState(b);
 
-                          const isRefunded = bStatus === 'REFUNDED' || pStatus === 'REFUNDED' || rStatus === 'REFUNDED';
-                          const isFailed = bStatus === 'REFUND_FAILED' || pStatus === 'REFUND_FAILED' || rStatus === 'REFUND_FAILED' || rStatus === 'FAILED';
-                          const isProcessing = pStatus === 'REFUND_PROCESSING' || rStatus === 'PROCESSING' || rStatus === 'REFUND_PROCESSING';
-                          const isRejected = bStatus === 'OWNER_REJECTED' || cStatus === 'OWNER_REJECTED' || oStatus === 'REJECTED';
-                          const isApproved = !isRefunded && !isFailed && !isProcessing && (bStatus === 'OWNER_APPROVED' || cStatus === 'OWNER_APPROVED' || oStatus === 'APPROVED');
-                          const isRefundPending = !isRefunded && !isFailed && !isProcessing && (pStatus === 'REFUND_PENDING' || rStatus === 'REFUND_PENDING' || rStatus === 'PENDING');
-                          const isCancelRequested = !isRefunded && !isFailed && !isApproved && !isRejected && !isRefundPending && (
-                            bStatus === 'CANCEL_REQUESTED' ||
-                            bStatus === 'CANCELLATION_REQUESTED' ||
-                            cStatus === 'CANCEL_REQUESTED' ||
-                            cStatus === 'CANCELLATION_REQUESTED' ||
-                            (oStatus === 'PENDING' && (b.cancellation_reason || b.cancellation_breakdown))
-                          );
-
-                          if (isRefunded) {
+                          if (state.isRefunded) {
                             return (
                               <span className="badge bg-emerald-50 text-emerald-800 border border-emerald-300 font-black inline-flex items-center gap-1">
                                 <CheckCircle className="w-3 h-3 text-emerald-600" /> REFUNDED
@@ -524,7 +622,7 @@ const MyBookings = () => {
                             );
                           }
 
-                          if (isFailed) {
+                          if (state.isFailed) {
                             return (
                               <span className="badge bg-rose-50 text-rose-800 border border-rose-300 font-black inline-flex items-center gap-1">
                                 <AlertTriangle className="w-3 h-3 text-rose-600" /> REFUND_FAILED
@@ -532,7 +630,7 @@ const MyBookings = () => {
                             );
                           }
 
-                          if (isProcessing) {
+                          if (state.isProcessing) {
                             return (
                               <span className="badge bg-purple-50 text-purple-800 border border-purple-200 font-black inline-flex items-center gap-1">
                                 <RefreshCw className="w-3 h-3 text-purple-600 animate-spin" /> REFUND PROCESSING
@@ -540,73 +638,17 @@ const MyBookings = () => {
                             );
                           }
 
-                          if (isApproved) {
-                            return (
-                              <span className="badge bg-sky-50 text-sky-800 border border-sky-300 font-black inline-flex items-center gap-1">
-                                <CheckCircle className="w-3 h-3 text-sky-600" /> OWNER_APPROVED
-                              </span>
-                            );
-                          }
-
-                          if (isRejected) {
+                          if (state.isCancelled) {
                             return (
                               <span className="badge bg-rose-50 text-rose-800 border border-rose-300 font-black inline-flex items-center gap-1">
-                                <XCircle className="w-3 h-3 text-rose-600" /> OWNER_REJECTED
-                              </span>
-                            );
-                          }
-
-                          if (isCancelRequested) {
-                            return (
-                              <span className="badge bg-amber-50 text-amber-900 border border-amber-300 font-black inline-flex items-center gap-1">
-                                <Clock className="w-3 h-3 text-amber-600" /> CANCEL_REQUESTED
-                              </span>
-                            );
-                          }
-
-                          if (isRefundPending) {
-                            return (
-                              <span className="badge bg-indigo-50 text-indigo-800 border border-indigo-300 font-black inline-flex items-center gap-1">
-                                <Clock className="w-3 h-3 text-indigo-600" /> REFUND_PENDING
-                              </span>
-                            );
-                          }
-
-                          if (bStatus === 'CONFIRMED') {
-                            return (
-                              <span className="badge bg-teal-50 text-teal-800 border border-teal-200">
-                                CONFIRMED
-                              </span>
-                            );
-                          }
-
-                          if (bStatus === 'CHECKED_IN') {
-                            return (
-                              <span className="badge bg-blue-50 text-blue-800 border border-blue-200">
-                                CHECKED IN
-                              </span>
-                            );
-                          }
-
-                          if (bStatus === 'COMPLETED' || bStatus === 'CHECKED_OUT') {
-                            return (
-                              <span className="badge bg-emerald-50 text-emerald-800 border border-emerald-200">
-                                COMPLETED
-                              </span>
-                            );
-                          }
-
-                          if (bStatus === 'CANCELLED') {
-                            return (
-                              <span className="badge bg-rose-50 text-rose-700 border border-rose-200">
-                                CANCELLED
+                                <RotateCcw className="w-3 h-3 text-rose-600" /> CANCELLED
                               </span>
                             );
                           }
 
                           return (
-                            <span className="badge bg-slate-100 text-slate-700 border border-slate-200">
-                              {bStatus}
+                            <span className={`badge ${state.color}`}>
+                              {state.label}
                             </span>
                           );
                         })()}
@@ -617,7 +659,7 @@ const MyBookings = () => {
                       <div>
                         <span className="text-slate-400 uppercase text-[10px] block">Reserved Unit / Room</span>
                         <span className="font-extrabold text-slate-900">
-                          {b.room_details?.title} {b.room_number ? `(${b.room_number})` : ''}
+                          {t(b.room_details?.title)} {b.room_number ? `(${b.room_number})` : ''}
                         </span>
                       </div>
                       <div>
@@ -640,63 +682,38 @@ const MyBookings = () => {
                       </div>
                     )}
 
-                    {/* Cancellation & Refund Info Banner */}
+                    {/* Cancellation & Refund Workflow Info Banner */}
                     {(() => {
-                      const bStatus = (b.booking_status || b.status || '').toUpperCase();
-                      const pStatus = (b.payment_status || '').toUpperCase();
-                      const rStatus = (b.refund_status || '').toUpperCase();
-                      const cStatus = (b.cancellation_status || '').toUpperCase();
-                      const oStatus = (b.owner_approval_status || b.cancellation_breakdown?.owner_approval?.status || '').toUpperCase();
-
-                      const isRefunded = bStatus === 'REFUNDED' || pStatus === 'REFUNDED' || rStatus === 'REFUNDED';
-                      const isFailed = bStatus === 'REFUND_FAILED' || pStatus === 'REFUND_FAILED' || rStatus === 'REFUND_FAILED' || rStatus === 'FAILED';
-                      const isProcessing = pStatus === 'REFUND_PROCESSING' || rStatus === 'PROCESSING' || rStatus === 'REFUND_PROCESSING';
-                      const isRejected = bStatus === 'OWNER_REJECTED' || cStatus === 'OWNER_REJECTED' || oStatus === 'REJECTED';
-                      const isApproved = !isRefunded && !isFailed && !isProcessing && (bStatus === 'OWNER_APPROVED' || cStatus === 'OWNER_APPROVED' || oStatus === 'APPROVED');
-                      const isCancelRequested = !isRefunded && !isFailed && !isApproved && !isRejected && (
-                        bStatus === 'CANCEL_REQUESTED' ||
-                        bStatus === 'CANCELLATION_REQUESTED' ||
-                        cStatus === 'CANCEL_REQUESTED' ||
-                        cStatus === 'CANCELLATION_REQUESTED' ||
-                        (oStatus === 'PENDING' && (b.cancellation_reason || b.cancellation_breakdown))
-                      );
-                      const isCancelledWorkflow = bStatus === 'CANCELLED' || isRefunded || isFailed || isCancelRequested || isApproved || isRejected || cStatus === 'CANCEL_REQUESTED' || cStatus === 'CANCELLATION_REQUESTED' || pStatus === 'REFUND_PENDING';
+                      const state = resolveBookingCancellationState(b);
+                      const isCancelledWorkflow = state.isRefunded || state.isFailed || state.isProcessing || state.isCancelled;
 
                       if (!isCancelledWorkflow) return null;
 
                       return (
-                        <div className={`p-4 rounded-2xl border text-xs space-y-2 ${
-                          isRefunded
+                        <div className={`p-4 rounded-2xl border text-xs space-y-2.5 ${
+                          state.isRefunded
                             ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
-                            : isFailed
+                            : state.isFailed
                             ? 'bg-rose-50 border-rose-200 text-rose-950'
-                            : isRejected
-                            ? 'bg-rose-50 border-rose-200 text-rose-950'
-                            : isProcessing
+                            : state.isProcessing
                             ? 'bg-purple-50 border-purple-200 text-purple-950'
-                            : isApproved
-                            ? 'bg-sky-50 border-sky-200 text-sky-950'
                             : 'bg-amber-50/80 border-amber-200 text-amber-950'
                         }`}>
                           <div className="flex items-center justify-between font-black flex-wrap gap-2">
                             <span className="flex items-center gap-1.5">
-                              <RotateCcw className={`w-3.5 h-3.5 ${isRefunded ? 'text-emerald-700' : isFailed ? 'text-rose-600' : 'text-amber-600'}`} />
+                              <RotateCcw className={`w-3.5 h-3.5 ${state.isRefunded ? 'text-emerald-700' : state.isFailed ? 'text-rose-600' : 'text-amber-600'}`} />
                               Cancellation Workflow Status:
                             </span>
                             <span className={`px-2.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider ${
-                              isRefunded ? 'bg-emerald-100 text-emerald-900 border border-emerald-300' :
-                              isFailed ? 'bg-rose-100 text-rose-900 border border-rose-300' :
-                              isProcessing ? 'bg-purple-100 text-purple-900 border border-purple-300' :
-                              isApproved ? 'bg-sky-100 text-sky-900 border border-sky-300' :
-                              isRejected ? 'bg-rose-100 text-rose-900 border border-rose-300' :
+                              state.isRefunded ? 'bg-emerald-100 text-emerald-900 border border-emerald-300' :
+                              state.isFailed ? 'bg-rose-100 text-rose-900 border border-rose-300' :
+                              state.isProcessing ? 'bg-purple-100 text-purple-900 border border-purple-300' :
                               'bg-amber-100 text-amber-900 border border-amber-300'
                             }`}>
-                              {isRefunded ? '🎉 REFUNDED (Disbursed to Original Source)' :
-                               isFailed ? '⚠️ REFUND_FAILED (Gateway Error • Admin Retry)' :
-                               isProcessing ? '🔄 Admin Processing Transfer' :
-                               isApproved ? '✅ OWNER_APPROVED • Queued for Admin Refund' :
-                               isRejected ? '❌ OWNER_REJECTED • Booking Active' :
-                               '⏳ CANCEL_REQUESTED • Awaiting Owner Review'}
+                              {state.isRefunded ? '🎉 REFUNDED (Disbursed to Original Source)' :
+                               state.isFailed ? '⚠️ REFUND_FAILED (Gateway Error • Admin Retry)' :
+                               state.isProcessing ? '🔄 Admin Processing Transfer' :
+                               '⏳ CANCELLED • Room Released • Direct Admin Refund Review'}
                             </span>
                           </div>
 
@@ -718,7 +735,7 @@ const MyBookings = () => {
                           </div>
 
                           {/* Refund Disbursed Details Banner */}
-                          {isRefunded && (
+                          {state.isRefunded && (
                             <div className="p-2.5 rounded-xl bg-emerald-100/70 border border-emerald-300 text-emerald-950 text-[11px] flex items-center justify-between font-bold flex-wrap gap-2">
                               <span className="flex items-center gap-1.5">
                                 <CheckCircle className="w-4 h-4 text-emerald-700 shrink-0" />
@@ -744,17 +761,36 @@ const MyBookings = () => {
                             </div>
                           )}
 
-                          {/* Owner Rejection Notice */}
-                          {isRejected && (
-                            <p className="text-[11px] text-rose-800 font-semibold bg-rose-100/80 p-2 rounded-lg border border-rose-200">
-                              <strong>Owner Rejection Note:</strong> {b.rejection_reason || b.cancellation_rejection_reason || 'Hotel policy does not allow cancellation for this reservation.'}
-                            </p>
+                          {/* Refund Processing Status Banner */}
+                          {state.isProcessing && (
+                            <div className="p-2.5 rounded-xl bg-purple-100/70 border border-purple-300 text-purple-950 text-[11px] flex items-center justify-between font-bold flex-wrap gap-2">
+                              <span className="flex items-center gap-1.5">
+                                <RefreshCw className="w-4 h-4 text-purple-700 animate-spin shrink-0" />
+                                🔄 Refund is currently PROCESSING with Razorpay. Funds will reflect in your account within standard banking clearing times.
+                              </span>
+                              <span className="font-mono text-[10px] text-purple-900 bg-purple-200/80 px-2 py-0.5 rounded border border-purple-300 font-extrabold">
+                                Amount: ₹{b.refundable_amount || b.refund_amount || b.total_amount}
+                              </span>
+                            </div>
                           )}
 
-                          {/* Owner Approved Notice (only when refund is not yet disbursed) */}
-                          {isApproved && (
-                            <p className="text-[10px] text-sky-900 font-medium italic pt-0.5">
-                              * The Hotel Owner has approved your cancellation request. It is currently in the Admin processing queue to verify and disburse the refund to your original payment source.
+                          {/* Refund Failed Status Banner */}
+                          {state.isFailed && (
+                            <div className="p-2.5 rounded-xl bg-rose-100/70 border border-rose-300 text-rose-950 text-[11px] flex items-center justify-between font-bold flex-wrap gap-2">
+                              <span className="flex items-center gap-1.5">
+                                <AlertTriangle className="w-4 h-4 text-rose-700 shrink-0" />
+                                ⚠️ Refund processing encountered a payment gateway error. Super Admin has been notified to retry the transaction.
+                              </span>
+                              <span className="text-[10px] font-mono text-rose-800 bg-white/80 px-2 py-0.5 rounded border border-rose-200 font-extrabold">
+                                Status: FAILED
+                              </span>
+                            </div>
+                          )}
+
+                          {/* Direct Admin Review Notice */}
+                          {!state.isRefunded && !state.isProcessing && !state.isFailed && (
+                            <p className="text-[10px] text-amber-900 font-medium italic pt-0.5">
+                              * Your reservation has been cancelled and room inventory has been immediately released for new bookings. The refund request has been forwarded directly to Super Admin for verification and disbursal to your original payment source.
                             </p>
                           )}
                         </div>
@@ -833,7 +869,7 @@ const MyBookings = () => {
               <div>
                 <h3 className="text-lg font-black text-slate-900">Rate Your Stay</h3>
                 <p className="text-xs font-bold text-slate-500 truncate max-w-[280px]">
-                  {ratingBooking.hotel_details?.name}
+                  {t(ratingBooking.hotel_details?.name)}
                 </p>
               </div>
               <button
@@ -940,9 +976,9 @@ const MyBookings = () => {
 
             {/* Hotel & Stay Details */}
             <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-1">
-              <div className="font-black text-slate-900 text-sm">{cancelModalBooking.hotel_details?.name}</div>
+              <div className="font-black text-slate-900 text-sm">{t(cancelModalBooking.hotel_details?.name)}</div>
               <div className="flex flex-wrap gap-x-4 gap-y-1 text-slate-600 font-semibold">
-                <span>Room: <strong className="text-slate-900">{cancelModalBooking.room_details?.title || 'Standard Stay'}</strong></span>
+                <span>Room: <strong className="text-slate-900">{t(cancelModalBooking.room_details?.title || 'Standard Stay')}</strong></span>
                 <span>Check-in: <strong className="text-slate-900">{formatDisplayDate(cancelModalBooking.check_in)}</strong> ({cancelQuote?.check_in_time || '12:00 PM'})</span>
                 <span>Check-out: <strong className="text-slate-900">{cancelModalBooking.check_out}</strong></span>
               </div>

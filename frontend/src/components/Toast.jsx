@@ -20,7 +20,12 @@ const Toast = () => {
   };
 
   return (
-    <div className="fixed bottom-6 right-6 z-[9999] animate-fade-in max-w-md">
+    <div
+      role={toast.type === 'error' ? 'alert' : 'status'}
+      aria-live={toast.type === 'error' ? 'assertive' : 'polite'}
+      aria-atomic="true"
+      className="fixed bottom-6 right-6 z-[9999] animate-fade-in max-w-md"
+    >
       <div
         className={`flex items-center gap-3 px-5 py-4 rounded-xl border shadow-2xl backdrop-blur-md ${bgStyles[toast.type] || bgStyles.info}`}
         style={{

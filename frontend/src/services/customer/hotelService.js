@@ -6,6 +6,7 @@
 
 import apiClient from '../apiClient';
 import { ENDPOINTS } from '../../config/apiEndpoints';
+import { filterActiveHotels, isHotelActive } from '../../utils/hotelFilter';
 
 export const hotelService = {
   getHotels: async (params = {}, config = {}) => {
@@ -14,12 +15,27 @@ export const hotelService = {
       ...config,
       params: mergedParams,
     });
-    return response.data;
+    const data = response.data;
+    if (data && Array.isArray(data.results)) {
+      data.results = filterActiveHotels(data.results);
+      data.count = data.results.length;
+      return data;
+    }
+    if (Array.isArray(data)) {
+      return filterActiveHotels(data);
+    }
+    return data;
   },
 
   getHotelById: async (id, config = {}) => {
     const response = await apiClient.get(ENDPOINTS.HOTELS.DETAIL(id), config);
-    return response.data;
+    const hotel = response.data;
+    if (hotel && !isHotelActive(hotel)) {
+      const err = new Error('Hotel is no longer active or available.');
+      err.response = { status: 404, data: { detail: 'Hotel decommissioned or deleted.' } };
+      throw err;
+    }
+    return hotel;
   },
 
   getCities: async (config = {}) => {
@@ -39,7 +55,16 @@ export const hotelService = {
       ...config,
       params: mergedParams,
     });
-    return response.data;
+    const data = response.data;
+    if (data && Array.isArray(data.results)) {
+      data.results = filterActiveHotels(data.results);
+      data.count = data.results.length;
+      return data;
+    }
+    if (Array.isArray(data)) {
+      return filterActiveHotels(data);
+    }
+    return data;
   },
 };
 

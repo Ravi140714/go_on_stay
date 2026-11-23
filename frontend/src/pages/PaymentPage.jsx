@@ -7,12 +7,14 @@ import {
 import api from '../services/api';
 import { paymentService } from '../services';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { parseApiError } from '../utils/errorHandler';
 
 const PaymentPage = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { user, showToast } = useAuth();
+  const { t } = useLanguage();
 
   const bookingIdFromUrl = searchParams.get('booking_id');
 
@@ -200,13 +202,15 @@ const PaymentPage = () => {
       <div className="bg-[#d5e7f5]/80 backdrop-blur-md border-b border-sky-200/60 py-4 px-4 sm:px-6 lg:px-8">
         <div className="max-w-4xl mx-auto flex items-center justify-between">
           <button
+            type="button"
             onClick={() => navigate(-1)}
+            aria-label="Go back to previous page"
             className="text-xs font-extrabold text-slate-600 hover:text-teal-600 flex items-center gap-1.5 transition-colors"
           >
-            <ArrowLeft className="w-4 h-4 text-teal-600" /> Back
+            <ArrowLeft className="w-4 h-4 text-teal-600" aria-hidden="true" /> Back
           </button>
           <div className="flex items-center gap-2 text-xs font-bold text-teal-800 bg-teal-50 px-3 py-1 rounded-full border border-teal-200">
-            <Lock className="w-3.5 h-3.5 text-teal-600" /> Razorpay 256-Bit SSL Encrypted Verification
+            <Lock className="w-3.5 h-3.5 text-teal-600" aria-hidden="true" /> Razorpay 256-Bit SSL Encrypted Verification
           </div>
         </div>
       </div>
@@ -226,9 +230,9 @@ const PaymentPage = () => {
             {paymentOrder?.hotel_name && (
               <div className="border-b border-slate-200 pb-3">
                 <span className="text-xs font-extrabold uppercase text-slate-500 block mb-1">Stay Reservation</span>
-                <span className="text-sm font-black text-slate-900 block">{paymentOrder?.hotel_name}</span>
+                <span className="text-sm font-black text-slate-900 block">{t(paymentOrder?.hotel_name)}</span>
                 {paymentOrder?.room_title && (
-                  <span className="text-xs font-semibold text-teal-700 block">{paymentOrder?.room_title}</span>
+                  <span className="text-xs font-semibold text-teal-700 block">{t(paymentOrder?.room_title)}</span>
                 )}
               </div>
             )}
@@ -293,6 +297,7 @@ const PaymentPage = () => {
               type="button"
               onClick={handleOpenRazorpayCheckout}
               disabled={verifying}
+              aria-label={verifying ? "Verifying HMAC Signature Server-Side" : `Pay ₹${((paymentOrder?.amount || 0) / 100).toFixed(2)} via Razorpay`}
               className="btn-teal w-full py-4 text-sm font-black uppercase tracking-wider shadow-lg shadow-teal-600/30 flex items-center justify-center gap-2 cursor-pointer transition-transform active:scale-[0.99]"
             >
               {verifying ? (
@@ -302,7 +307,7 @@ const PaymentPage = () => {
                 </>
               ) : (
                 <>
-                  <Lock className="w-5 h-5" />
+                  <Lock className="w-5 h-5" aria-hidden="true" />
                   <span>Pay ₹{(paymentOrder?.amount / 100).toFixed(2)} via Razorpay</span>
                 </>
               )}

@@ -61,9 +61,42 @@ const processQueue = (error, token = null) => {
   failedQueue = [];
 };
 
+// Lightweight TTL cache for static metadata endpoints
+const staticTtlCache = new Map();
+const CACHEABLE_ENDPOINTS = [
+  '/hotels/cities/',
+  '/hotels/amenities/',
+  '/coupons/available/'
+];
+const DEFAULT_TTL_MS = 30000; // 30 seconds
+
+export const clearApiCache = (pattern) => {
+  if (!pattern) {
+    staticTtlCache.clear();
+    return;
+  }
+  for (const key of staticTtlCache.keys()) {
+    if (key.includes(pattern)) {
+      staticTtlCache.delete(key);
+    }
+  }
+};
+
 // Response interceptor: Handle 401, refresh token, and Server Offline detection
 apiClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    // Invalidate static metadata cache on successful state mutations
+    const method = response.config?.method?.toLowerCase();
+    if (['post', 'put', 'patch', 'delete'].includes(method)) {
+      const url = response.config?.url || '';
+      if (url.includes('/hotels/')) {
+        clearApiCache('/hotels/');
+      } else if (url.includes('/coupons/')) {
+        clearApiCache('/coupons/');
+      }
+    }
+    return response;
+  },
   async (error) => {
     // If request was canceled by AbortController, rethrow immediately without refresh attempt
     if (axios.isCancel(error)) {
@@ -148,7 +181,7 @@ const inFlightGetRequests = new Map();
 const originalGet = apiClient.get.bind(apiClient);
 
 /**
- * Enhanced GET with deduplication and cancellation support
+ * Enhanced GET with deduplication, lightweight TTL caching, and cancellation support
  */
 apiClient.get = function (url, config = {}) {
   // If skipDedupe is specified or request has an AbortController signal, don't deduplicate
@@ -159,13 +192,33 @@ apiClient.get = function (url, config = {}) {
   const serializedParams = config.params ? JSON.stringify(config.params) : '';
   const requestKey = `${url}::${serializedParams}`;
 
+  // Check TTL cache for static metadata endpoints
+  const isCacheable = !config.skipCache && CACHEABLE_ENDPOINTS.some(ep => url.includes(ep));
+  if (isCacheable) {
+    const cached = staticTtlCache.get(requestKey);
+    if (cached && (Date.now() - cached.timestamp < DEFAULT_TTL_MS)) {
+      // Return shallow clone of response with deep clone of data
+      return Promise.resolve({ ...cached.response, data: JSON.parse(JSON.stringify(cached.response.data)) });
+    }
+  }
+
   if (inFlightGetRequests.has(requestKey)) {
     return inFlightGetRequests.get(requestKey);
   }
 
-  const promise = originalGet(url, config).finally(() => {
-    inFlightGetRequests.delete(requestKey);
-  });
+  const promise = originalGet(url, config)
+    .then((res) => {
+      if (isCacheable && res && res.status >= 200 && res.status < 300) {
+        staticTtlCache.set(requestKey, {
+          timestamp: Date.now(),
+          response: res
+        });
+      }
+      return res;
+    })
+    .finally(() => {
+      inFlightGetRequests.delete(requestKey);
+    });
 
   inFlightGetRequests.set(requestKey, promise);
   return promise;

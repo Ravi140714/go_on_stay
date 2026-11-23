@@ -11,7 +11,7 @@ export const adminBookingService = {
   getAllBookings: async (params = {}, config = {}) => {
     const response = await apiClient.get(ENDPOINTS.BOOKINGS.LIST_CREATE, {
       ...config,
-      params: { page_size: 1000, ...params },
+      params: { page_size: 150, ...params },
     });
     return response.data;
   },

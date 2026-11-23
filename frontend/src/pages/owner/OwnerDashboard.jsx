@@ -99,6 +99,8 @@ const OwnerDashboard = () => {
   }, [subTab]);
 
   const isFirstMountRef = useRef(true);
+  const roomsCacheRef = useRef({});
+  const loadedTabsRef = useRef(new Set());
 
   useEffect(() => {
     if (isFirstMountRef.current) {
@@ -107,18 +109,26 @@ const OwnerDashboard = () => {
     }
     if (activeTab === 'SETTING_NOTIFICATIONS') {
       fetchOwnerNotifications();
-    } else if (activeTab === 'SETTING_PAYOUT') {
+    } else if (activeTab === 'SETTING_PAYOUT' && !loadedTabsRef.current.has('SETTING_PAYOUT')) {
       fetchPayoutAccount();
-    } else if (activeTab === 'SETTING_PROFILE') {
+      loadedTabsRef.current.add('SETTING_PAYOUT');
+    } else if (activeTab === 'SETTING_PROFILE' && !loadedTabsRef.current.has('SETTING_PROFILE')) {
       fetchOwnerProfile();
-    } else if (activeTab === 'BOOKED_ROOMS') {
+      loadedTabsRef.current.add('SETTING_PROFILE');
+    } else if (activeTab === 'BOOKED_ROOMS' && !loadedTabsRef.current.has('BOOKED_ROOMS')) {
       fetchOwnerBookings();
-    } else if (activeTab === 'SETTLEMENTS') {
+      loadedTabsRef.current.add('BOOKED_ROOMS');
+    } else if (activeTab === 'SETTLEMENTS' && !loadedTabsRef.current.has('SETTLEMENTS')) {
       fetchSettlements();
-    } else if (activeTab === 'REVIEWS') {
+      loadedTabsRef.current.add('SETTLEMENTS');
+    } else if (activeTab === 'REVIEWS' && !loadedTabsRef.current.has('REVIEWS')) {
       fetchOwnerReviews();
-    } else if (activeTab === 'PROPERTIES' || activeTab === 'ROOM_OCCUPANCY') {
-      fetchHotelsAndRooms();
+      loadedTabsRef.current.add('REVIEWS');
+    } else if (activeTab === 'TICKETS' && !loadedTabsRef.current.has('TICKETS')) {
+      fetchTickets();
+      loadedTabsRef.current.add('TICKETS');
+    } else if (activeTab === 'ROOM_OCCUPANCY') {
+      ensureRoomsLoaded();
     }
   }, [activeTab]);
 
@@ -149,10 +159,6 @@ const OwnerDashboard = () => {
     }
   };
   const [selectedBookingForDetails, setSelectedBookingForDetails] = useState(null);
-  const [rejectingBooking, setRejectingBooking] = useState(null);
-  const [rejectionReasonInput, setRejectionReasonInput] = useState('');
-  const [submittingRejection, setSubmittingRejection] = useState(false);
-  const [approvingBookingId, setApprovingBookingId] = useState(null);
   const [reservationTabFilter, setReservationTabFilter] = useState('ALL'); // 'ALL' | 'CONFIRMED' | 'CANCELLATIONS' | 'CHECKED_IN' | 'CHECKED_OUT'
 
   // Pagination States (Strict 10 items per page)
@@ -235,27 +241,14 @@ const OwnerDashboard = () => {
   const fetchOwnerData = async () => {
     setLoading(true);
     try {
-      const [hotelsRes, bookingsRes, settlementsRes, payoutRes, reviewsRes, ticketsRes] = await Promise.allSettled([
+      const [hotelsRes, bookingsRes] = await Promise.allSettled([
         ownerDashboardService.getOwnerHotels(),
-        ownerBookingService.getOwnerBookings(),
-        ownerEarningService.getSettlements(),
-        ownerPayoutService.getPayoutAccount(),
-        ownerDashboardService.getOwnerReviews(),
-        supportService.getTickets()
+        ownerBookingService.getOwnerBookings()
       ]);
       if (hotelsRes.status === 'fulfilled') {
         const rawHotels = hotelsRes.value?.results || hotelsRes.value || [];
-        const hotelsWithRooms = await Promise.all(rawHotels.map(async (h) => {
-          if (Array.isArray(h.rooms) && h.rooms.length > 0) return h;
-          try {
-            const rData = await ownerRoomService.getRoomsByHotel(h.id);
-            const rList = rData?.results || rData || [];
-            return { ...h, rooms: rList };
-          } catch (e) {
-            return h;
-          }
-        }));
-        setHotels(hotelsWithRooms);
+        setHotels(rawHotels);
+        loadedTabsRef.current.add('PROPERTIES');
       }
       if (bookingsRes.status === 'fulfilled') {
         const rawBookings = bookingsRes.value?.results || bookingsRes.value || [];
@@ -265,61 +258,89 @@ const OwnerDashboard = () => {
           if (p) {
             const bStatus = (b.booking_status || '').toUpperCase();
             const pStatus = (b.payment_status || '').toUpperCase();
-            if (bStatus !== 'CANCELLED' && bStatus !== 'REFUNDED' && pStatus !== 'REFUNDED') {
-              return {
-                ...b,
-                booking_status: p.booking_status || 'CANCELLATION_REQUESTED',
-                cancellation_status: p.cancellation_status || 'CANCELLATION_REQUESTED',
-                payment_status: p.payment_status || 'REFUND_PENDING',
-                owner_approval_status: p.owner_approval_status || 'PENDING',
-                refundable_amount: p.refundable_amount || b.refundable_amount,
-                cancellation_reason: p.cancellation_reason || b.cancellation_reason,
-                cancellation_breakdown: {
-                  ...(b.cancellation_breakdown || {}),
-                  owner_approval: { status: p.owner_approval_status || 'PENDING' }
+            const rStatus = (b.refund_status || '').toUpperCase();
+            const isRefunded = bStatus === 'REFUNDED' || pStatus === 'REFUNDED' || rStatus === 'REFUNDED' || p.booking_status === 'REFUNDED';
+
+            return {
+              ...b,
+              booking_status: isRefunded ? 'REFUNDED' : (p.booking_status || (p.owner_approval_status === 'APPROVED' ? 'OWNER_APPROVED' : (p.owner_approval_status === 'REJECTED' ? 'OWNER_REJECTED' : 'CANCEL_REQUESTED'))),
+              cancellation_status: isRefunded ? 'REFUNDED' : (p.cancellation_status || (p.owner_approval_status === 'APPROVED' ? 'OWNER_APPROVED' : (p.owner_approval_status === 'REJECTED' ? 'OWNER_REJECTED' : 'CANCEL_REQUESTED'))),
+              payment_status: isRefunded ? 'REFUNDED' : (p.payment_status || b.payment_status || 'REFUND_PENDING'),
+              owner_approval_status: p.owner_approval_status || (p.booking_status === 'OWNER_APPROVED' ? 'APPROVED' : (p.booking_status === 'OWNER_REJECTED' ? 'REJECTED' : 'PENDING')),
+              refundable_amount: p.refundable_amount || b.refundable_amount,
+              cancellation_reason: p.cancellation_reason || b.cancellation_reason,
+              rejection_reason: p.rejection_reason || b.rejection_reason,
+              cancellation_breakdown: {
+                ...(b.cancellation_breakdown || {}),
+                owner_approval: {
+                  status: p.owner_approval_status || (p.booking_status === 'OWNER_APPROVED' ? 'APPROVED' : (p.booking_status === 'OWNER_REJECTED' ? 'REJECTED' : 'PENDING')),
+                  reason: p.rejection_reason || ''
                 }
-              };
-            } else if (p.owner_approval_status) {
-              return {
-                ...b,
-                owner_approval_status: p.owner_approval_status,
-                cancellation_breakdown: {
-                  ...(b.cancellation_breakdown || {}),
-                  owner_approval: { status: p.owner_approval_status }
-                }
-              };
-            }
+              }
+            };
           }
           return b;
         });
         setBookings(mergedBookings);
+        loadedTabsRef.current.add('BOOKED_ROOMS');
       }
-      if (settlementsRes.status === 'fulfilled') setSettlementData(settlementsRes.value || { summary: {}, results: [] });
-      if (reviewsRes.status === 'fulfilled') setReviews(reviewsRes.value?.results || reviewsRes.value || []);
-      if (ticketsRes.status === 'fulfilled') {
-        const tList = ticketsRes.value?.results || ticketsRes.value || [];
-        setTickets(Array.isArray(tList) ? tList : []);
+
+      // If user navigated directly to an inner tab via URL, load that tab's data
+      if (activeTab === 'SETTLEMENTS') {
+        fetchSettlements();
+        loadedTabsRef.current.add('SETTLEMENTS');
+      } else if (activeTab === 'REVIEWS') {
+        fetchOwnerReviews();
+        loadedTabsRef.current.add('REVIEWS');
+      } else if (activeTab === 'SETTING_PAYOUT') {
+        fetchPayoutAccount();
+        loadedTabsRef.current.add('SETTING_PAYOUT');
+      } else if (activeTab === 'TICKETS') {
+        fetchTickets();
+        loadedTabsRef.current.add('TICKETS');
+      } else if (activeTab === 'ROOM_OCCUPANCY') {
+        ensureRoomsLoaded();
       }
-      if (payoutRes.status === 'fulfilled') {
-        const acc = payoutRes.value?.account || payoutRes.value;
-        if (acc && (acc.masked_account_number || acc.masked_upi_id || acc.account_holder_name)) {
-          setPayoutAccount(acc);
-          setPayoutForm((prev) => ({
-            ...prev,
-            account_type: acc.account_type || acc.payout_method || 'BANK_ACCOUNT',
-            account_holder_name: acc.account_holder_name || '',
-            bank_name: acc.bank_name || '',
-            ifsc_code: acc.ifsc_code || '',
-            upi_id: acc.upi_id || '',
-          }));
-        }
-      }
-      fetchOwnerNotifications();
     } catch (err) {
       console.error('Failed to load owner data:', err);
       showToast('Failed to load dashboard data.', 'error');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchTickets = async () => {
+    try {
+      const res = await supportService.getTickets();
+      const tList = res?.results || res || [];
+      setTickets(Array.isArray(tList) ? tList : []);
+    } catch (err) {
+      console.warn('Failed to load tickets:', err);
+    }
+  };
+
+  const ensureRoomsLoaded = async () => {
+    if (!hotels || hotels.length === 0) return;
+    const needsRooms = hotels.some(h => !h.rooms || h.rooms.length === 0);
+    if (!needsRooms) return;
+    try {
+      const updated = await Promise.all(hotels.map(async (h) => {
+        if (Array.isArray(h.rooms) && h.rooms.length > 0) return h;
+        if (roomsCacheRef.current[h.id]) {
+          return { ...h, rooms: roomsCacheRef.current[h.id] };
+        }
+        try {
+          const rData = await ownerRoomService.getRoomsByHotel(h.id);
+          const rList = rData?.results || rData || [];
+          roomsCacheRef.current[h.id] = rList;
+          return { ...h, rooms: rList };
+        } catch (e) {
+          return h;
+        }
+      }));
+      setHotels(updated);
+    } catch (e) {
+      console.warn('Failed to ensure rooms loaded:', e);
     }
   };
 
@@ -410,9 +431,13 @@ const OwnerDashboard = () => {
       const rawHotels = await ownerDashboardService.getOwnerHotels();
       const hotelsList = rawHotels?.results || rawHotels || [];
       const hotelsWithRooms = await Promise.all(hotelsList.map(async (h) => {
+        if (roomsCacheRef.current[h.id]) {
+          return { ...h, rooms: roomsCacheRef.current[h.id] };
+        }
         try {
           const rData = await ownerRoomService.getRoomsByHotel(h.id);
           const rList = rData?.results || rData || [];
+          roomsCacheRef.current[h.id] = rList;
           return { ...h, rooms: rList };
         } catch (e) {
           return h;
@@ -615,177 +640,6 @@ const OwnerDashboard = () => {
       showToast(errorMsg, 'error');
     } finally {
       setDownloadingStatement(false);
-    }
-  };
-
-  const handleOwnerApproveCancellation = async (booking) => {
-    const guest = booking.guest_name || booking.customer_name || 'Guest';
-    const amountVal = parseFloat(booking.refundable_amount || booking.refund_amount || booking.total_amount || 0).toFixed(2);
-    if (!window.confirm(`⚠️ CONFIRM CANCELLATION APPROVAL:\n\nGuest Name: ${guest}\nBooking ID: #${booking.booking_id || booking.id}\nHotel: ${booking.hotel_details?.name || 'Your Hotel'}\n\nEstimated Refund Due to Guest: ₹${amountVal}\n\nApproving this cancellation will update the stay status to OWNER_APPROVED and move the refund request to the Super Admin Panel for payout disbursal.\n\nDo you want to approve this cancellation now?`)) {
-      return;
-    }
-
-    setApprovingBookingId(booking.id);
-    const bId = booking.booking_id || booking.id;
-    try {
-      try {
-        await api.post(`/bookings/${bId}/owner-approval/`, {
-          status: 'APPROVED',
-          action: 'APPROVE',
-        });
-      } catch (errFallback) {
-        try {
-          if (booking.id && String(booking.id) !== String(bId)) {
-            await api.post(`/bookings/${booking.id}/owner-approval/`, {
-              status: 'APPROVED',
-              action: 'APPROVE',
-            });
-          } else {
-            throw errFallback;
-          }
-        } catch (err2) {
-          await api.post(`/bookings/${bId}/cancel/`, {
-            action: 'APPROVE',
-            status: 'OWNER_APPROVED',
-          });
-        }
-      }
-
-      // Persist owner approval to pending_cancellations in localStorage
-      try {
-        const pendingMap = JSON.parse(localStorage.getItem('pending_cancellations') || '{}');
-        const numKey = String(booking.id || '');
-        const rawKey = String(booking.booking_id || '');
-        const cleanKey = rawKey.replace(/^#/, '');
-        const updatedEntry = {
-          ...(pendingMap[numKey] || pendingMap[rawKey] || pendingMap[cleanKey] || {}),
-          booking_status: 'OWNER_APPROVED',
-          cancellation_status: 'OWNER_APPROVED',
-          owner_approval_status: 'APPROVED',
-          payment_status: 'REFUND_PENDING'
-        };
-        if (numKey) pendingMap[numKey] = updatedEntry;
-        if (rawKey) pendingMap[rawKey] = updatedEntry;
-        if (cleanKey) pendingMap[cleanKey] = updatedEntry;
-        localStorage.setItem('pending_cancellations', JSON.stringify(pendingMap));
-      } catch (e) {
-        console.warn('LocalStorage save notice:', e);
-      }
-
-      showToast(`✅ Cancellation for Booking #${booking.booking_id || booking.id} approved! Forwarded to Super Admin for refund disbursal.`, 'success');
-      
-      setBookings(prev => prev.map(b => b.id === booking.id ? {
-        ...b,
-        booking_status: 'OWNER_APPROVED',
-        cancellation_status: 'OWNER_APPROVED',
-        owner_approval_status: 'APPROVED',
-        payment_status: 'REFUND_PENDING'
-      } : b));
-
-      if (selectedBookingForDetails && selectedBookingForDetails.id === booking.id) {
-        setSelectedBookingForDetails(prev => ({
-          ...prev,
-          booking_status: 'OWNER_APPROVED',
-          cancellation_status: 'OWNER_APPROVED',
-          owner_approval_status: 'APPROVED',
-          payment_status: 'REFUND_PENDING'
-        }));
-      }
-    } catch (err) {
-      const errMsg = err.response?.data?.error || err.message || 'Failed to approve cancellation.';
-      showToast(`❌ Cancellation approval failed: ${errMsg}`, 'error');
-    } finally {
-      await fetchOwnerData();
-      setApprovingBookingId(null);
-    }
-  };
-
-  const handleOwnerRejectCancellation = async () => {
-    if (!rejectingBooking) return;
-    if (!rejectionReasonInput.trim()) {
-      showToast('Please enter a rejection reason for the guest.', 'error');
-      return;
-    }
-
-    setSubmittingRejection(true);
-    const bId = rejectingBooking.booking_id || rejectingBooking.id;
-    try {
-      try {
-        await api.post(`/bookings/${bId}/owner-approval/`, {
-          status: 'REJECTED',
-          action: 'REJECT',
-          reason: rejectionReasonInput.trim(),
-        });
-      } catch (errFallback) {
-        try {
-          if (rejectingBooking.id && String(rejectingBooking.id) !== String(bId)) {
-            await api.post(`/bookings/${rejectingBooking.id}/owner-approval/`, {
-              status: 'REJECTED',
-              action: 'REJECT',
-              reason: rejectionReasonInput.trim(),
-            });
-          } else {
-            throw errFallback;
-          }
-        } catch (err2) {
-          await api.post(`/bookings/${bId}/cancel/`, {
-            action: 'REJECT',
-            status: 'OWNER_REJECTED',
-            reason: rejectionReasonInput.trim(),
-          });
-        }
-      }
-
-      // Persist owner rejection to pending_cancellations in localStorage
-      try {
-        const pendingMap = JSON.parse(localStorage.getItem('pending_cancellations') || '{}');
-        const numKey = String(rejectingBooking.id || '');
-        const rawKey = String(rejectingBooking.booking_id || '');
-        const cleanKey = rawKey.replace(/^#/, '');
-        const updatedEntry = {
-          ...(pendingMap[numKey] || pendingMap[rawKey] || pendingMap[cleanKey] || {}),
-          booking_status: 'OWNER_REJECTED',
-          cancellation_status: 'OWNER_REJECTED',
-          owner_approval_status: 'REJECTED',
-          rejection_reason: rejectionReasonInput.trim()
-        };
-        if (numKey) pendingMap[numKey] = updatedEntry;
-        if (rawKey) pendingMap[rawKey] = updatedEntry;
-        if (cleanKey) pendingMap[cleanKey] = updatedEntry;
-        localStorage.setItem('pending_cancellations', JSON.stringify(pendingMap));
-      } catch (e) {
-        console.warn('LocalStorage save notice:', e);
-      }
-
-      showToast(`Cancellation for Booking #${rejectingBooking.booking_id || rejectingBooking.id} has been rejected.`, 'info');
-      
-      setBookings(prev => prev.map(b => b.id === rejectingBooking.id ? {
-        ...b,
-        booking_status: 'OWNER_REJECTED',
-        cancellation_status: 'OWNER_REJECTED',
-        owner_approval_status: 'REJECTED',
-        rejection_reason: rejectionReasonInput.trim()
-      } : b));
-
-      if (selectedBookingForDetails && selectedBookingForDetails.id === rejectingBooking.id) {
-        setSelectedBookingForDetails(prev => ({
-          ...prev,
-          booking_status: 'OWNER_REJECTED',
-          cancellation_status: 'OWNER_REJECTED',
-          owner_approval_status: 'REJECTED',
-          rejection_reason: rejectionReasonInput.trim()
-        }));
-      }
-
-      setRejectingBooking(null);
-      setRejectionReasonInput('');
-    } catch (err) {
-      const errMsg = err.response?.data?.error || err.message || 'Failed to reject cancellation.';
-      showToast(`❌ Cancellation rejection failed: ${errMsg}`, 'error');
-      setRejectingBooking(null);
-    } finally {
-      await fetchOwnerData();
-      setSubmittingRejection(false);
     }
   };
 
@@ -1214,27 +1068,6 @@ const OwnerDashboard = () => {
     setActiveTab(tabId);
     if (filter) {
       setSelectedHotelFilter(filter);
-    }
-    if (tabId === 'SETTING_NOTIFICATIONS') {
-      fetchOwnerNotifications();
-    }
-    if (tabId === 'SETTING_PAYOUT') {
-      fetchPayoutAccount();
-    }
-    if (tabId === 'SETTING_PROFILE') {
-      fetchOwnerProfile();
-    }
-    if (tabId === 'BOOKED_ROOMS') {
-      fetchOwnerBookings();
-    }
-    if (tabId === 'SETTLEMENTS') {
-      fetchSettlements();
-    }
-    if (tabId === 'REVIEWS') {
-      fetchOwnerReviews();
-    }
-    if (tabId === 'PROPERTIES' || tabId === 'ROOM_OCCUPANCY') {
-      fetchHotelsAndRooms();
     }
     const slug = TAB_TO_SLUG[tabId] || 'properties';
     navigate(`/owner/dashboard/${slug}`);
@@ -1710,7 +1543,8 @@ const OwnerDashboard = () => {
 
               {/* Settlements Table */}
               <div className="card-white rounded-3xl border border-slate-200 overflow-hidden shadow-xs">
-                <div className="overflow-x-auto">
+                {/* Desktop Table View */}
+                <div className="hidden lg:block overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead className="bg-slate-100/90 text-slate-700 font-black uppercase tracking-wider border-b border-slate-200">
                       <tr>
@@ -1854,6 +1688,101 @@ const OwnerDashboard = () => {
                       )}
                     </tbody>
                   </table>
+                </div>
+
+                {/* Mobile Cards View (Stacked Vertically without Horizontal Scrolling) */}
+                <div className="block lg:hidden divide-y divide-slate-100 p-3 sm:p-4 space-y-3">
+                  {filteredItems.length === 0 ? (
+                    <div className="p-8 text-center text-slate-500 font-bold">
+                      <Wallet className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+                      <p className="text-sm font-black text-slate-700">No Settlement Records Found</p>
+                    </div>
+                  ) : (
+                    filteredItems.slice((settlementPage - 1) * 10, settlementPage * 10).map((earning) => {
+                      const holdDate = earning.hold_until ? new Date(earning.hold_until) : null;
+                      const now = new Date();
+                      const isMatured = holdDate && now >= holdDate;
+                      return (
+                        <div key={earning.id} className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-xs space-y-3">
+                          {/* Header: Ref & Date */}
+                          <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
+                            <div>
+                              <span className="font-mono font-bold text-slate-900 text-sm">
+                                #{earning.booking_id || earning.booking}
+                              </span>
+                              <span className="block text-[11px] text-slate-400 font-medium">
+                                {earning.created_at ? formatDisplayDate(earning.created_at) : ''}
+                              </span>
+                            </div>
+                            <div className="text-right">
+                              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Net Host Payable</span>
+                              {earning.status === 'REVERSED' || earning.booking_status === 'CANCELLED' || earning.status === 'CANCELLED' || earning.status === 'REFUNDED' ? (
+                                <span className="font-black text-rose-600 text-sm">₹0.00</span>
+                              ) : (
+                                <span className="font-black text-emerald-700 text-sm">
+                                  ₹{parseFloat(earning.net_amount).toFixed(2)}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Property & Guest */}
+                          <div className="space-y-1.5 text-xs">
+                            <div className="flex justify-between">
+                              <span className="text-slate-500 font-medium">Hotel Property:</span>
+                              <span className="font-bold text-slate-900 text-right">{earning.hotel_name || 'Hotel Property'}</span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="text-slate-500 font-medium">Guest:</span>
+                              <span className="font-bold text-slate-900">{earning.guest_name || 'Guest'}</span>
+                            </div>
+                            <div className="flex justify-between font-mono text-[11px]">
+                              <span className="text-slate-500 font-sans">Stay Period:</span>
+                              <span className="text-slate-800">{formatDisplayDate(earning.check_in)} → {formatDisplayDate(earning.check_out)}</span>
+                            </div>
+                            <div className="flex justify-between text-xs pt-1 border-t border-slate-50">
+                              <span className="text-slate-500">Gross: ₹{parseFloat(earning.gross_amount).toFixed(2)}</span>
+                              <span className="text-amber-700 font-semibold">Fee: -₹{parseFloat(earning.platform_fee).toFixed(2)}</span>
+                            </div>
+                          </div>
+
+                          {/* Status & Statement Button */}
+                          <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                            <div>
+                              {earning.status === 'PAID' ? (
+                                <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-800 border border-emerald-200 inline-flex items-center gap-1">
+                                  <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Settled / Paid
+                                </span>
+                              ) : earning.is_disputed || earning.status === 'DISPUTED' ? (
+                                <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-rose-50 text-rose-800 border border-rose-200 inline-flex items-center gap-1">
+                                  <ShieldAlert className="w-3 h-3 text-rose-600" /> Disputed
+                                </span>
+                              ) : earning.status === 'ELIGIBLE' ? (
+                                <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-800 border border-emerald-300 inline-flex items-center gap-1">
+                                  <Check className="w-3 h-3 text-emerald-600" /> Hold Matured
+                                </span>
+                              ) : earning.status === 'REVERSED' || earning.booking_status === 'CANCELLED' || earning.status === 'CANCELLED' ? (
+                                <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-rose-50 text-rose-700 border border-rose-200">
+                                  Cancelled / Refunded
+                                </span>
+                              ) : (
+                                <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-indigo-50 text-indigo-800 border border-indigo-200 inline-flex items-center gap-1">
+                                  <Clock className="w-3 h-3 text-indigo-600" /> {earning.holding_period_days || 7}D Hold
+                                </span>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setSelectedStatement(earning)}
+                              className="py-1 px-3 rounded-lg bg-slate-100 hover:bg-[#eaf3f9] text-slate-700 hover:text-sky-800 border border-slate-200 text-xs font-bold transition-colors inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <FileText className="w-3.5 h-3.5" /> Statement
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
                 </div>
                 <Pagination
                   currentPage={settlementPage}
@@ -2250,11 +2179,6 @@ const OwnerDashboard = () => {
                   >
                     <RotateCcw className="w-3 h-3" />
                     <span>Cancellations ({bookings.filter(b => isCancellationBooking(b)).length})</span>
-                    {bookings.filter(b => isCancellationBooking(b) && checkOwnerApprovalStatus(b) === 'PENDING' && (b.payment_status || '').toUpperCase() !== 'REFUNDED').length > 0 && (
-                      <span className="w-4 h-4 rounded-full bg-white text-rose-700 text-[10px] font-black flex items-center justify-center animate-pulse" title="Awaiting your approval">
-                        {bookings.filter(b => isCancellationBooking(b) && checkOwnerApprovalStatus(b) === 'PENDING' && (b.payment_status || '').toUpperCase() !== 'REFUNDED').length}
-                      </span>
-                    )}
                   </button>
                 </div>
 
@@ -2289,7 +2213,8 @@ const OwnerDashboard = () => {
               </div>
             ) : (
               <div className="card-white overflow-hidden border border-slate-200 shadow-md">
-                <div className="overflow-x-auto">
+                {/* Desktop Table View */}
+                <div className="hidden lg:block overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead className="bg-slate-100 text-slate-700 font-extrabold uppercase tracking-wider border-b border-slate-200">
                       <tr>
@@ -2355,12 +2280,10 @@ const OwnerDashboard = () => {
                           <td className="p-4">
                             {(() => {
                               const isCancel = isCancellationBooking(b);
-                              const ownerApproval = checkOwnerApprovalStatus(b);
                               const isRefunded = (b.payment_status || '').toUpperCase() === 'REFUNDED' ||
                                                  (b.refund_status || '').toUpperCase() === 'REFUNDED' ||
                                                  (b.booking_status || '').toUpperCase() === 'REFUNDED' ||
                                                  (b.status || '').toUpperCase() === 'REFUNDED';
-                              const isPendingOwnerApproval = isCancel && ownerApproval === 'PENDING' && !isRefunded;
 
                               if (isRefunded) {
                                 return (
@@ -2369,24 +2292,10 @@ const OwnerDashboard = () => {
                                   </span>
                                 );
                               }
-                              if (isPendingOwnerApproval) {
-                                return (
-                                  <span className="px-2.5 py-1 rounded-md text-[10px] font-black uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-300 inline-flex items-center gap-1 animate-pulse">
-                                    <Clock className="w-3 h-3 text-amber-700" /> ⏳ Awaiting Your Approval
-                                  </span>
-                                );
-                              }
-                              if (ownerApproval === 'APPROVED' || b.booking_status === 'OWNER_APPROVED' || b.cancellation_status === 'OWNER_APPROVED') {
-                                return (
-                                  <span className="px-2.5 py-1 rounded-md text-[10px] font-black uppercase tracking-wider bg-sky-50 text-sky-800 border border-sky-300 inline-flex items-center gap-1">
-                                    <Check className="w-3 h-3 text-sky-600" /> ✅ Owner Approved
-                                  </span>
-                                );
-                              }
-                              if (ownerApproval === 'REJECTED' || b.booking_status === 'OWNER_REJECTED' || b.cancellation_status === 'OWNER_REJECTED') {
+                              if (isCancel) {
                                 return (
                                   <span className="px-2.5 py-1 rounded-md text-[10px] font-black uppercase tracking-wider bg-rose-50 text-rose-800 border border-rose-300 inline-flex items-center gap-1">
-                                    <X className="w-3 h-3 text-rose-600" /> ❌ Owner Rejected
+                                    <RotateCcw className="w-3 h-3 text-rose-600" /> Cancelled (Room Released)
                                   </span>
                                 );
                               }
@@ -2422,12 +2331,10 @@ const OwnerDashboard = () => {
                             <div className="inline-flex items-center gap-1.5 justify-end">
                               {(() => {
                                 const isCancel = isCancellationBooking(b);
-                                const ownerApproval = checkOwnerApprovalStatus(b);
                                 const isRefunded = (b.payment_status || '').toUpperCase() === 'REFUNDED' ||
                                                    (b.refund_status || '').toUpperCase() === 'REFUNDED' ||
                                                    (b.booking_status || '').toUpperCase() === 'REFUNDED' ||
                                                    (b.status || '').toUpperCase() === 'REFUNDED';
-                                const isPendingOwnerApproval = isCancel && ownerApproval === 'PENDING' && !isRefunded;
 
                                 if (isRefunded) {
                                   return (
@@ -2437,38 +2344,10 @@ const OwnerDashboard = () => {
                                   );
                                 }
 
-                                if (isPendingOwnerApproval) {
+                                if (isCancel) {
                                   return (
-                                    <>
-                                      <button
-                                        type="button"
-                                        onClick={() => handleOwnerApproveCancellation(b)}
-                                        disabled={approvingBookingId === b.id}
-                                        className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-xs transition-all inline-flex items-center gap-1 cursor-pointer"
-                                        title="Approve Customer Cancellation"
-                                      >
-                                        <Check className="w-3.5 h-3.5" />
-                                        {approvingBookingId === b.id ? 'Approving...' : 'Approve'}
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setRejectingBooking(b);
-                                          setRejectionReasonInput('');
-                                        }}
-                                        className="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-300 text-xs font-black transition-all inline-flex items-center gap-1 cursor-pointer"
-                                        title="Reject Customer Cancellation"
-                                      >
-                                        <X className="w-3.5 h-3.5" />
-                                        Reject
-                                      </button>
-                                    </>
-                                  );
-                                }
-                                if (ownerApproval === 'APPROVED' || b.booking_status === 'OWNER_APPROVED' || b.cancellation_status === 'OWNER_APPROVED') {
-                                  return (
-                                    <span className="px-2 py-1 rounded-md text-[10px] font-black uppercase tracking-wider bg-sky-50 text-sky-800 border border-sky-200">
-                                      In Admin Queue
+                                    <span className="px-2 py-1 rounded-md text-[10px] font-black uppercase tracking-wider bg-rose-50 text-rose-800 border border-rose-200">
+                                      Room Released
                                     </span>
                                   );
                                 }
@@ -2503,6 +2382,110 @@ const OwnerDashboard = () => {
                       ))}
                     </tbody>
                   </table>
+                </div>
+
+                {/* Mobile Cards View (Stacked Vertically without Horizontal Scrolling) */}
+                <div className="block lg:hidden divide-y divide-slate-100 p-3 sm:p-4 space-y-3">
+                  {filteredBookings.slice((bookingPage - 1) * 10, bookingPage * 10).map((b) => {
+                    const isCancel = isCancellationBooking(b);
+                    const isRefunded = (b.payment_status || '').toUpperCase() === 'REFUNDED' ||
+                                       (b.refund_status || '').toUpperCase() === 'REFUNDED' ||
+                                       (b.booking_status || '').toUpperCase() === 'REFUNDED' ||
+                                       (b.status || '').toUpperCase() === 'REFUNDED';
+                    return (
+                      <div key={b.id} className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-xs space-y-3">
+                        {/* Header: Code & Total Amount */}
+                        <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
+                          <div>
+                            <span className="font-mono font-bold text-slate-900 text-sm">#{b.id}</span>
+                            <span className="block text-[11px] text-slate-400">{formatDisplayDate(b.created_at)}</span>
+                          </div>
+                          <div className="text-right">
+                            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Total Amount</span>
+                            <span className="text-teal-600 font-black text-base">
+                              ₹{parseFloat(b.total_amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Hotel & Room Details */}
+                        <div className="space-y-1.5 text-xs">
+                          <div className="flex justify-between">
+                            <span className="text-slate-500 font-medium">Hotel:</span>
+                            <span className="font-extrabold text-slate-900 text-right">{b.hotel_details?.name || `Hotel #${b.hotel}`}</span>
+                          </div>
+                          <div className="flex justify-between items-center">
+                            <span className="text-slate-500 font-medium">Room & Unit:</span>
+                            <span className="font-bold text-teal-800 text-right">
+                              {b.room_details?.title || `Room #${b.room}`} ({b.room_number || 'Room 101'})
+                            </span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-slate-500 font-medium">Guest:</span>
+                            <span className="font-bold text-slate-900 text-right">
+                              {b.guest_name || b.customer_name || 'Guest'} {b.guest_phone ? `(${b.guest_phone})` : ''}
+                            </span>
+                          </div>
+                          <div className="flex justify-between font-mono text-[11px]">
+                            <span className="text-slate-500 font-sans">Stay:</span>
+                            <span className="text-slate-800">{formatDisplayDate(b.check_in)} → {formatDisplayDate(b.check_out)} ({b.number_of_nights}N)</span>
+                          </div>
+                        </div>
+
+                        {/* Status Badges */}
+                        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
+                          {isRefunded ? (
+                            <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-emerald-50 text-emerald-800 border border-emerald-300 inline-flex items-center gap-1">
+                              <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Cancelled (Refunded)
+                            </span>
+                          ) : isCancel ? (
+                            <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-rose-50 text-rose-800 border border-rose-300 inline-flex items-center gap-1">
+                              <RotateCcw className="w-3 h-3 text-rose-600" /> Cancelled
+                            </span>
+                          ) : (
+                            <span className={`px-2 py-0.5 rounded text-[10px] font-extrabold uppercase ${
+                              b.booking_status === 'CONFIRMED' ? 'bg-teal-50 text-teal-800 border border-teal-200' :
+                              b.booking_status === 'CHECKED_IN' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' :
+                              b.booking_status === 'CHECKED_OUT' ? 'bg-slate-100 text-slate-700 border border-slate-200' :
+                              'bg-amber-50 text-amber-800 border border-amber-200'
+                            }`}>
+                              {b.booking_status}
+                            </span>
+                          )}
+
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                            b.payment_status === 'CONFIRMED' || b.payment_status === 'PAID' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' :
+                            b.payment_status === 'REFUNDED' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200 font-black' :
+                            'bg-amber-50 text-amber-800 border border-amber-200'
+                          }`}>
+                            Pay: {b.payment_status}
+                          </span>
+                        </div>
+
+                        {/* Actions */}
+                        <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                          {['CONFIRMED', 'PENDING_PAYMENT'].includes((b.booking_status || '').toUpperCase()) && !isCancellationBooking(b) && (
+                            <button
+                              type="button"
+                              onClick={() => handleMarkNoShow(b)}
+                              disabled={markingNoShowId === b.id}
+                              className="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-600 text-amber-800 hover:text-white border border-amber-300 text-xs font-bold transition-all inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <UserX className="w-3.5 h-3.5" />
+                              {markingNoShowId === b.id ? '...' : 'No-Show'}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setSelectedBookingForDetails(b)}
+                            className="px-3 py-1.5 rounded-lg bg-[#eaf3f9] hover:bg-sky-600 text-sky-600 hover:text-white border border-sky-200 text-xs font-bold transition-all inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <Eye className="w-3.5 h-3.5" /> View Details
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
                 <Pagination
                   currentPage={bookingPage}
@@ -4149,58 +4132,17 @@ const OwnerDashboard = () => {
                       </div>
                     );
                   }
-                  if (isPendingOwner) {
-                    return (
-                      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-2 border-t border-amber-200/60">
-                        <p className="text-[11px] text-amber-900 font-medium">
-                          Please review the cancellation request. If approved, cancellation charges will be retained and refund request will move to Admin.
-                        </p>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setRejectingBooking(selectedBookingForDetails);
-                              setRejectionReasonInput('');
-                            }}
-                            className="px-3 py-2 rounded-xl border border-rose-300 text-rose-700 hover:bg-rose-100 font-black text-xs transition-all cursor-pointer flex items-center gap-1"
-                          >
-                            <X className="w-3.5 h-3.5" /> Reject Request
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleOwnerApproveCancellation(selectedBookingForDetails)}
-                            disabled={approvingBookingId === selectedBookingForDetails.id}
-                            className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow-md transition-all cursor-pointer flex items-center gap-1.5"
-                          >
-                            <Check className="w-3.5 h-3.5" />
-                            {approvingBookingId === selectedBookingForDetails.id ? 'Approving...' : 'Approve Cancellation'}
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  }
-                  if (ownerApproval === 'APPROVED') {
-                    return (
-                      <div className="pt-2 border-t border-amber-200/60 flex items-center justify-between text-xs">
-                        <span className="font-bold text-sky-800 flex items-center gap-1.5">
-                          <Check className="w-4 h-4 text-sky-600" />
-                          Cancellation Approved by You — Request is in Super Admin Queue for Refund Disbursal
-                        </span>
-                        <span className="px-2.5 py-1 rounded-md bg-sky-100 text-sky-800 font-black text-[10px] uppercase">
-                          In Admin Queue
-                        </span>
-                      </div>
-                    );
-                  }
-                  if (ownerApproval === 'REJECTED') {
-                    return (
-                      <div className="pt-2 border-t border-amber-200/60 text-xs text-rose-700 font-bold flex items-center gap-1.5">
-                        <X className="w-4 h-4 text-rose-600" />
-                        Cancellation Rejected by You: "{selectedBookingForDetails.rejection_reason || 'Rejection reason logged'}"
-                      </div>
-                    );
-                  }
-                  return null;
+                  return (
+                    <div className="pt-2 border-t border-amber-200/60 flex items-center justify-between text-xs">
+                      <span className="font-bold text-slate-700 flex items-center gap-1.5">
+                        <CheckCircle2 className="w-4 h-4 text-rose-500" />
+                        Reservation Cancelled by Guest • Room Released for New Bookings
+                      </span>
+                      <span className="px-2.5 py-1 rounded-md bg-amber-50 text-amber-800 font-black text-[10px] uppercase border border-amber-200">
+                        Admin Refund Queue
+                      </span>
+                    </div>
+                  );
                 })()}
               </div>
             )}
@@ -4237,67 +4179,6 @@ const OwnerDashboard = () => {
               </button>
             </div>
 
-          </div>
-        </div>
-      )}
-
-      {/* MODAL 3: HOTEL OWNER REJECTION REASON MODAL */}
-      {rejectingBooking && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="card-white max-w-md w-full p-6 space-y-4 rounded-3xl shadow-2xl border border-slate-200 animate-scale-up text-slate-900">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div className="flex items-center gap-2">
-                <div className="w-9 h-9 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600">
-                  <X className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-base font-black text-slate-900">Reject Cancellation</h3>
-                  <p className="text-[11px] text-slate-500 font-mono">Booking #{rejectingBooking.booking_id || rejectingBooking.id}</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setRejectingBooking(null)}
-                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition-colors cursor-pointer"
-              >
-                ×
-              </button>
-            </div>
-
-            <p className="text-xs text-slate-600 leading-relaxed font-medium">
-              Please specify the reason for rejecting the cancellation request. This explanation will be delivered directly to the guest in their trips portal.
-            </p>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-extrabold text-slate-700 block">
-                Rejection Reason / Explanation <span className="text-rose-600">*</span>
-              </label>
-              <textarea
-                rows={3}
-                value={rejectionReasonInput}
-                onChange={(e) => setRejectionReasonInput(e.target.value)}
-                placeholder="e.g. Non-refundable policy window passed, room was already prepared and locked..."
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-rose-500 focus:bg-white resize-none"
-              />
-            </div>
-
-            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100 text-xs">
-              <button
-                type="button"
-                onClick={() => setRejectingBooking(null)}
-                className="px-4 py-2 rounded-xl border border-slate-200 font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleOwnerRejectCancellation}
-                disabled={submittingRejection || !rejectionReasonInput.trim()}
-                className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black shadow-md shadow-rose-600/25 disabled:opacity-50 transition-all cursor-pointer"
-              >
-                {submittingRejection ? 'Rejecting...' : 'Confirm Rejection'}
-              </button>
-            </div>
           </div>
         </div>
       )}

@@ -39,6 +39,14 @@ const Profile = () => {
 
   const [activeTab, setActiveTab] = useState(initialTab); // 'profile' | 'settings' | 'security'
 
+  // Sync active tab whenever query param tab changes (e.g. navigation from navbar)
+  useEffect(() => {
+    const tab = searchParams.get('tab');
+    if (tab && ['profile', 'settings', 'security'].includes(tab)) {
+      setActiveTab(tab);
+    }
+  }, [searchParams]);
+
   const [formData, setFormData] = useState({
     first_name: user?.first_name || '',
     last_name: user?.last_name || '',

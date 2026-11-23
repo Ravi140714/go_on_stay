@@ -1,15 +1,21 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom';
-import { CheckCircle2, Printer, Calendar, MapPin, Building2, User, Phone, Mail, ShieldCheck, Clock, FileText, ArrowLeft } from 'lucide-react';
+import {
+  CheckCircle2, Printer, Calendar, MapPin, Building2, User, Phone, Mail,
+  ShieldCheck, Clock, FileText, ArrowLeft, RotateCcw, CreditCard, RefreshCw,
+  AlertTriangle, CheckCircle
+} from 'lucide-react';
 import api from '../services/api';
 import { bookingService } from '../services';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 
 const BookingConfirmation = () => {
   const { id } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { showToast } = useAuth();
+  const { t } = useLanguage();
 
   const [booking, setBooking] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -152,22 +158,46 @@ const BookingConfirmation = () => {
           </div>
         </div>
 
-        {/* Success Banner (Hidden when printing) */}
-        <div className="card-white p-8 border-2 border-teal-500/30 text-center space-y-3 bg-gradient-to-b from-teal-50/60 via-white to-white shadow-lg print:hidden">
-          <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-teal-600 to-emerald-600 flex items-center justify-center text-white mx-auto shadow-lg shadow-teal-600/30">
-            <CheckCircle2 className="w-10 h-10 stroke-[2.5]" />
+        {/* Success or Cancellation/Refund Banner (Hidden when printing) */}
+        {booking.booking_status === 'REFUNDED' || booking.payment_status === 'REFUNDED' || booking.booking_status === 'CANCELLED' ? (
+          <div className="card-white p-8 border-2 border-emerald-500/30 text-center space-y-3 bg-gradient-to-b from-emerald-50/60 via-white to-white shadow-lg print:hidden">
+            <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-emerald-600 to-teal-600 flex items-center justify-center text-white mx-auto shadow-lg shadow-emerald-600/30">
+              <RotateCcw className="w-10 h-10 stroke-[2.5]" />
+            </div>
+            <h1 className="text-3xl font-black text-slate-900">
+              {booking.payment_status === 'REFUNDED' || booking.booking_status === 'REFUNDED'
+                ? 'Reservation Cancelled & Refund Disbursed! ✓'
+                : 'Reservation Cancelled • Refund In Progress'}
+            </h1>
+            <p className="text-xs text-slate-600 font-bold max-w-md mx-auto">
+              {booking.payment_status === 'REFUNDED' || booking.booking_status === 'REFUNDED'
+                ? 'Your room reservation was cancelled and the refund was successfully disbursed to your original payment source via Razorpay.'
+                : 'Your room reservation was cancelled. The refund is currently being processed by the administrator.'}
+            </p>
+            
+            <div className="pt-2">
+              <span className="inline-block px-5 py-2 rounded-full bg-slate-900 text-white font-mono text-sm font-black tracking-widest shadow-md">
+                BOOKING ID: {booking.booking_id}
+              </span>
+            </div>
           </div>
-          <h1 className="text-3xl font-black text-slate-900">Payment Verified & Booking Confirmed! ✓</h1>
-          <p className="text-xs text-slate-600 font-bold max-w-md mx-auto">
-            Your stay reservation has been locked and confirmed with the hotel owner. A confirmation email with official PDF voucher & tax invoice has been sent to your email.
-          </p>
-          
-          <div className="pt-2">
-            <span className="inline-block px-5 py-2 rounded-full bg-slate-900 text-white font-mono text-sm font-black tracking-widest shadow-md">
-              BOOKING ID: {booking.booking_id}
-            </span>
+        ) : (
+          <div className="card-white p-8 border-2 border-teal-500/30 text-center space-y-3 bg-gradient-to-b from-teal-50/60 via-white to-white shadow-lg print:hidden">
+            <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-teal-600 to-emerald-600 flex items-center justify-center text-white mx-auto shadow-lg shadow-teal-600/30">
+              <CheckCircle2 className="w-10 h-10 stroke-[2.5]" />
+            </div>
+            <h1 className="text-3xl font-black text-slate-900">Payment Verified & Booking Confirmed! ✓</h1>
+            <p className="text-xs text-slate-600 font-bold max-w-md mx-auto">
+              Your stay reservation has been locked and confirmed with the hotel owner. A confirmation email with official PDF voucher & tax invoice has been sent to your email.
+            </p>
+            
+            <div className="pt-2">
+              <span className="inline-block px-5 py-2 rounded-full bg-slate-900 text-white font-mono text-sm font-black tracking-widest shadow-md">
+                BOOKING ID: {booking.booking_id}
+              </span>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* ======================================================== */}
         {/* 📜 OFFICIAL PRINTABLE TAX INVOICE & RECEIPT VOUCHER       */}
@@ -205,7 +235,9 @@ const BookingConfirmation = () => {
 
             <div>
               <span className="text-slate-400 block text-[10px] uppercase font-extrabold">Payment Status</span>
-              <span className="text-emerald-700 font-black text-sm uppercase">{booking.payment_status} (PAID)</span>
+              <span className={`font-black text-sm uppercase ${booking.payment_status === 'REFUNDED' ? 'text-rose-600' : 'text-emerald-700'}`}>
+                {booking.payment_status} {booking.payment_status === 'REFUNDED' ? '(REFUNDED)' : '(PAID)'}
+              </span>
             </div>
 
             <div>
@@ -221,6 +253,68 @@ const BookingConfirmation = () => {
             </div>
           </div>
 
+          {/* Cancellation & Refund Workflow Info Banner */}
+          {(booking.booking_status === 'REFUNDED' || booking.payment_status === 'REFUNDED' || booking.booking_status === 'CANCELLED') && (
+            <div className={`p-4 rounded-2xl border text-xs space-y-2.5 ${
+              booking.payment_status === 'REFUNDED' || booking.booking_status === 'REFUNDED'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                : 'bg-amber-50/80 border-amber-200 text-amber-950'
+            }`}>
+              <div className="flex items-center justify-between font-black flex-wrap gap-2">
+                <span className="flex items-center gap-1.5">
+                  <RotateCcw className="w-3.5 h-3.5 text-emerald-700" />
+                  Cancellation Workflow Status:
+                </span>
+                <span className={`px-2.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider ${
+                  booking.payment_status === 'REFUNDED' || booking.booking_status === 'REFUNDED'
+                    ? 'bg-emerald-100 text-emerald-900 border border-emerald-300'
+                    : 'bg-amber-100 text-amber-900 border border-amber-300'
+                }`}>
+                  {booking.payment_status === 'REFUNDED' || booking.booking_status === 'REFUNDED'
+                    ? '🎉 REFUNDED (Disbursed to Original Source)'
+                    : '⏳ CANCELLATION_IN_PROGRESS • Processing Transfer'}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap gap-x-6 gap-y-1 font-semibold text-slate-700 text-[11px] pt-1.5 border-t border-slate-200/60">
+                <span>Total Paid: <strong className="text-slate-900">₹{booking.total_amount}</strong></span>
+                <span>Cancellation Fee ({booking.cancellation_fee_percentage || 0}%): <strong className="text-rose-600">₹{booking.cancellation_charge || '0.00'}</strong></span>
+                <span>Refundable: <strong className="text-emerald-700 font-black">₹{booking.refundable_amount || booking.total_amount}</strong></span>
+              </div>
+
+              <div className="p-2 rounded-xl bg-white/80 border border-slate-200/80 flex items-center justify-between text-[11px]">
+                <span className="text-slate-600 flex items-center gap-1.5 font-semibold">
+                  <CreditCard className="w-3.5 h-3.5 text-teal-600" />
+                  Refund Destination: <strong>Original Payment Source (Razorpay)</strong>
+                </span>
+                <span className="font-bold text-teal-700 bg-teal-50 px-2 py-0.5 rounded text-[10px]">
+                  Auto-Reversal
+                </span>
+              </div>
+
+              {(booking.payment_status === 'REFUNDED' || booking.booking_status === 'REFUNDED') && (
+                <div className="p-2.5 rounded-xl bg-emerald-100/70 border border-emerald-300 text-emerald-950 text-[11px] flex items-center justify-between font-bold flex-wrap gap-2">
+                  <span className="flex items-center gap-1.5">
+                    <CheckCircle className="w-4 h-4 text-emerald-700 shrink-0" />
+                    🎉 Refund Successfully Disbursed to Original Payment Source.
+                  </span>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {booking.refundable_amount && (
+                      <span className="font-mono text-[10px] text-emerald-900 bg-emerald-200/80 px-2 py-0.5 rounded border border-emerald-300 font-extrabold">
+                        Amount: ₹{booking.refundable_amount || booking.total_amount}
+                      </span>
+                    )}
+                    {(booking.updated_at || booking.confirmed_at) && (
+                      <span className="text-[10px] text-emerald-700 font-semibold">
+                        {new Date(booking.updated_at || booking.confirmed_at).toLocaleDateString()}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Hotel & Guest Information Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-8 text-xs border-b border-slate-200 pb-6">
             
@@ -229,10 +323,10 @@ const BookingConfirmation = () => {
               <span className="text-teal-700 uppercase tracking-wider font-black text-[10px] flex items-center gap-1">
                 <Building2 className="w-3.5 h-3.5" /> Property & Location
               </span>
-              <h3 className="text-base font-black text-slate-900">{booking.hotel_details?.name}</h3>
+              <h3 className="text-base font-black text-slate-900">{t(booking.hotel_details?.name)}</h3>
               <p className="font-bold text-slate-600 flex items-start gap-1.5 leading-snug">
                 <MapPin className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
-                {booking.hotel_details?.address}, {booking.hotel_details?.city}
+                {booking.hotel_details?.address ? t(booking.hotel_details?.address) : ''}{booking.hotel_details?.city ? `, ${t(booking.hotel_details?.city)}` : ''}
               </p>
               <p className="text-slate-500 font-semibold text-[11px] pt-1">
                 Contact Phone: {booking.hotel_details?.phone || 'Front Desk Assistance'}
@@ -283,7 +377,7 @@ const BookingConfirmation = () => {
 
               <div>
                 <span className="text-slate-400 block text-[10px] uppercase font-bold">Reserved Room / Villa</span>
-                <span className="font-black text-sm text-white truncate block">{booking.room_details?.title || 'Deluxe Stay'}</span>
+                <span className="font-black text-sm text-white truncate block">{t(booking.room_details?.title || 'Deluxe Stay')}</span>
                 {booking.room_number ? (
                   <span className="text-teal-300 text-[11px] block font-mono font-black">
                     Unit / Room #: {booking.room_number}
@@ -319,7 +413,7 @@ const BookingConfirmation = () => {
                 <tbody className="divide-y divide-slate-200 font-semibold text-slate-800">
                   <tr>
                     <td className="py-3 px-4 font-bold">
-                      Room Tariff ({booking.room_details?.title || 'Room'})
+                      Room Tariff ({t(booking.room_details?.title || 'Room')})
                     </td>
                     <td className="py-3 px-4 text-center text-slate-500">
                       {booking.number_of_nights} Night(s) × {booking.number_of_rooms} Room(s) @ ₹{booking.price_per_night}/night

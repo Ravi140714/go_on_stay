@@ -11,7 +11,7 @@ export const adminHotelService = {
   getAllHotels: async (params = {}, config = {}) => {
     const response = await apiClient.get(ENDPOINTS.HOTELS.LIST, {
       ...config,
-      params: { page_size: 1000, sort_by: 'newest', ...params },
+      params: { page_size: 150, sort_by: 'newest', ...params },
     });
     return response.data;
   },

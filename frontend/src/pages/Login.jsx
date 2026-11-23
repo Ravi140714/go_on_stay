@@ -203,13 +203,11 @@ const Login = () => {
             <button
               type="submit"
               disabled={loading}
+              aria-label={loading ? t('sign_in') : undefined}
               className="w-full btn-rose py-3.5 text-xs font-black uppercase tracking-wider shadow-lg shadow-rose-600/30 flex items-center justify-center gap-2 cursor-pointer mt-2"
             >
               {loading ? (
-                <div className="flex items-center gap-2">
-                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                  <span>...</span>
-                </div>
+                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
               ) : (
                 <>
                   <span>{t('sign_in')}</span>

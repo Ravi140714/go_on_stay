@@ -48,10 +48,11 @@ const Pagination = ({
   }[color] || (isLuxury ? 'bg-gradient-to-r from-[#BF8E36] via-[#D8A74B] to-[#BF8E36] text-white font-black' : 'bg-[#0284C7] text-white shadow-[0_4px_12px_rgba(2,132,199,0.25)] rounded-full');
 
   return (
-    <div
+    <nav
+      aria-label="Pagination Navigation"
       className={`flex flex-col sm:flex-row items-center justify-between gap-3 p-4 bg-white border-t border-slate-200 text-slate-700 ${className}`}
     >
-      <div className="text-xs font-semibold text-slate-600 tracking-wide">
+      <div className="text-xs font-semibold text-slate-600 tracking-wide" aria-live="polite">
         Showing{' '}
         <span className="text-slate-900 font-black">
           {startItem}
@@ -67,7 +68,7 @@ const Pagination = ({
         results
       </div>
 
-      <div className="flex items-center gap-1.5 flex-wrap justify-center">
+      <div className="flex items-center gap-1.5 flex-wrap justify-center" role="navigation" aria-label="Page selection">
         {/* Jump to first page */}
         <button
           type="button"
@@ -75,8 +76,9 @@ const Pagination = ({
           disabled={currentPage === 1}
           className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:border-slate-300 text-xs transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
           title="First Page"
+          aria-label="Go to first page"
         >
-          <ChevronsLeft className="w-4 h-4" />
+          <ChevronsLeft className="w-4 h-4" aria-hidden="true" />
         </button>
 
         {/* Previous page */}
@@ -85,8 +87,9 @@ const Pagination = ({
           onClick={() => onPageChange(Math.max(1, currentPage - 1))}
           disabled={currentPage === 1}
           className="px-3 py-1.5 rounded-full border border-[#E2E8F0] bg-white text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A] text-xs font-bold flex items-center gap-1 transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+          aria-label="Go to previous page"
         >
-          <ChevronLeft className="w-3.5 h-3.5" /> Prev
+          <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" /> Prev
         </button>
 
         {/* Numbered buttons */}
@@ -94,7 +97,7 @@ const Pagination = ({
           {getPageNumbers().map((page, idx) => {
             if (page === '...') {
               return (
-                <span key={`ellipsis-${idx}`} className="px-2 py-1 text-slate-400 text-xs font-bold">
+                <span key={`ellipsis-${idx}`} className="px-2 py-1 text-slate-400 text-xs font-bold" aria-hidden="true">
                   ...
                 </span>
               );
@@ -105,6 +108,8 @@ const Pagination = ({
                 key={page}
                 type="button"
                 onClick={() => onPageChange(page)}
+                aria-label={`Page ${page}`}
+                aria-current={isActive ? 'page' : undefined}
                 className={`min-w-[32px] h-8 px-2 rounded-full text-xs font-bold transition-all cursor-pointer ${
                   isActive
                     ? activeColorClasses
@@ -123,8 +128,9 @@ const Pagination = ({
           onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
           disabled={currentPage === totalPages}
           className="px-3 py-1.5 rounded-full border border-[#E2E8F0] bg-white text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A] text-xs font-bold flex items-center gap-1 transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+          aria-label="Go to next page"
         >
-          Next <ChevronRight className="w-3.5 h-3.5" />
+          Next <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
         </button>
 
         {/* Jump to last page */}
@@ -134,11 +140,12 @@ const Pagination = ({
           disabled={currentPage === totalPages}
           className="p-1.5 rounded-full border border-[#E2E8F0] bg-white text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A] text-xs transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
           title="Last Page"
+          aria-label="Go to last page"
         >
-          <ChevronsRight className="w-4 h-4" />
+          <ChevronsRight className="w-4 h-4" aria-hidden="true" />
         </button>
       </div>
-    </div>
+    </nav>
   );
 };
 

@@ -73,7 +73,7 @@ const Footer = () => {
                 </Link>
               </li>
               <li>
-                <Link to="/support/tickets" className="hover:text-rose-400 transition-colors flex items-center gap-1 group">
+                <Link to="/help" className="hover:text-rose-400 transition-colors flex items-center gap-1 group">
                   <span>{t('help_support')}</span>
                   <ArrowUpRight className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" />
                 </Link>

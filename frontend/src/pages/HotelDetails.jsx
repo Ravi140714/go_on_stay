@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import api from '../services/api';
 import { hotelService, reviewService, wishlistService } from '../services';
+import { isHotelActive } from '../utils/hotelFilter';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 
@@ -197,6 +198,19 @@ const HotelDetails = () => {
   const fetchHotelDetails = async () => {
     try {
       const data = await hotelService.getHotelById(id);
+      if (!data || !isHotelActive(data)) {
+        setHotel(null);
+        try {
+          const raw = localStorage.getItem('bmr_recently_viewed');
+          if (raw) {
+            const list = JSON.parse(raw);
+            if (Array.isArray(list)) {
+              localStorage.setItem('bmr_recently_viewed', JSON.stringify(list.filter(h => String(h.id) !== String(id))));
+            }
+          }
+        } catch (e) {}
+        return;
+      }
       setHotel(data);
       saveRecentlyViewed(data);
       if (data.images && data.images.length > 0) {
@@ -204,7 +218,8 @@ const HotelDetails = () => {
       }
     } catch (err) {
       console.error('Failed to load hotel details:', err);
-      showToast('Hotel details not found.', 'error');
+      setHotel(null);
+      showToast('Hotel details not found or property unlisted.', 'error');
     } finally {
       setLoading(false);
     }
@@ -309,13 +324,18 @@ const HotelDetails = () => {
     );
   }
 
-  if (!hotel) {
+  if (!hotel || !isHotelActive(hotel)) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#eaf3f9] text-slate-900 p-6">
         <div className="card-white p-8 max-w-md text-center">
-          <h2 className="text-xl font-black text-teal-600">Hotel Not Found</h2>
-          <p className="text-xs text-slate-500 mt-2 mb-6">The requested hotel property does not exist or has been unlisted.</p>
-          <button onClick={() => navigate('/search')} className="btn-teal text-xs py-2.5 px-6">
+          <div className="w-12 h-12 bg-rose-50 text-rose-500 rounded-2xl flex items-center justify-center mx-auto mb-4 border border-rose-100">
+            <Building2 className="w-6 h-6 text-rose-500" />
+          </div>
+          <h2 className="text-xl font-black text-slate-900">Property No Longer Available</h2>
+          <p className="text-xs text-slate-500 mt-2 mb-6">
+            This hotel property has been unlisted or decommissioned. All existing bookings and confirmation records remain securely preserved in your account.
+          </p>
+          <button onClick={() => navigate('/search')} className="btn-teal text-xs py-2.5 px-6 font-extrabold">
             Back to Search
           </button>
         </div>
@@ -380,10 +400,10 @@ const HotelDetails = () => {
               </span>
             )}
           </div>
-          <h1 className="text-2xl sm:text-4xl font-black text-slate-900 leading-tight">{hotel.name}</h1>
+          <h1 className="text-2xl sm:text-4xl font-black text-slate-900 leading-tight">{t(hotel.name)}</h1>
           <p className="text-xs font-bold text-slate-500 flex items-center gap-1.5">
             <MapPin className="w-4 h-4 text-teal-600 shrink-0" />
-            {hotel.address}, {hotel.city}, {hotel.state} {hotel.zip_code}
+            {hotel.address ? t(hotel.address) : ''}{hotel.city ? `, ${t(hotel.city)}` : ''}{hotel.state ? `, ${t(hotel.state)}` : ''}{hotel.zip_code ? ` ${hotel.zip_code}` : ''}
           </p>
         </div>
 
@@ -425,8 +445,9 @@ const HotelDetails = () => {
                   onClick={handlePrevHotelImage}
                   className="absolute left-3 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-slate-900/80 hover:bg-teal-600 text-white flex items-center justify-center transition-all shadow-xl hover:scale-110 active:scale-95 border border-white/20 cursor-pointer"
                   title="Previous Photo"
+                  aria-label="Previous photo"
                 >
-                  <ChevronLeft className="w-6 h-6" />
+                  <ChevronLeft className="w-6 h-6" aria-hidden="true" />
                 </button>
               )}
 
@@ -437,8 +458,9 @@ const HotelDetails = () => {
                   onClick={handleNextHotelImage}
                   className="absolute right-3 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-slate-900/80 hover:bg-teal-600 text-white flex items-center justify-center transition-all shadow-xl hover:scale-110 active:scale-95 border border-white/20 cursor-pointer"
                   title="Next Photo"
+                  aria-label="Next photo"
                 >
-                  <ChevronRight className="w-6 h-6" />
+                  <ChevronRight className="w-6 h-6" aria-hidden="true" />
                 </button>
               )}
             </div>
@@ -449,10 +471,13 @@ const HotelDetails = () => {
                 const imgUrl = img.display_url || img.image_url;
                 const isSelected = selectedImage === imgUrl;
                 return (
-                  <div
+                  <button
+                    type="button"
                     key={img.id || idx}
                     onClick={() => setSelectedImage(imgUrl)}
-                    className={`h-28 sm:h-32 rounded-2xl overflow-hidden cursor-pointer border-2 transition-all relative ${isSelected
+                    aria-label={`Select photo ${idx + 1} of ${hotelImages.length}`}
+                    aria-pressed={isSelected}
+                    className={`h-28 sm:h-32 rounded-2xl overflow-hidden cursor-pointer border-2 transition-all relative p-0 text-left ${isSelected
                       ? 'border-teal-600 ring-4 ring-teal-500/30 scale-[1.02] shadow-md opacity-100'
                       : 'border-transparent opacity-75 hover:opacity-100 hover:scale-[1.01]'
                       }`}
@@ -461,7 +486,7 @@ const HotelDetails = () => {
                     {isSelected && (
                       <div className="absolute inset-0 border-2 border-teal-500 rounded-2xl pointer-events-none" />
                     )}
-                  </div>
+                  </button>
                 );
               })}
             </div>
@@ -611,14 +636,14 @@ const HotelDetails = () => {
                           <div>
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div className="flex items-center gap-2">
-                                <h3 className="text-base font-black text-slate-900">{room.title}</h3>
+                                <h3 className="text-base font-black text-slate-900">{t(room.title)}</h3>
                                 <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200">
-                                  {room.room_type}
+                                  {t(room.room_type)}
                                 </span>
                               </div>
                             </div>
                             <p className="text-xs font-bold text-slate-500 flex items-center gap-2 mt-0.5">
-                              <span>{room.bed_type}</span> • <span>{room.capacity_adults} Adults, {room.capacity_children} Kids</span>
+                              <span>{t(room.bed_type)}</span> • <span>{room.capacity_adults} Adults, {room.capacity_children} Kids</span>
                             </p>
                           </div>
 
@@ -646,7 +671,7 @@ const HotelDetails = () => {
                           {/* Description */}
                           {room.description && (
                             <p className="text-xs text-slate-600 leading-relaxed line-clamp-1">
-                              {room.description}
+                              {t(room.description)}
                             </p>
                           )}
 
@@ -763,7 +788,7 @@ const HotelDetails = () => {
                   {(hotel.amenities || []).map((a) => (
                     <div key={a.id} className="flex items-center gap-2.5 text-xs font-bold text-slate-700">
                       <CheckCircle2 className="w-4 h-4 text-teal-600 shrink-0" />
-                      <span>{a.name}</span>
+                      <span>{t(a.name || a)}</span>
                     </div>
                   ))}
                 </div>
@@ -792,12 +817,12 @@ const HotelDetails = () => {
 
                   <div className="pt-2 border-t border-slate-100">
                     <span className="text-slate-500 font-bold block mb-1">{t('house_rules')}</span>
-                    <p className="text-slate-600 leading-relaxed font-semibold">{hotel.rules}</p>
+                    <p className="text-slate-600 leading-relaxed font-semibold">{hotel.rules ? t(hotel.rules) : ''}</p>
                   </div>
 
                   <div className="pt-2 border-t border-slate-100">
                     <span className="text-slate-500 font-bold block mb-1">{t('cancellation_policy')}</span>
-                    <p className="text-slate-600 leading-relaxed font-semibold">{hotel.cancellation_policy}</p>
+                    <p className="text-slate-600 leading-relaxed font-semibold">{hotel.cancellation_policy ? t(hotel.cancellation_policy) : ''}</p>
                   </div>
                 </div>
               </div>
@@ -811,15 +836,15 @@ const HotelDetails = () => {
 
       {/* ROOM PHOTOS LIGHTBOX MODAL */}
       {activeRoomModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 animate-fadeIn">
+        <div className="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 animate-fadeIn" role="dialog" aria-modal="true" aria-labelledby="room-modal-title">
           <div className="relative w-full max-w-4xl bg-slate-900 rounded-3xl overflow-hidden border border-slate-800 shadow-2xl space-y-4 p-6">
 
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-slate-800 pb-4">
               <div>
-                <h3 className="text-lg font-black text-white flex items-center gap-2">
-                  <BedDouble className="w-5 h-5 text-teal-400" />
-                  {activeRoomModal.title} - Room Photos
+                <h3 id="room-modal-title" className="text-lg font-black text-white flex items-center gap-2">
+                  <BedDouble className="w-5 h-5 text-teal-400" aria-hidden="true" />
+                  {t(activeRoomModal.title)} - {t('room_photos', 'Room Photos')}
                 </h3>
                 <p className="text-xs text-slate-400 font-medium">
                   {activeRoomModal.images && activeRoomModal.images.length > 0
@@ -829,10 +854,12 @@ const HotelDetails = () => {
               </div>
 
               <button
+                type="button"
                 onClick={closeRoomModal}
                 className="p-2 rounded-full bg-slate-800 text-slate-400 hover:text-white hover:bg-slate-700 transition-colors"
+                aria-label="Close room details dialog"
               >
-                <X className="w-5 h-5" />
+                <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
 
@@ -856,17 +883,21 @@ const HotelDetails = () => {
               {activeRoomModal.images && activeRoomModal.images.length > 1 && (
                 <>
                   <button
+                    type="button"
                     onClick={() => setActiveRoomImgIdx((prev) => (prev > 0 ? prev - 1 : activeRoomModal.images.length - 1))}
                     className="absolute left-3 top-1/2 -translate-y-1/2 p-2.5 rounded-full bg-slate-900/80 text-white hover:bg-teal-600 transition-colors shadow-lg cursor-pointer"
+                    aria-label="Previous room photo"
                   >
-                    <ChevronLeft className="w-6 h-6" />
+                    <ChevronLeft className="w-6 h-6" aria-hidden="true" />
                   </button>
 
                   <button
+                    type="button"
                     onClick={() => setActiveRoomImgIdx((prev) => (prev < activeRoomModal.images.length - 1 ? prev + 1 : 0))}
                     className="absolute right-3 top-1/2 -translate-y-1/2 p-2.5 rounded-full bg-slate-900/80 text-white hover:bg-teal-600 transition-colors shadow-lg cursor-pointer"
+                    aria-label="Next room photo"
                   >
-                    <ChevronRight className="w-6 h-6" />
+                    <ChevronRight className="w-6 h-6" aria-hidden="true" />
                   </button>
                 </>
               )}
@@ -877,8 +908,11 @@ const HotelDetails = () => {
               <div className="flex items-center gap-3 overflow-x-auto pb-2 pt-2 scrollbar-thin">
                 {activeRoomModal.images.map((img, idx) => (
                   <button
+                    type="button"
                     key={img.id || idx}
                     onClick={() => setActiveRoomImgIdx(idx)}
+                    aria-label={`View room photo ${idx + 1}`}
+                    aria-pressed={activeRoomImgIdx === idx}
                     className={`shrink-0 w-20 h-16 rounded-xl overflow-hidden border-2 transition-all ${activeRoomImgIdx === idx
                       ? 'border-teal-400 ring-2 ring-teal-400/40 scale-105'
                       : 'border-transparent opacity-60 hover:opacity-100'
