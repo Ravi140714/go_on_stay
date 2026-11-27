@@ -5,7 +5,7 @@ import {
   Star, Sparkles, Compass, CheckCircle2, ArrowRight, Tag,
   ChevronLeft, ChevronRight, Heart, Wifi, Coffee, Tv,
   Clock, ChevronDown, X, AlertTriangle, RefreshCw,
-  LayoutGrid, Map, SlidersHorizontal, ArrowUpDown, Utensils,
+  LayoutGrid, SlidersHorizontal, ArrowUpDown, Utensils,
   BedDouble, Building2, Check, Eye, Navigation
 } from 'lucide-react';
 import api from '../services/api';

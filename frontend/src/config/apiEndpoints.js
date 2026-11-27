@@ -163,4 +163,11 @@ export const ENDPOINTS = {
     MARK_NOTIFICATION_READ: (id) => `/staff/notifications/${id}/read/`,
     MARK_ALL_NOTIFICATIONS_READ: '/staff/notifications/read-all/',
   },
+
+  // Hotel Owner Operations & Task Management
+  TASKS: {
+    LIST: '/tasks/',
+    DETAIL: (id) => `/tasks/${id}/`,
+    STATUS: (id) => `/tasks/${id}/status/`,
+  },
 };

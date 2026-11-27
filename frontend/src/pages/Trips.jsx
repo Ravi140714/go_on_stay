@@ -3,7 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import {
   Compass, MapPin, Building2, Star, ArrowRight, ArrowLeft, Search, Sparkles,
   ChevronRight, ShieldCheck, RefreshCw, AlertCircle, Hotel, Tag,
-  Calendar, Users, Map, Layers, RotateCcw, X, CheckCircle2
+  Calendar, Users, Map as MapIcon, Layers, RotateCcw, X, CheckCircle2
 } from 'lucide-react';
 import { hotelService } from '../services';
 import { useLanguage } from '../context/LanguageContext';
@@ -151,23 +151,6 @@ const Trips = () => {
     return list.filter(dest => dest.count > 0);
   }, [hotels]);
 
-  // Selected city object
-  const activeDestination = useMemo(() => {
-    if (!selectedCity) return null;
-    return cityDestinations.find(d => d.name.toLowerCase() === selectedCity.toLowerCase()) || {
-      name: selectedCity,
-      count: displayedHotels.length,
-      hotels: displayedHotels,
-      minPrice: displayedHotels.reduce((min, h) => {
-        const p = parseFloat(h.starting_price || h.price_per_night || 0);
-        if (p > 0 && (min === 0 || p < min)) return p;
-        return min;
-      }, 0),
-      image: DEFAULT_CITY_IMAGES[selectedCity.toLowerCase()] || 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80',
-      tagline: CITY_TAGLINES[selectedCity.toLowerCase()] || `Verified properties and retreats in ${selectedCity}`
-    };
-  }, [cityDestinations, selectedCity, displayedHotels]);
-
   // Hotels to display in the 60% Left Section (Only when a city is selected)
   const displayedHotels = useMemo(() => {
     if (!selectedCity) return [];
@@ -193,6 +176,23 @@ const Trips = () => {
       return name.includes(q) || city.includes(q) || address.includes(q);
     });
   }, [hotels, selectedCity, searchQuery]);
+
+  // Selected city object
+  const activeDestination = useMemo(() => {
+    if (!selectedCity) return null;
+    return cityDestinations.find(d => d.name.toLowerCase() === selectedCity.toLowerCase()) || {
+      name: selectedCity,
+      count: displayedHotels.length,
+      hotels: displayedHotels,
+      minPrice: displayedHotels.reduce((min, h) => {
+        const p = parseFloat(h.starting_price || h.price_per_night || 0);
+        if (p > 0 && (min === 0 || p < min)) return p;
+        return min;
+      }, 0),
+      image: DEFAULT_CITY_IMAGES[selectedCity.toLowerCase()] || 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80',
+      tagline: CITY_TAGLINES[selectedCity.toLowerCase()] || `Verified properties and retreats in ${selectedCity}`
+    };
+  }, [cityDestinations, selectedCity, displayedHotels]);
 
   // Handle city selection (from map or list)
   const handleCitySelect = (cityName) => {
@@ -571,7 +571,7 @@ const Trips = () => {
         >
           {mobileViewMode === 'list' ? (
             <>
-              <Map className="w-4 h-4 text-sky-400" />
+              <MapIcon className="w-4 h-4 text-sky-400" />
               <span>Show Destination Map</span>
             </>
           ) : (

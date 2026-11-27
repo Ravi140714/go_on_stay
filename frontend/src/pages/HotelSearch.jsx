@@ -4,7 +4,7 @@ import {
   Search, MapPin, Calendar, Users, Star, Filter, ArrowUpDown,
   SlidersHorizontal, CheckCircle2, Hotel, ShieldCheck, Heart, Sparkles, Tag,
   Utensils, X, RotateCcw, Building2, Waves, Palmtree, Landmark, Compass,
-  LayoutGrid, Map, Navigation, ArrowRight, Eye
+  LayoutGrid, Map as MapIcon, Navigation, ArrowRight, Eye
 } from 'lucide-react';
 import api from '../services/api';
 import { hotelService, wishlistService } from '../services';
@@ -905,7 +905,7 @@ const HotelSearch = () => {
         >
           {mobileViewMode === 'list' ? (
             <>
-              <Map className="w-4 h-4 text-sky-400" />
+              <MapIcon className="w-4 h-4 text-sky-400" />
               <span>Show Map</span>
             </>
           ) : (

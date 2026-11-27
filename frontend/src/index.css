@@ -3,11 +3,11 @@
 
 :root {
   --font-primary: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  
+
   --color-primary: #0284C7;
   --color-primary-hover: #0369A1;
   --color-primary-light: #F0F9FF;
-  
+
   --color-dark: #0f172a;
   --color-body-bg: #f8fafc;
   --color-card-bg: #ffffff;
@@ -15,7 +15,8 @@
 }
 
 /* Base Body Styles with Subtle Architectural Dot Grid */
-html, body {
+html,
+body {
   font-family: var(--font-primary);
   background-color: #f8fafc;
   background-image: radial-gradient(rgba(148, 163, 184, 0.22) 1.2px, transparent 1.2px);
@@ -84,7 +85,10 @@ a {
   text-decoration: none;
 }
 
-button, input, select, textarea {
+button,
+input,
+select,
+textarea {
   font-family: inherit;
   box-sizing: border-box;
 }
@@ -102,7 +106,8 @@ button {
   box-shadow: 0 4px 30px rgba(0, 0, 0, 0.03);
 }
 
-.glass-pill, .glass-pill-dark {
+.glass-pill,
+.glass-pill-dark {
   background: rgba(15, 23, 42, 0.7);
   color: #ffffff;
   border: 1px solid rgba(255, 255, 255, 0.15);
@@ -122,13 +127,19 @@ button {
 .card-white {
   background-color: #ffffff;
   border: 1px solid #e2e8f0;
-  border-radius: 0.75rem; /* 12px */
+  border-radius: 0.75rem;
+  /* 12px */
 }
 
 /* -------------------------------------------------------------
    GLOBAL BUTTON SYSTEM - MATCHING HOTEL OWNER SIDE EXACTLY
 ------------------------------------------------------------- */
-button, .btn, a.btn, [class*="btn-"], input[type="button"], input[type="submit"] {
+button,
+.btn,
+a.btn,
+[class*="btn-"],
+input[type="button"],
+input[type="submit"] {
   font-family: inherit;
   display: inline-flex !important;
   flex-direction: row !important;
@@ -153,7 +164,10 @@ button.text-left,
   text-align: left !important;
 }
 
-button:active, .btn:active, a.btn:active, [class*="btn-"]:active {
+button:active,
+.btn:active,
+a.btn:active,
+[class*="btn-"]:active {
   opacity: 0.92;
   transform: scale(0.98);
 }
@@ -330,13 +344,16 @@ a.btn:disabled svg {
   width: 6px;
   height: 6px;
 }
+
 ::-webkit-scrollbar-track {
   background: #f8fafc;
 }
+
 ::-webkit-scrollbar-thumb {
   background: #cbd5e1;
   border-radius: 3px;
 }
+
 ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
 }
@@ -345,6 +362,7 @@ a.btn:disabled svg {
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
@@ -354,10 +372,14 @@ a.btn:disabled svg {
    GoOnStay – Premium Branded Three-Dot Bouncing Animation
    ========================================================================= */
 @keyframes goonstay-bounce {
-  0%, 80%, 100% {
+
+  0%,
+  80%,
+  100% {
     transform: translateY(0);
     opacity: 0.5;
   }
+
   40% {
     transform: translateY(-9px);
     opacity: 1;
@@ -389,4 +411,121 @@ a.btn:disabled svg {
     animation: none !important;
     opacity: 0.85 !important;
   }
+}
+
+/* =========================================================================
+   HOTEL OWNER PANEL FONT & CONTRAST NORMALIZATION
+   "hotel owner ma font dark karo bold no karta"
+   - Keep font weight NORMAL (400) / clean medium (500), NOT bold.
+   - Make font color dark, crisp, and high-contrast (#0f172a / #1e293b / #334155).
+   - Prevent faint/washed-out gray text while preserving normal font weight.
+   ========================================================================= */
+.hotel-owner-panel {
+  font-weight: 400;
+  color: #0f172a;
+}
+
+/* 1. Headings & Main Display Titles remain Bold & Deep Dark */
+.hotel-owner-panel h1,
+.hotel-owner-panel h2,
+.hotel-owner-panel h3,
+.hotel-owner-panel h4,
+.hotel-owner-panel h5,
+.hotel-owner-panel h6,
+.hotel-owner-panel .hotel-owner-heading,
+.hotel-owner-panel [class*="text-2xl"],
+.hotel-owner-panel [class*="text-3xl"],
+.hotel-owner-panel [class*="text-4xl"] {
+  font-weight: 700 !important;
+  color: #0f172a;
+}
+
+/* 2. Body paragraphs, descriptions, and notes - strictly normal weight, dark readable color */
+.hotel-owner-panel p {
+  font-weight: 400 !important;
+}
+
+.hotel-owner-panel p:not([class*="text-white"]):not([class*="text-emerald"]):not([class*="text-rose"]):not([class*="text-red"]):not([class*="text-amber"]):not([class*="text-sky"]):not([class*="text-blue"]):not([class*="text-teal"]):not([class*="text-indigo"]):not([class*="text-purple"]) {
+  color: #1e293b;
+}
+
+/* 3. Non-heading text elements (span, div, td, th, label, li, a, dt, dd) default to normal weight (400) */
+.hotel-owner-panel :where(span, div, td, th, label, li, a, dt, dd):not(h1, h2, h3, h4, h5, h6,
+  .hotel-owner-heading,
+  [class*="text-2xl"],
+  [class*="text-3xl"],
+  [class*="text-4xl"]) {
+  font-weight: 400 !important;
+}
+
+/* 4. Upgrade washed-out grays to dark, high-contrast readable shades (without making them bold) */
+.hotel-owner-panel :is(.text-slate-400, .text-gray-400, .text-neutral-400) {
+  color: #475569 !important;
+  /* Crisp readable dark slate */
+}
+
+.hotel-owner-panel :is(.text-slate-500, .text-gray-500, .text-neutral-500, .text-\[\#64748B\]) {
+  color: #334155 !important;
+  /* Deep dark slate */
+}
+
+.hotel-owner-panel :is(.text-slate-600, .text-gray-600, .text-neutral-600) {
+  color: #1e293b !important;
+  /* Rich charcoal */
+}
+
+/* 5. Table data & headers high contrast */
+.hotel-owner-panel td:not([class*="text-emerald"]):not([class*="text-rose"]):not([class*="text-red"]):not([class*="text-amber"]):not([class*="text-sky"]):not([class*="text-blue"]):not([class*="text-white"]):not([class*="text-teal"]) {
+  color: #0f172a;
+}
+
+.hotel-owner-panel th:not([class*="text-white"]) {
+  color: #0f172a;
+}
+
+.hotel-owner-panel label {
+  color: #0f172a;
+}
+
+/* 6. Action buttons & input controls: clean medium weight (500) instead of heavy bold (800/900) */
+.hotel-owner-panel button,
+.hotel-owner-panel .btn,
+.hotel-owner-panel [class*="btn-"],
+.hotel-owner-panel input[type="button"],
+.hotel-owner-panel input[type="submit"] {
+  font-weight: 500 !important;
+}
+
+/* 7. Status badges & pill tags: clean medium weight (500) */
+.hotel-owner-panel .badge,
+.hotel-owner-panel [class*="badge-"] {
+  font-weight: 500 !important;
+}
+
+/* 8. Bold/strong emphasis tags inside body text */
+.hotel-owner-panel strong,
+.hotel-owner-panel b {
+  font-weight: 600 !important;
+  color: #0f172a;
+}
+
+/* 9. Sidebar adjustments within hotel owner panel */
+.hotel-owner-panel aside h2 {
+  font-weight: 700 !important;
+  color: #0f172a;
+}
+
+/* Sidebar group headers (Property Management, Booking & Guests, Finance & Performance, Account & Settings) are explicitly BOLD */
+.hotel-owner-panel aside .sidebar-group-header,
+.hotel-owner-panel aside .sidebar-group-header *,
+.hotel-owner-panel aside .sidebar-group-title,
+.hotel-owner-panel aside button[class*="tracking-wider"],
+.hotel-owner-panel aside button[class*="tracking-wider"] * {
+  font-weight: 800 !important;
+}
+
+/* Sidebar individual menu item labels: dark readable text with 500 weight */
+.hotel-owner-panel aside button:not(.sidebar-group-header):not([class*="tracking-wider"]):not([class*="bg-[#0284C7]"]) span:not(.badge) {
+  font-weight: 500 !important;
+  color: #1e293b;
 }

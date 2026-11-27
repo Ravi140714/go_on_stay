@@ -56,7 +56,7 @@ const ManageRooms = () => {
   };
 
   return (
-    <div className="min-h-screen py-10 px-4 sm:px-6 lg:px-8 bg-gradient-to-b from-[#eaf3f9] via-[#f1f7fb] to-[#f8fafc] text-slate-900">
+    <div className="hotel-owner-panel min-h-screen py-10 px-4 sm:px-6 lg:px-8 bg-gradient-to-b from-[#eaf3f9] via-[#f1f7fb] to-[#f8fafc] text-slate-900">
       <div className="max-w-7xl mx-auto space-y-8">
         
         {/* Header */}
@@ -113,10 +113,23 @@ const ManageRooms = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {rooms.map((room) => {
                 const activeStatuses = ['CONFIRMED', 'CHECKED_IN', 'PENDING_PAYMENT'];
-                const activeRoomBookings = bookings.filter(
-                  (b) => (b.room === room.id || b.room_details?.id === room.id) &&
-                  activeStatuses.includes(b.booking_status)
-                );
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+
+                const activeRoomBookings = bookings.filter((b) => {
+                  if (b.room !== room.id && b.room_details?.id !== room.id) return false;
+                  const bStatus = (b.booking_status || b.status || '').toUpperCase();
+                  if (!activeStatuses.includes(bStatus)) return false;
+                  if (['CANCELLED', 'CHECKED_OUT', 'COMPLETED', 'NO_SHOW', 'REFUNDED'].includes(bStatus)) return false;
+
+                  // If checkout date is before today, the stay has concluded and the room is free
+                  if (b.check_out) {
+                    const checkOut = new Date(b.check_out);
+                    checkOut.setHours(0, 0, 0, 0);
+                    if (checkOut < today) return false;
+                  }
+                  return true;
+                });
 
                 const roomNums = room.all_room_numbers || Array.from({ length: room.total_rooms }, (_, i) => `Room ${101 + i}`);
 

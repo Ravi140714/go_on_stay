@@ -169,7 +169,68 @@ export const ownerSubscriptionService = {
     }
 
     if (remoteData) {
-      return { ...remoteData, backendSupported: true };
+      let saved = null;
+      try {
+        const raw = localStorage.getItem(storageKey);
+        if (raw) saved = JSON.parse(raw);
+      } catch (e) {
+        saved = null;
+      }
+
+      const rawSub = remoteData.current_subscription || remoteData.data?.current_subscription || remoteData.currentPlan;
+      const rawTier = (
+        saved?.currentPlan?.id ||
+        remoteData.subscription_tier ||
+        remoteData.tier ||
+        rawSub?.tier ||
+        rawSub?.plan_id ||
+        rawSub?.id ||
+        'gold'
+      ).toString().toLowerCase();
+
+      // Find matched plan in AVAILABLE_SUBSCRIPTION_PLANS
+      let matchedPlan = AVAILABLE_SUBSCRIPTION_PLANS.find(
+        (p) => p.id === rawTier || (rawSub?.name && rawSub.name.toLowerCase().includes(p.id))
+      );
+      if (!matchedPlan) {
+        matchedPlan = AVAILABLE_SUBSCRIPTION_PLANS.find((p) => p.id === 'gold') || AVAILABLE_SUBSCRIPTION_PLANS[1];
+      }
+
+      const registrationDate = user?.date_joined || user?.created_at || '2026-09-01T00:00:00.000Z';
+      const regDate = new Date(registrationDate);
+      const expiryDate = new Date(regDate);
+      expiryDate.setFullYear(regDate.getFullYear() + 1);
+
+      const currentPlan = {
+        id: saved?.currentPlan?.id || matchedPlan.id,
+        name: saved?.currentPlan?.name || matchedPlan.name,
+        price: saved?.currentPlan?.price || matchedPlan.price,
+        period: 'year',
+        purchase_date: saved?.currentPlan?.purchase_date || rawSub?.started_at || rawSub?.purchase_date || registrationDate,
+        activation_date: saved?.currentPlan?.activation_date || rawSub?.started_at || rawSub?.activation_date || registrationDate,
+        expiry_date: saved?.currentPlan?.expiry_date || rawSub?.expires_at || rawSub?.expiry_date || expiryDate.toISOString(),
+        status: rawSub?.status || saved?.currentPlan?.status || 'ACTIVE',
+        features: saved?.currentPlan?.features || matchedPlan.features,
+      };
+
+      return {
+        ...remoteData,
+        currentPlan,
+        upcomingPlan: saved?.upcomingPlan || remoteData.upcoming_plan || remoteData.upcomingPlan || null,
+        history: saved?.history || remoteData.history || [
+          {
+            id: 'txn_init_sub',
+            plan_name: matchedPlan.name,
+            amount: matchedPlan.price,
+            purchase_date: currentPlan.purchase_date,
+            activation_date: currentPlan.activation_date,
+            payment_status: 'PAID',
+            status: 'ACTIVE',
+            transaction_id: 'pay_sub_init',
+          },
+        ],
+        backendSupported: true,
+      };
     }
 
     // 2. Load stored host subscription state

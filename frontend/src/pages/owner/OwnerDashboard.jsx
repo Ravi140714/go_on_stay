@@ -6,7 +6,8 @@ import {
   Clock, User, Check, X, ShieldAlert, DoorClosed, Menu, CreditCard, Settings, Save, Landmark, Bell, Lock, ShieldCheck,
   TrendingUp, BarChart3, PieChart, ArrowUpRight, ArrowDownRight, Percent, Award, Calendar as CalendarIcon,
   Eye, Phone, Mail, FileText, Search, ExternalLink, RotateCcw, MessageSquare, CornerDownRight,
-  UserX, Download, Globe, Languages, Crown
+  UserX, Download, Globe, Languages, Crown,
+  ClipboardList, CheckSquare, Users
 } from 'lucide-react';
 import api from '../../services/api';
 import {
@@ -30,6 +31,7 @@ import Sidebar from '../../components/Sidebar';
 import NotificationBell from '../../components/NotificationBell';
 import Pagination from '../../components/Pagination';
 import OwnerSupportTickets from '../../components/OwnerSupportTickets';
+import OwnerTaskManagement from '../../components/owner/OwnerTaskManagement';
 
 const TAB_TO_SLUG = {
   PROPERTIES: 'properties',
@@ -40,6 +42,7 @@ const TAB_TO_SLUG = {
   ROOM_OCCUPANCY: 'rooms',
   REVIEWS: 'reviews',
   TICKETS: 'tickets',
+  TASKS: 'tasks',
   SETTINGS: 'profile',
   SETTING_PROFILE: 'profile',
   SETTING_LANGUAGE: 'language',
@@ -68,6 +71,9 @@ const SLUG_TO_TAB = {
   ratings: 'REVIEWS',
   tickets: 'TICKETS',
   support: 'TICKETS',
+  tasks: 'TASKS',
+  task: 'TASKS',
+  operations: 'TASKS',
   profile: 'SETTING_PROFILE',
   settings: 'SETTING_PROFILE',
   language: 'SETTING_LANGUAGE',
@@ -1219,23 +1225,38 @@ const OwnerDashboard = () => {
 
   const ownerMenuGroups = [
     {
-      id: 'main',
-      title: 'Hotel Management',
+      id: 'property_management',
+      title: 'Property Management',
       icon: Building2,
       items: [
         { id: 'PROPERTIES', label: 'Hotel Properties', icon: Building2, badge: hotels.length },
-        { id: 'SUBSCRIPTION', label: 'My Subscription', icon: Crown, badge: subscriptionData?.upcomingPlan ? 'Scheduled' : 'Plan' },
-        { id: 'SETTLEMENTS', label: 'Settlement & Escrow Ledger', icon: Wallet, badge: 'Escrow' },
-        { id: 'ANALYTICS', label: 'Revenue & Analytics', icon: TrendingUp, badge: 'Insights' },
-        { id: 'BOOKED_ROOMS', label: 'Guest Reservations', icon: CalendarCheck, badge: bookings.length },
         { id: 'ROOM_OCCUPANCY', label: 'Room Unit Status Matrix', icon: DoorClosed, badge: totalRooms },
+        { id: 'TASKS', label: 'Task Management', icon: ClipboardList, badge: 'Tasks' },
+      ]
+    },
+    {
+      id: 'booking_guests',
+      title: 'Booking & Guests',
+      icon: Users,
+      items: [
+        { id: 'BOOKED_ROOMS', label: 'Guest Reservations', icon: CalendarCheck, badge: bookings.length },
         { id: 'REVIEWS', label: 'Guest Ratings & Reviews', icon: Star, badge: reviews.length },
         { id: 'TICKETS', label: 'Support Tickets', icon: MessageSquare, badge: tickets.length },
       ]
     },
     {
-      id: 'settings_group',
-      title: 'Settings',
+      id: 'finance_performance',
+      title: 'Finance & Performance',
+      icon: Wallet,
+      items: [
+        { id: 'SETTLEMENTS', label: 'Settlement & Escrow Ledger', icon: Wallet, badge: 'Escrow' },
+        { id: 'ANALYTICS', label: 'Revenue & Analytics', icon: TrendingUp, badge: 'Insights' },
+        { id: 'SUBSCRIPTION', label: 'My Subscription', icon: Crown, badge: subscriptionData?.upcomingPlan ? 'Scheduled' : 'Plan' },
+      ]
+    },
+    {
+      id: 'account_settings',
+      title: 'Account & Settings',
       icon: Settings,
       items: [
         { id: 'SETTING_PROFILE', label: 'Personal Profile', icon: User },
@@ -1273,7 +1294,7 @@ const OwnerDashboard = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#eaf3f9] via-[#f1f7fb] to-[#f8fafc] text-slate-900 flex font-sans">
+    <div className="hotel-owner-panel min-h-screen bg-gradient-to-b from-[#eaf3f9] via-[#f1f7fb] to-[#f8fafc] text-slate-900 flex font-sans">
       
       {/* Sidebar with Sub-Menus */}
       <Sidebar
@@ -1629,19 +1650,19 @@ const OwnerDashboard = () => {
 
               {/* Current Plan Key Details Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 py-6 border-b border-slate-100">
-                <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-100">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Purchase Date</span>
-                  <p className="text-xs font-black text-slate-800 flex items-center gap-1.5">
-                    <CalendarIcon className="w-3.5 h-3.5 text-[#0284C7]" />
-                    <span>{formatDisplayDate(subscriptionData?.currentPlan?.purchase_date || new Date())}</span>
+                <div className="p-3.5 bg-sky-50/60 rounded-xl border border-sky-100">
+                  <span className="text-[10px] font-bold text-sky-800 uppercase tracking-wider block mb-1">Active Plan Name</span>
+                  <p className="text-xs font-black text-[#0284C7] flex items-center gap-1.5 truncate">
+                    <Crown className="w-3.5 h-3.5 text-[#0284C7] shrink-0" />
+                    <span className="truncate">{subscriptionData?.currentPlan?.name || 'Gold Business Plan'}</span>
                   </p>
                 </div>
 
                 <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-100">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Activation Date</span>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Purchase Date</span>
                   <p className="text-xs font-black text-slate-800 flex items-center gap-1.5">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>{formatDisplayDate(subscriptionData?.currentPlan?.activation_date || new Date())}</span>
+                    <CalendarIcon className="w-3.5 h-3.5 text-slate-600" />
+                    <span>{formatDisplayDate(subscriptionData?.currentPlan?.purchase_date || new Date())}</span>
                   </p>
                 </div>
 
@@ -1653,9 +1674,9 @@ const OwnerDashboard = () => {
                   </p>
                 </div>
 
-                <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-100">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Subscription Status</span>
-                  <p className="text-xs font-black text-emerald-700 flex items-center gap-1.5">
+                <div className="p-3.5 bg-emerald-50/70 rounded-xl border border-emerald-200">
+                  <span className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider block mb-1">Subscription Status</span>
+                  <p className="text-xs font-black text-emerald-800 flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                     <span>ACTIVE</span>
                   </p>
@@ -1769,8 +1790,20 @@ const OwnerDashboard = () => {
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 {AVAILABLE_SUBSCRIPTION_PLANS.map((plan) => {
-                  const isCurrentActive = subscriptionData?.currentPlan?.id === plan.id ||
-                    (subscriptionData?.currentPlan?.name && subscriptionData.currentPlan.name.toLowerCase().includes(plan.id));
+                  const activePlanId = (
+                    subscriptionData?.currentPlan?.id ||
+                    subscriptionData?.currentPlan?.tier ||
+                    subscriptionData?.current_subscription?.tier ||
+                    subscriptionData?.current_subscription?.plan_id ||
+                    subscriptionData?.subscription_tier ||
+                    subscriptionData?.tier ||
+                    'gold'
+                  ).toString().toLowerCase();
+
+                  const isCurrentActive =
+                    activePlanId === plan.id.toLowerCase() ||
+                    (subscriptionData?.currentPlan?.name && subscriptionData.currentPlan.name.toLowerCase().includes(plan.id.toLowerCase())) ||
+                    (subscriptionData?.current_subscription?.name && subscriptionData.current_subscription.name.toLowerCase().includes(plan.id.toLowerCase()));
                   const isUpcoming = subscriptionData?.upcomingPlan?.plan_id === plan.id ||
                     (subscriptionData?.upcomingPlan?.name && subscriptionData.upcomingPlan.name.toLowerCase().includes(plan.id));
                   const isPurchasing = purchasingPlanId === plan.id;
@@ -1780,7 +1813,7 @@ const OwnerDashboard = () => {
                       key={plan.id}
                       className={`card-white rounded-2xl border p-6 flex flex-col justify-between transition-all duration-200 relative ${
                         isCurrentActive
-                          ? 'border-[#0284C7] ring-2 ring-[#0284C7]/20 shadow-md bg-sky-50/20'
+                          ? 'border-2 border-emerald-500 ring-4 ring-emerald-500/15 shadow-lg bg-emerald-50/15'
                           : isUpcoming
                           ? 'border-amber-400 ring-2 ring-amber-400/20 shadow-md bg-amber-50/10'
                           : plan.isPopular
@@ -1795,8 +1828,9 @@ const OwnerDashboard = () => {
                             {plan.badge}
                           </span>
                           {isCurrentActive && (
-                            <span className="text-[10px] font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 uppercase">
-                              Active
+                            <span className="text-[10px] font-black text-emerald-800 bg-emerald-100 px-2.5 py-0.5 rounded-md border border-emerald-300 uppercase inline-flex items-center gap-1 shadow-2xs">
+                              <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                              Active Plan
                             </span>
                           )}
                           {isUpcoming && (
@@ -1830,7 +1864,7 @@ const OwnerDashboard = () => {
                         <div className="space-y-2 pt-3 border-t border-slate-100">
                           {plan.features.map((feat, fIdx) => (
                             <div key={fIdx} className="flex items-start gap-2 text-xs font-medium text-slate-700">
-                              <CheckCircle2 className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${isCurrentActive ? 'text-[#0284C7]' : 'text-slate-400'}`} />
+                              <CheckCircle2 className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${isCurrentActive ? 'text-emerald-600' : 'text-slate-400'}`} />
                               <span>{feat}</span>
                             </div>
                           ))}
@@ -1843,9 +1877,10 @@ const OwnerDashboard = () => {
                           <button
                             type="button"
                             disabled
-                            className="w-full py-2.5 px-4 rounded-xl bg-slate-100 text-slate-400 font-bold text-xs text-center cursor-not-allowed border border-slate-200"
+                            className="w-full py-2.5 px-4 rounded-xl bg-emerald-50 text-emerald-800 font-black text-xs text-center border-2 border-emerald-300 flex items-center justify-center gap-2 shadow-xs cursor-default"
                           >
-                            Current Active Plan
+                            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                            <span>Current Active Plan</span>
                           </button>
                         ) : isUpcoming ? (
                           <button
@@ -3200,10 +3235,23 @@ const OwnerDashboard = () => {
                       {hotel.rooms && hotel.rooms.length > 0 ? (
                         hotel.rooms.map((room) => {
                           const activeStatuses = ['CONFIRMED', 'CHECKED_IN', 'PENDING_PAYMENT'];
-                          const roomBookings = hotelBookings.filter(
-                            (b) => (b.room === room.id || b.room_details?.id === room.id) &&
-                            activeStatuses.includes(b.booking_status)
-                          );
+                          const today = new Date();
+                          today.setHours(0, 0, 0, 0);
+
+                          const roomBookings = hotelBookings.filter((b) => {
+                            if (b.room !== room.id && b.room_details?.id !== room.id) return false;
+                            const bStatus = (b.booking_status || b.status || '').toUpperCase();
+                            if (!activeStatuses.includes(bStatus)) return false;
+                            if (['CANCELLED', 'CHECKED_OUT', 'COMPLETED', 'NO_SHOW', 'REFUNDED'].includes(bStatus)) return false;
+
+                            // If check_out is in the past (before today), the guest has already departed and the room is free!
+                            if (b.check_out) {
+                              const checkOut = new Date(b.check_out);
+                              checkOut.setHours(0, 0, 0, 0);
+                              if (checkOut < today) return false;
+                            }
+                            return true;
+                          });
 
                           // Parse room numbers list
                           const roomNums = room.all_room_numbers || Array.from({ length: room.total_rooms }, (_, i) => `Room ${101 + i}`);
@@ -3223,10 +3271,10 @@ const OwnerDashboard = () => {
                               {/* Unit Badges Grid */}
                               <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3 pt-1">
                                 {roomNums.map((numStr) => {
-                                  // Check if this room number is booked in active bookings
-                                  const matchingBooking = roomBookings.find(
-                                    (b) => (b.room_number || '').includes(numStr)
-                                  );
+                                  // Check if this room number is booked in active bookings (closest check-in first)
+                                  const matchingBooking = roomBookings
+                                    .filter((b) => (b.room_number || '').includes(numStr))
+                                    .sort((a, b) => new Date(a.check_in) - new Date(b.check_in))[0];
 
                                   return (
                                     <div
@@ -3605,6 +3653,13 @@ const OwnerDashboard = () => {
         {activeTab === 'TICKETS' && (
           <div className="animate-fade-in">
             <OwnerSupportTickets hotels={hotels} bookings={bookings} />
+          </div>
+        )}
+
+        {/* Tab Content: Task Management for Hotel Owner */}
+        {activeTab === 'TASKS' && (
+          <div className="animate-fade-in">
+            <OwnerTaskManagement hotels={hotels} />
           </div>
         )}
 
