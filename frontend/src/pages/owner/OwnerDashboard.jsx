@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Building2, BedDouble, CalendarCheck, IndianRupee, Plus,
   MapPin, Star, Edit, Trash2, Image, Layers, Sparkles, ChevronRight, Wallet, CheckCircle2,
   Clock, User, Check, X, ShieldAlert, DoorClosed, Menu, CreditCard, Settings, Save, Landmark, Bell, Lock, ShieldCheck,
   TrendingUp, BarChart3, PieChart, ArrowUpRight, ArrowDownRight, Percent, Award, Calendar as CalendarIcon,
   Eye, Phone, Mail, FileText, Search, ExternalLink, RotateCcw, MessageSquare, CornerDownRight,
-  UserX, Download, Globe, Languages
+  UserX, Download, Globe, Languages, Crown
 } from 'lucide-react';
 import api from '../../services/api';
 import {
@@ -16,6 +16,9 @@ import {
   ownerBookingService,
   ownerEarningService,
   ownerPayoutService,
+  ownerSubscriptionService,
+  AVAILABLE_SUBSCRIPTION_PLANS,
+  calculateScheduledActivationDate,
   notificationService,
   profileService,
   supportService
@@ -30,6 +33,7 @@ import OwnerSupportTickets from '../../components/OwnerSupportTickets';
 
 const TAB_TO_SLUG = {
   PROPERTIES: 'properties',
+  SUBSCRIPTION: 'manage-plan',
   SETTLEMENTS: 'settlements',
   ANALYTICS: 'analytics',
   BOOKED_ROOMS: 'reservations',
@@ -46,6 +50,11 @@ const TAB_TO_SLUG = {
 
 const SLUG_TO_TAB = {
   properties: 'PROPERTIES',
+  'manage-plan': 'SUBSCRIPTION',
+  subscription: 'SUBSCRIPTION',
+  'my-subscription': 'SUBSCRIPTION',
+  plan: 'SUBSCRIPTION',
+  plans: 'SUBSCRIPTION',
   settlements: 'SETTLEMENTS',
   escrow: 'SETTLEMENTS',
   analytics: 'ANALYTICS',
@@ -72,6 +81,7 @@ const OwnerDashboard = () => {
   const { currentLang, changeLanguage, t } = useLanguage();
   const navigate = useNavigate();
   const { subTab } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [hotels, setHotels] = useState([]);
   const [bookings, setBookings] = useState([]);
@@ -79,58 +89,22 @@ const OwnerDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [processingRefundId, setProcessingRefundId] = useState(null);
 
+  // Subscription & Plan Management State
+  const [subscriptionData, setSubscriptionData] = useState(null);
+  const [loadingSubscription, setLoadingSubscription] = useState(false);
+  const [purchasingPlanId, setPurchasingPlanId] = useState(null);
+
   // Tab State: initialized and synchronized with URL param
   const [activeTab, setActiveTab] = useState(() => {
     if (subTab) {
       return SLUG_TO_TAB[subTab.toLowerCase()] || 'PROPERTIES';
     }
+    const tabParam = searchParams.get('tab');
+    if (tabParam) {
+      return SLUG_TO_TAB[tabParam.toLowerCase()] || 'PROPERTIES';
+    }
     return 'PROPERTIES';
   });
-
-  useEffect(() => {
-    if (subTab) {
-      const targetTab = SLUG_TO_TAB[subTab.toLowerCase()] || 'PROPERTIES';
-      if (targetTab !== activeTab) {
-        setActiveTab(targetTab);
-      }
-    } else {
-      navigate('/owner/dashboard/properties', { replace: true });
-    }
-  }, [subTab]);
-
-  const isFirstMountRef = useRef(true);
-  const roomsCacheRef = useRef({});
-  const loadedTabsRef = useRef(new Set());
-
-  useEffect(() => {
-    if (isFirstMountRef.current) {
-      isFirstMountRef.current = false;
-      return; // Initial load is handled completely by fetchOwnerData() on mount
-    }
-    if (activeTab === 'SETTING_NOTIFICATIONS') {
-      fetchOwnerNotifications();
-    } else if (activeTab === 'SETTING_PAYOUT' && !loadedTabsRef.current.has('SETTING_PAYOUT')) {
-      fetchPayoutAccount();
-      loadedTabsRef.current.add('SETTING_PAYOUT');
-    } else if (activeTab === 'SETTING_PROFILE' && !loadedTabsRef.current.has('SETTING_PROFILE')) {
-      fetchOwnerProfile();
-      loadedTabsRef.current.add('SETTING_PROFILE');
-    } else if (activeTab === 'BOOKED_ROOMS' && !loadedTabsRef.current.has('BOOKED_ROOMS')) {
-      fetchOwnerBookings();
-      loadedTabsRef.current.add('BOOKED_ROOMS');
-    } else if (activeTab === 'SETTLEMENTS' && !loadedTabsRef.current.has('SETTLEMENTS')) {
-      fetchSettlements();
-      loadedTabsRef.current.add('SETTLEMENTS');
-    } else if (activeTab === 'REVIEWS' && !loadedTabsRef.current.has('REVIEWS')) {
-      fetchOwnerReviews();
-      loadedTabsRef.current.add('REVIEWS');
-    } else if (activeTab === 'TICKETS' && !loadedTabsRef.current.has('TICKETS')) {
-      fetchTickets();
-      loadedTabsRef.current.add('TICKETS');
-    } else if (activeTab === 'ROOM_OCCUPANCY') {
-      ensureRoomsLoaded();
-    }
-  }, [activeTab]);
 
   const [selectedHotelFilter, setSelectedHotelFilter] = useState('ALL');
 
@@ -145,19 +119,6 @@ const OwnerDashboard = () => {
   // Modals for Hotel Guest Bookings & Comprehensive Reservation Info
   const [selectedHotelForBookings, setSelectedHotelForBookings] = useState(null);
   const [hotelBookingSearch, setHotelBookingSearch] = useState('');
-
-  const handleViewHotelBookings = async (hotel) => {
-    setSelectedHotelForBookings(hotel);
-    try {
-      const res = await ownerBookingService.getOwnerBookings();
-      const list = res?.results || res || [];
-      if (Array.isArray(list)) {
-        setBookings(list);
-      }
-    } catch (err) {
-      console.error('Failed to fetch latest bookings for hotel:', err);
-    }
-  };
   const [selectedBookingForDetails, setSelectedBookingForDetails] = useState(null);
   const [reservationTabFilter, setReservationTabFilter] = useState('ALL'); // 'ALL' | 'CONFIRMED' | 'CANCELLATIONS' | 'CHECKED_IN' | 'CHECKED_OUT'
 
@@ -186,6 +147,216 @@ const OwnerDashboard = () => {
   const [selectedStatement, setSelectedStatement] = useState(null);
   const [settlementFilter, setSettlementFilter] = useState('ALL');
   const [settlementSearch, setSettlementSearch] = useState('');
+
+  const isFirstMountRef = useRef(true);
+  const roomsCacheRef = useRef({});
+  const loadedTabsRef = useRef(new Set());
+
+  const loadSubscriptionData = async () => {
+    setLoadingSubscription(true);
+    try {
+      const data = await ownerSubscriptionService.getSubscriptionData(user);
+      setSubscriptionData(data);
+    } catch (err) {
+      console.error('Failed to load subscription data:', err);
+    } finally {
+      setLoadingSubscription(false);
+    }
+  };
+
+  useEffect(() => {
+    if (user?.id) {
+      loadSubscriptionData();
+    }
+  }, [user?.id]);
+
+  const handlePurchasePlan = async (plan) => {
+    try {
+      setPurchasingPlanId(plan.id);
+      showToast(`Initializing Razorpay checkout for ${plan.name}...`, 'info');
+
+      const scriptLoaded = await ownerSubscriptionService.loadRazorpayScript();
+      if (!scriptLoaded) {
+        showToast('Failed to load Razorpay payment gateway SDK. Please check your internet connection.', 'error');
+        setPurchasingPlanId(null);
+        return;
+      }
+
+      const orderRes = await ownerSubscriptionService.createSubscriptionOrder(plan.id, plan.price);
+      const orderData = orderRes.data || orderRes;
+
+      const options = {
+        key: orderData.key_id || import.meta.env.VITE_RAZORPAY_KEY_ID || 'rzp_test_default',
+        amount: orderData.amount,
+        currency: orderData.currency || 'INR',
+        name: 'GoOnStay Host Subscription',
+        description: `${plan.name} Subscription`,
+        order_id: orderData.id || orderData.order_id,
+        handler: async (response) => {
+          try {
+            showToast('Payment received! Verifying subscription...', 'info');
+            const verifyRes = await ownerSubscriptionService.verifySubscriptionPayment({
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature
+            });
+
+            const updated = ownerSubscriptionService.recordPurchasedPlan(
+              user,
+              plan,
+              response,
+              verifyRes,
+              subscriptionData?.currentPlan
+            );
+
+            setSubscriptionData(updated);
+            showToast(`Success! Your purchase of ${plan.name} has been verified and scheduled for activation.`, 'success');
+          } catch (verErr) {
+            console.error('Subscription verification error:', verErr);
+            showToast('Payment processed. Refreshing subscription state...', 'warning');
+            loadSubscriptionData();
+          } finally {
+            setPurchasingPlanId(null);
+          }
+        },
+        prefill: {
+          name: user?.name || user?.username || 'Hotel Owner',
+          email: user?.email || '',
+          contact: user?.phone || ''
+        },
+        theme: {
+          color: '#0284C7'
+        },
+        modal: {
+          ondismiss: () => {
+            setPurchasingPlanId(null);
+          }
+        }
+      };
+
+      const rzp = new window.Razorpay(options);
+      rzp.on('payment.failed', function (resp) {
+        showToast(`Payment failed: ${resp.error.description || resp.error.reason}`, 'error');
+        setPurchasingPlanId(null);
+      });
+      rzp.open();
+    } catch (err) {
+      console.error('Failed to initiate subscription purchase:', err);
+      showToast(err.response?.data?.message || err.response?.data?.detail || err.message || 'Failed to initialize subscription checkout.', 'error');
+      setPurchasingPlanId(null);
+    }
+  };
+
+  useEffect(() => {
+    if (subTab) {
+      const targetTab = SLUG_TO_TAB[subTab.toLowerCase()] || 'PROPERTIES';
+      if (targetTab !== activeTab) {
+        setActiveTab(targetTab);
+      }
+    } else {
+      const tabParam = searchParams.get('tab');
+      if (tabParam) {
+        const targetTab = SLUG_TO_TAB[tabParam.toLowerCase()] || 'PROPERTIES';
+        if (targetTab !== activeTab) {
+          setActiveTab(targetTab);
+        }
+      } else {
+        navigate('/owner/dashboard/properties', { replace: true });
+      }
+    }
+  }, [subTab, searchParams]);
+
+  // Synchronize URL search params (e.g. from Notification "View Details →")
+  useEffect(() => {
+    const searchQ = searchParams.get('search');
+    const bookingIdParam = searchParams.get('bookingId') || searchParams.get('highlight');
+    const filterParam = searchParams.get('filter');
+
+    if (activeTab === 'SETTLEMENTS') {
+      const targetQuery = bookingIdParam || searchQ;
+      if (targetQuery) {
+        setSettlementSearch(targetQuery);
+        setSettlementFilter('ALL');
+      } else if (filterParam) {
+        setSettlementFilter(filterParam.toUpperCase());
+      }
+      // If settlement data has loaded, automatically open statement modal for this booking
+      if (targetQuery && settlementData?.results?.length > 0) {
+        const cleanTarget = String(targetQuery).replace(/^#/, '').toLowerCase().trim();
+        const found = settlementData.results.find(s => {
+          const bId = String(s.booking_id || '').replace(/^#/, '').toLowerCase().trim();
+          const rawId = String(s.id || '').toLowerCase().trim();
+          const bNum = String(s.booking || '').toLowerCase().trim();
+          return bId === cleanTarget || bId.includes(cleanTarget) || cleanTarget.includes(bId) || rawId === cleanTarget || bNum === cleanTarget;
+        });
+        if (found) {
+          setSelectedStatement(found);
+        }
+      }
+    } else if (activeTab === 'BOOKED_ROOMS') {
+      const targetQuery = bookingIdParam || searchQ;
+      if (targetQuery) {
+        setHotelBookingSearch(targetQuery);
+        setReservationTabFilter('ALL');
+      }
+      if (targetQuery && bookings.length > 0) {
+        const cleanTarget = String(targetQuery).replace(/^#/, '').toLowerCase().trim();
+        const found = bookings.find(b => {
+          const bId = String(b.booking_id || '').replace(/^#/, '').toLowerCase().trim();
+          const numId = String(b.id || '').toLowerCase().trim();
+          return bId === cleanTarget || bId.includes(cleanTarget) || cleanTarget.includes(bId) || numId === cleanTarget;
+        });
+        if (found) {
+          setSelectedBookingForDetails(found);
+        }
+      }
+    }
+  }, [searchParams, activeTab, bookings, settlementData]);
+
+  useEffect(() => {
+    if (isFirstMountRef.current) {
+      isFirstMountRef.current = false;
+      return; // Initial load is handled completely by fetchOwnerData() on mount
+    }
+    if (activeTab === 'SUBSCRIPTION') {
+      loadSubscriptionData();
+    } else if (activeTab === 'SETTING_NOTIFICATIONS') {
+      fetchOwnerNotifications();
+    } else if (activeTab === 'SETTING_PAYOUT' && !loadedTabsRef.current.has('SETTING_PAYOUT')) {
+      fetchPayoutAccount();
+      loadedTabsRef.current.add('SETTING_PAYOUT');
+    } else if (activeTab === 'SETTING_PROFILE' && !loadedTabsRef.current.has('SETTING_PROFILE')) {
+      fetchOwnerProfile();
+      loadedTabsRef.current.add('SETTING_PROFILE');
+    } else if (activeTab === 'BOOKED_ROOMS' && !loadedTabsRef.current.has('BOOKED_ROOMS')) {
+      fetchOwnerBookings();
+      loadedTabsRef.current.add('BOOKED_ROOMS');
+    } else if (activeTab === 'SETTLEMENTS' && !loadedTabsRef.current.has('SETTLEMENTS')) {
+      fetchSettlements();
+      loadedTabsRef.current.add('SETTLEMENTS');
+    } else if (activeTab === 'REVIEWS' && !loadedTabsRef.current.has('REVIEWS')) {
+      fetchOwnerReviews();
+      loadedTabsRef.current.add('REVIEWS');
+    } else if (activeTab === 'TICKETS' && !loadedTabsRef.current.has('TICKETS')) {
+      fetchTickets();
+      loadedTabsRef.current.add('TICKETS');
+    } else if (activeTab === 'ROOM_OCCUPANCY') {
+      ensureRoomsLoaded();
+    }
+  }, [activeTab]);
+
+  const handleViewHotelBookings = async (hotel) => {
+    setSelectedHotelForBookings(hotel);
+    try {
+      const res = await ownerBookingService.getOwnerBookings();
+      const list = res?.results || res || [];
+      if (Array.isArray(list)) {
+        setBookings(list);
+      }
+    } catch (err) {
+      console.error('Failed to fetch latest bookings for hotel:', err);
+    }
+  };
 
   // Auto-reset pagination to page 1 on filter changes
   useEffect(() => {
@@ -824,6 +995,16 @@ const OwnerDashboard = () => {
     : Math.max(0, payableGrossRevenue - payablePlatformFee);
 
   const filteredBookings = bookings.filter((b) => {
+    if (hotelBookingSearch && hotelBookingSearch.trim()) {
+      const q = hotelBookingSearch.toLowerCase().trim();
+      const matchSearch = 
+        String(b.id) === q ||
+        String(b.booking_id || '').toLowerCase().includes(q) ||
+        String(b.guest_name || '').toLowerCase().includes(q) ||
+        String(b.hotel_details?.name || '').toLowerCase().includes(q) ||
+        String(b.room_details?.title || '').toLowerCase().includes(q);
+      if (!matchSearch) return false;
+    }
     if (selectedHotelFilter !== 'ALL') {
       const matchHotel = b.hotel?.toString() === selectedHotelFilter.toString() ||
                          b.hotel_details?.id?.toString() === selectedHotelFilter.toString() ||
@@ -1043,6 +1224,7 @@ const OwnerDashboard = () => {
       icon: Building2,
       items: [
         { id: 'PROPERTIES', label: 'Hotel Properties', icon: Building2, badge: hotels.length },
+        { id: 'SUBSCRIPTION', label: 'My Subscription', icon: Crown, badge: subscriptionData?.upcomingPlan ? 'Scheduled' : 'Plan' },
         { id: 'SETTLEMENTS', label: 'Settlement & Escrow Ledger', icon: Wallet, badge: 'Escrow' },
         { id: 'ANALYTICS', label: 'Revenue & Analytics', icon: TrendingUp, badge: 'Insights' },
         { id: 'BOOKED_ROOMS', label: 'Guest Reservations', icon: CalendarCheck, badge: bookings.length },
@@ -1208,6 +1390,31 @@ const OwnerDashboard = () => {
               <span className="text-xs font-bold text-slate-500">{hotels.length} Properties Registered</span>
             </div>
 
+            {/* Filter Notice Banner if filtered from notification/search */}
+            {hotelBookingSearch && (
+              <div className="flex items-center justify-between p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-900 shadow-2xs">
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse shrink-0"></span>
+                  <span>
+                    Showing filtered reservation for Booking: <strong className="font-mono text-slate-900">#{hotelBookingSearch}</strong>
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHotelBookingSearch('');
+                    const newParams = new URLSearchParams(searchParams);
+                    newParams.delete('search');
+                    newParams.delete('bookingId');
+                    setSearchParams(newParams);
+                  }}
+                  className="text-xs font-black text-rose-600 hover:text-rose-800 underline cursor-pointer ml-3 whitespace-nowrap"
+                >
+                  Show All Reservations
+                </button>
+              </div>
+            )}
+
             {loading ? (
               <div className="text-center py-16 card-white">
                 <div className="w-8 h-8 border-4 border-teal-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
@@ -1332,6 +1539,415 @@ const OwnerDashboard = () => {
                 />
               </div>
             )}
+          </div>
+        )}
+
+        {/* Tab Content: My Subscription / Manage Plan */}
+        {activeTab === 'SUBSCRIPTION' && (
+          <div className="space-y-6">
+
+            {/* Header Strip & Plan Status Overview */}
+            <div className="card-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5">
+                <div className="w-12 h-12 rounded-2xl bg-sky-50 border border-sky-100 flex items-center justify-center text-[#0284C7] shrink-0">
+                  <Crown className="w-6 h-6" />
+                </div>
+                <div>
+                  <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
+                    <span>My Subscription / Manage Plan</span>
+                    <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-extrabold uppercase">
+                      {subscriptionData?.currentPlan?.status || 'Active'}
+                    </span>
+                  </h2>
+                  <p className="text-xs text-slate-500 font-medium mt-0.5">
+                    Manage and monitor your hotel host plan, review scheduled activations, and choose available tiers.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={loadSubscriptionData}
+                  disabled={loadingSubscription}
+                  className="px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <RotateCcw className={`w-3.5 h-3.5 ${loadingSubscription ? 'animate-spin text-[#0284C7]' : ''}`} />
+                  <span>Refresh Status</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Backend Capability Notice (Per Rule 6) */}
+            {!subscriptionData?.backendSupported && (
+              <div className="p-4 bg-sky-50/70 border border-sky-200/90 rounded-2xl flex items-start gap-3">
+                <ShieldAlert className="w-4 h-4 text-[#0284C7] shrink-0 mt-0.5" />
+                <div className="text-xs text-sky-900 leading-relaxed">
+                  <span className="font-black">Backend API Notice: </span>
+                  The backend does not expose a native <code className="bg-sky-100 text-sky-800 px-1 py-0.5 rounded font-mono text-[11px]">GET /payments/host-subscriptions/</code> endpoint. Your subscription status and Razorpay payments are verified live and tracked via payment gateway orders.
+                </div>
+              </div>
+            )}
+
+            {/* 1. CURRENT ACTIVE PLAN CARD */}
+            <div className="card-white p-6 sm:p-8 rounded-2xl border-2 border-sky-500/30 bg-gradient-to-br from-white via-white to-sky-50/30 shadow-sm relative overflow-hidden">
+              <div className="absolute top-0 right-0 w-32 h-32 bg-[#0284C7]/5 rounded-bl-full pointer-events-none" />
+
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-100">
+                <div>
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-[#0284C7] text-white">
+                      Current Active Plan
+                    </span>
+                    <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-300">
+                      ✓ Active
+                    </span>
+                  </div>
+                  <h3 className="text-2xl font-black text-slate-900">
+                    {subscriptionData?.currentPlan?.name || 'Gold Business Plan'}
+                  </h3>
+                  <p className="text-xs text-slate-500 font-medium mt-0.5">
+                    Provides verified host benefits, property slots, and reduced commission tariffs.
+                  </p>
+                </div>
+
+                <div className="text-left md:text-right">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Billing Rate</span>
+                  <div className="flex items-baseline md:justify-end gap-1">
+                    <span className="text-3xl font-black text-slate-900 font-mono">
+                      ₹{Number(subscriptionData?.currentPlan?.price || 25000).toLocaleString('en-IN')}
+                    </span>
+                    <span className="text-xs font-bold text-slate-500">/ year</span>
+                  </div>
+                  <div className="text-[11px] font-bold text-slate-500 mt-1 flex items-center md:justify-end gap-1.5">
+                    <span className="text-[#0284C7] font-black">Billed Annually</span>
+                    <span>•</span>
+                    <span className="bg-sky-50 text-[#0284C7] px-2 py-0.5 rounded font-black text-[10px] border border-sky-200">12 Months Validity</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Current Plan Key Details Grid */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 py-6 border-b border-slate-100">
+                <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-100">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Purchase Date</span>
+                  <p className="text-xs font-black text-slate-800 flex items-center gap-1.5">
+                    <CalendarIcon className="w-3.5 h-3.5 text-[#0284C7]" />
+                    <span>{formatDisplayDate(subscriptionData?.currentPlan?.purchase_date || new Date())}</span>
+                  </p>
+                </div>
+
+                <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-100">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Activation Date</span>
+                  <p className="text-xs font-black text-slate-800 flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>{formatDisplayDate(subscriptionData?.currentPlan?.activation_date || new Date())}</span>
+                  </p>
+                </div>
+
+                <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-100">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Next Renewal Date</span>
+                  <p className="text-xs font-black text-slate-800 flex items-center gap-1.5">
+                    <Clock className="w-3.5 h-3.5 text-amber-600" />
+                    <span>{formatDisplayDate(subscriptionData?.currentPlan?.expiry_date || new Date(Date.now() + 365 * 86400000))}</span>
+                  </p>
+                </div>
+
+                <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-100">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Subscription Status</span>
+                  <p className="text-xs font-black text-emerald-700 flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span>ACTIVE</span>
+                  </p>
+                </div>
+              </div>
+
+              {/* Plan Features Checklist */}
+              <div className="pt-6">
+                <span className="text-[11px] font-black uppercase tracking-wider text-slate-400 block mb-3">
+                  Included Active Features
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+                  {(subscriptionData?.currentPlan?.features || AVAILABLE_SUBSCRIPTION_PLANS[1].features).map((feat, idx) => (
+                    <div key={idx} className="flex items-center gap-2 text-xs font-bold text-slate-700">
+                      <CheckCircle2 className="w-4 h-4 text-[#0284C7] shrink-0" />
+                      <span>{feat}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* 2. UPCOMING PURCHASED PLAN CARD (Conditional Display) */}
+            {subscriptionData?.upcomingPlan && (
+              <div className="card-white p-6 sm:p-8 rounded-2xl border-2 border-amber-400/50 bg-gradient-to-br from-amber-50/40 via-white to-amber-50/20 shadow-md space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-amber-100 border border-amber-300 text-amber-800 flex items-center justify-center font-bold">
+                      <Clock className="w-5 h-5 text-amber-700" />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-amber-500 text-white">
+                          Upcoming Purchased Plan
+                        </span>
+                        <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300">
+                          Status: Scheduled
+                        </span>
+                        <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-300">
+                          Payment: PAID
+                        </span>
+                      </div>
+                      <h3 className="text-xl font-black text-slate-900 mt-1">
+                        {subscriptionData.upcomingPlan.name}
+                      </h3>
+                    </div>
+                  </div>
+
+                  <div className="text-left sm:text-right">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Paid Amount</span>
+                    <div className="flex items-baseline sm:justify-end gap-1">
+                      <span className="text-2xl font-black text-slate-900 font-mono">
+                        ₹{Number(subscriptionData.upcomingPlan.amount || subscriptionData.upcomingPlan.price || 0).toLocaleString('en-IN')}
+                      </span>
+                      <span className="text-xs font-bold text-slate-500">/ year</span>
+                    </div>
+                    <span className="text-[10px] font-black text-amber-800 bg-amber-100 px-2 py-0.5 rounded border border-amber-300 mt-1 inline-block">
+                      Billed Annually (12 Months Validity)
+                    </span>
+                  </div>
+                </div>
+
+                {/* PROMINENT SCHEDULED ACTIVATION DATE BANNER */}
+                <div className="p-4 sm:p-5 rounded-xl bg-amber-100/70 border border-amber-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+                  <div className="flex items-center gap-3">
+                    <CalendarIcon className="w-7 h-7 text-amber-700 shrink-0" />
+                    <div>
+                      <span className="text-[10px] font-black text-amber-800 uppercase tracking-wider block">
+                        Scheduled Activation Date
+                      </span>
+                      <p className="text-base sm:text-lg font-black text-slate-900">
+                        {formatDisplayDate(subscriptionData.upcomingPlan.activation_date || subscriptionData.upcomingPlan.scheduled_activation_date)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="text-xs text-amber-900 font-medium max-w-sm sm:text-right">
+                    Per GoOnStay scheduled activation rules, payment success retains your active plan and schedules activation without early termination.
+                  </div>
+                </div>
+
+                {/* Upcoming Plan Features */}
+                {Array.isArray(subscriptionData.upcomingPlan.features) && subscriptionData.upcomingPlan.features.length > 0 && (
+                  <div>
+                    <span className="text-[11px] font-black uppercase tracking-wider text-slate-400 block mb-2">
+                      Features to unlock on activation
+                    </span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+                      {subscriptionData.upcomingPlan.features.map((feat, idx) => (
+                        <div key={idx} className="flex items-center gap-2 text-xs font-bold text-slate-700">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                          <span>{feat}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* 3. AVAILABLE PLANS SECTION */}
+            <div className="space-y-4 pt-2">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-lg font-black text-slate-900">Available Subscription Plans</h3>
+                  <p className="text-xs text-slate-500 font-medium">
+                    Upgrade or switch your host plan at any time. New plans activate seamlessly according to scheduled activation terms.
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                {AVAILABLE_SUBSCRIPTION_PLANS.map((plan) => {
+                  const isCurrentActive = subscriptionData?.currentPlan?.id === plan.id ||
+                    (subscriptionData?.currentPlan?.name && subscriptionData.currentPlan.name.toLowerCase().includes(plan.id));
+                  const isUpcoming = subscriptionData?.upcomingPlan?.plan_id === plan.id ||
+                    (subscriptionData?.upcomingPlan?.name && subscriptionData.upcomingPlan.name.toLowerCase().includes(plan.id));
+                  const isPurchasing = purchasingPlanId === plan.id;
+
+                  return (
+                    <div
+                      key={plan.id}
+                      className={`card-white rounded-2xl border p-6 flex flex-col justify-between transition-all duration-200 relative ${
+                        isCurrentActive
+                          ? 'border-[#0284C7] ring-2 ring-[#0284C7]/20 shadow-md bg-sky-50/20'
+                          : isUpcoming
+                          ? 'border-amber-400 ring-2 ring-amber-400/20 shadow-md bg-amber-50/10'
+                          : plan.isPopular
+                          ? 'border-slate-300 shadow-md hover:border-[#0284C7]'
+                          : 'border-slate-200 hover:border-slate-300'
+                      }`}
+                    >
+                      {/* Plan Header */}
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between">
+                          <span className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full border ${plan.badgeColor}`}>
+                            {plan.badge}
+                          </span>
+                          {isCurrentActive && (
+                            <span className="text-[10px] font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 uppercase">
+                              Active
+                            </span>
+                          )}
+                          {isUpcoming && (
+                            <span className="text-[10px] font-black text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200 uppercase">
+                              Scheduled
+                            </span>
+                          )}
+                        </div>
+
+                        <div>
+                          <h4 className="text-xl font-black text-slate-900">{plan.name}</h4>
+                          <p className="text-xs text-slate-500 font-medium mt-1 leading-relaxed">{plan.description}</p>
+                        </div>
+
+                        <div className="pt-2 border-t border-slate-100 space-y-1.5">
+                          <div className="flex items-baseline gap-1">
+                            <span className="text-3xl font-black text-slate-900 font-mono">
+                              ₹{plan.price.toLocaleString('en-IN')}
+                            </span>
+                            <span className="text-xs font-bold text-slate-500">/ year</span>
+                          </div>
+                          <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 pt-0.5">
+                            <span className="text-[#0284C7] font-black">Billed Annually</span>
+                            <span className="bg-sky-50 text-[#0284C7] px-2 py-0.5 rounded font-black text-[10px] border border-sky-200">
+                              12 Months Validity
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Feature List */}
+                        <div className="space-y-2 pt-3 border-t border-slate-100">
+                          {plan.features.map((feat, fIdx) => (
+                            <div key={fIdx} className="flex items-start gap-2 text-xs font-medium text-slate-700">
+                              <CheckCircle2 className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${isCurrentActive ? 'text-[#0284C7]' : 'text-slate-400'}`} />
+                              <span>{feat}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Action Button */}
+                      <div className="pt-6 mt-6 border-t border-slate-100">
+                        {isCurrentActive ? (
+                          <button
+                            type="button"
+                            disabled
+                            className="w-full py-2.5 px-4 rounded-xl bg-slate-100 text-slate-400 font-bold text-xs text-center cursor-not-allowed border border-slate-200"
+                          >
+                            Current Active Plan
+                          </button>
+                        ) : isUpcoming ? (
+                          <button
+                            type="button"
+                            disabled
+                            className="w-full py-2.5 px-4 rounded-xl bg-amber-50 text-amber-800 font-bold text-xs text-center cursor-not-allowed border border-amber-200"
+                          >
+                            Scheduled Next
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handlePurchasePlan(plan)}
+                            disabled={isPurchasing || purchasingPlanId !== null}
+                            className="w-full py-2.5 px-4 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white font-black text-xs transition-colors shadow-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                          >
+                            <CreditCard className="w-3.5 h-3.5" />
+                            <span>{isPurchasing ? 'Processing Order...' : `Choose ${plan.name.split(' ')[0]} (₹${plan.price.toLocaleString('en-IN')}/year)`}</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 4. SUBSCRIPTION HISTORY SECTION */}
+            <div className="space-y-4 pt-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-lg font-black text-slate-900">Subscription & Transaction History</h3>
+                  <p className="text-xs text-slate-500 font-medium">
+                    Audit log of previous host plans, activation records, and payment settlements.
+                  </p>
+                </div>
+              </div>
+
+              <div className="card-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-black uppercase tracking-wider text-[10px]">
+                      <tr>
+                        <th className="py-3 px-4">Plan Name</th>
+                        <th className="py-3 px-4">Amount Paid</th>
+                        <th className="py-3 px-4">Purchase Date</th>
+                        <th className="py-3 px-4">Activation Date</th>
+                        <th className="py-3 px-4">Payment Status</th>
+                        <th className="py-3 px-4">Subscription Status</th>
+                        <th className="py-3 px-4 text-right">Reference ID</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
+                      {Array.isArray(subscriptionData?.history) && subscriptionData.history.length > 0 ? (
+                        subscriptionData.history.map((item, idx) => (
+                          <tr key={item.id || idx} className="hover:bg-slate-50/80 transition-colors">
+                            <td className="py-3.5 px-4 font-black text-slate-900">
+                              {item.plan_name}
+                            </td>
+                            <td className="py-3.5 px-4 font-black text-slate-900 font-mono">
+                              ₹{Number(item.amount || 0).toLocaleString('en-IN')}
+                            </td>
+                            <td className="py-3.5 px-4 text-slate-500">
+                              {formatDisplayDate(item.purchase_date)}
+                            </td>
+                            <td className="py-3.5 px-4 text-slate-800 font-bold">
+                              {formatDisplayDate(item.activation_date)}
+                            </td>
+                            <td className="py-3.5 px-4">
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                {item.payment_status || 'PAID'}
+                              </span>
+                            </td>
+                            <td className="py-3.5 px-4">
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                                item.status === 'ACTIVE'
+                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                  : item.status === 'SCHEDULED'
+                                  ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                                  : 'bg-slate-100 text-slate-600 border border-slate-200'
+                              }`}>
+                                {item.status || 'ACTIVE'}
+                              </span>
+                            </td>
+                            <td className="py-3.5 px-4 text-right font-mono text-[11px] text-slate-400">
+                              {item.transaction_id || `txn_${idx + 1}`}
+                            </td>
+                          </tr>
+                        ))
+                      ) : (
+                        <tr>
+                          <td colSpan="7" className="py-8 text-center text-slate-400 font-bold">
+                            No previous subscription history records found.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
           </div>
         )}
 
@@ -1540,6 +2156,31 @@ const OwnerDashboard = () => {
                   />
                 </div>
               </div>
+
+              {/* Filter Notice Banner if filtered from notification/search */}
+              {settlementSearch && (
+                <div className="flex items-center justify-between p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-900 shadow-2xs">
+                  <div className="flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse shrink-0"></span>
+                    <span>
+                      Showing filtered settlement record for Booking: <strong className="font-mono text-slate-900">#{settlementSearch}</strong>
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSettlementSearch('');
+                      const newParams = new URLSearchParams(searchParams);
+                      newParams.delete('search');
+                      newParams.delete('highlight');
+                      setSearchParams(newParams);
+                    }}
+                    className="text-xs font-black text-rose-600 hover:text-rose-800 underline cursor-pointer ml-3 whitespace-nowrap"
+                  >
+                    Show All Records
+                  </button>
+                </div>
+              )}
 
               {/* Settlements Table */}
               <div className="card-white rounded-3xl border border-slate-200 overflow-hidden shadow-xs">
@@ -2197,6 +2838,31 @@ const OwnerDashboard = () => {
                 </div>
               </div>
             </div>
+
+            {/* Filter Notice Banner if filtered from notification/search */}
+            {hotelBookingSearch && (
+              <div className="flex items-center justify-between p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-900 shadow-2xs">
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse shrink-0"></span>
+                  <span>
+                    Showing filtered reservation for Booking: <strong className="font-mono text-slate-900">#{hotelBookingSearch}</strong>
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHotelBookingSearch('');
+                    const newParams = new URLSearchParams(searchParams);
+                    newParams.delete('search');
+                    newParams.delete('bookingId');
+                    setSearchParams(newParams);
+                  }}
+                  className="text-xs font-black text-rose-600 hover:text-rose-800 underline cursor-pointer ml-3 whitespace-nowrap"
+                >
+                  Show All Reservations
+                </button>
+              </div>
+            )}
 
             {loading ? (
               <div className="text-center py-16 card-white">

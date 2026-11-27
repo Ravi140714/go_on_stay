@@ -7,6 +7,7 @@ import {
 import api from '../services/api';
 import { couponService } from '../services';
 import { useAuth } from '../context/AuthContext';
+import GoOnStayLoader from '../components/GoOnStayLoader';
 
 const Offers = () => {
   const { showToast } = useAuth();
@@ -73,9 +74,8 @@ const Offers = () => {
       {/* OFFERS CARDS GRID */}
       <section className="py-16 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {loading ? (
-          <div className="py-20 text-center space-y-3">
-            <div className="w-8 h-8 border-4 border-rose-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
-            <p className="text-xs font-bold text-slate-500">Loading active offers...</p>
+          <div className="py-16 text-center">
+            <GoOnStayLoader variant="inline" size="md" />
           </div>
         ) : coupons.length === 0 ? (
           <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center max-w-md mx-auto space-y-3 shadow-sm">

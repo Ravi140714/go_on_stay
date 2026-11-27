@@ -252,11 +252,25 @@ const AdminDashboard = () => {
     }
   }, [isAnyModalOpen]);
 
+  const hasMountedFetchRef = useRef(false);
+  const isFetchingAdminDataRef = useRef(false);
+  const lastAdminDataFetchTimeRef = useRef(0);
+
   useEffect(() => {
+    if (hasMountedFetchRef.current) return;
+    hasMountedFetchRef.current = true;
     fetchAdminData();
   }, []);
 
-  const fetchAdminData = async () => {
+  const fetchAdminData = async (force = false) => {
+    const now = Date.now();
+    // Guard against duplicate execution: drop call if already in-flight or if triggered within 4s without manual force
+    if (isFetchingAdminDataRef.current) return;
+    if (!force && now - lastAdminDataFetchTimeRef.current < 4000) return;
+
+    isFetchingAdminDataRef.current = true;
+    lastAdminDataFetchTimeRef.current = now;
+    setLoading(true);
     try {
       const refundParams = {};
       if (refundFilterStatus && refundFilterStatus !== 'ALL') {
@@ -385,6 +399,7 @@ const AdminDashboard = () => {
       console.error('Failed to load admin data:', err);
       showToast('Failed to load admin records.', 'error');
     } finally {
+      isFetchingAdminDataRef.current = false;
       setLoading(false);
     }
   };
@@ -762,8 +777,14 @@ const AdminDashboard = () => {
 
       showToast(`Hotel '${hotelName}' removed from customer catalog.`, 'success');
       setHotelsList(hotelsList.filter(h => h.id !== hotelId));
+      try {
+        const res = await api.get('/hotels/?page_size=1000&sort_by=newest');
+        if (res.data) setHotelsList(res.data.results || res.data || []);
+      } catch (refErr) {}
     } catch (err) {
-      showToast('Failed to decommission hotel.', 'error');
+      console.error('Failed to decommission hotel:', err);
+      const errorMsg = err?.response?.data?.detail || err?.response?.data?.message || err?.message || 'Failed to decommission hotel.';
+      showToast(`Failed to decommission hotel: ${errorMsg}`, 'error');
     }
   };
 
@@ -2262,10 +2283,10 @@ const AdminDashboard = () => {
               <Download className="w-3.5 h-3.5 text-amber-600 shrink-0" /> {t('export_csv', 'Export CSV')}
             </button>
             <button
-              onClick={fetchAdminData}
+              onClick={() => fetchAdminData(true)}
               className="py-2 px-4 rounded-xl bg-gradient-to-r from-[#BF8E36] via-[#D8A74B] to-[#BF8E36] text-white font-black text-xs transition-all shadow-sm hover:brightness-105 inline-flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap leading-none cursor-pointer"
             >
-              <RefreshCw className="w-3.5 h-3.5 shrink-0" /> {t('sync_data', 'Sync Data')}
+              <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${loading ? 'animate-spin' : ''}`} /> {t('sync_data', 'Sync Data')}
             </button>
           </div>
         </header>

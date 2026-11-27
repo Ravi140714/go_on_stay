@@ -4,20 +4,63 @@ import { authService, profileService, staffAuthService } from '../services';
 import { parseApiError } from '../utils/errorHandler';
 import { parseRegistrationErrors } from '../utils/registrationErrors';
 
-const AuthContext = createContext(null);
+const getStoredUser = () => {
+  try {
+    const savedUser = localStorage.getItem('user');
+    return savedUser ? JSON.parse(savedUser) : null;
+  } catch {
+    return null;
+  }
+};
+
+const getStoredToken = () => {
+  try {
+    return localStorage.getItem('accessToken') || null;
+  } catch {
+    return null;
+  }
+};
+
+export const createDefaultAuthContext = () => {
+  const storedUser = getStoredUser();
+  const roleUpper = (storedUser?.role || '').toUpperCase();
+  return {
+    user: storedUser,
+    accessToken: getStoredToken(),
+    loading: false,
+    toast: null,
+    showToast: () => {},
+    login: async () => {},
+    register: async () => {},
+    becomeHost: async () => {},
+    logout: () => {
+      try {
+        localStorage.removeItem('user');
+        localStorage.removeItem('accessToken');
+        localStorage.removeItem('refreshToken');
+        sessionStorage.clear();
+      } catch (e) {}
+    },
+    updateProfile: async () => {},
+    isCustomer: roleUpper === 'CUSTOMER',
+    isHotelOwner: roleUpper === 'HOTEL_OWNER' || roleUpper === 'HOST' || roleUpper === 'OWNER',
+    isHotelStaff: roleUpper === 'HOTEL_STAFF' || roleUpper === 'STAFF',
+    isAdmin: roleUpper === 'ADMIN' || storedUser?.is_superuser,
+    isSuperAdmin: roleUpper === 'SUPER_ADMIN' || storedUser?.is_superuser,
+    isSupportAgent: roleUpper === 'SUPPORT_AGENT',
+    staffAuthService: staffAuthService || {},
+    changeStaffPassword: staffAuthService?.changePassword || (async () => {}),
+    forgotStaffPassword: staffAuthService?.forgotPassword || (async () => {}),
+    resetStaffPassword: staffAuthService?.resetPassword || (async () => {}),
+    getStaffMe: staffAuthService?.getMe || (async () => {}),
+  };
+};
+
+const AuthContext = createContext(createDefaultAuthContext());
 
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(() => {
-    try {
-      const savedUser = localStorage.getItem('user');
-      return savedUser ? JSON.parse(savedUser) : null;
-    } catch {
-      return null;
-    }
-  });
-  const [accessToken, setAccessToken] = useState(() => {
-    return localStorage.getItem('accessToken') || null;
-  });
+  const [user, setUser] = useState(getStoredUser);
+  const [accessToken, setAccessToken] = useState(getStoredToken);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState(null);
 
@@ -341,7 +384,7 @@ export const AuthProvider = ({ children }) => {
 export const useAuth = () => {
   const context = useContext(AuthContext);
   if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
+    return createDefaultAuthContext();
   }
   return context;
 };

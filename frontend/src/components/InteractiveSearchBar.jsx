@@ -304,18 +304,21 @@ const InteractiveSearchBar = ({
       onSearch(searchData);
     } else {
       const params = new URLSearchParams({
-        city: searchData.cityName || searchData.destination,
         check_in: searchData.checkIn,
         check_out: searchData.checkOut,
         rooms: searchData.rooms.toString(),
-        guests: searchData.guests.toString()
+        guests: searchData.guests.toString(),
+        property_type: searchData.propertyType || (selectedCategory === 'VILLAS' ? 'VILLA,HOMESTAY' : 'HOTEL,RESORT')
       });
+      const chosenCity = (searchData.cityName || searchData.destination || '').trim();
+      if (chosenCity && chosenCity.toLowerCase() !== 'all cities' && chosenCity.toLowerCase() !== 'all destinations') {
+        params.append('city', chosenCity);
+      }
       if (isNearMeActive && detectedLocation) {
         params.append('near_me', 'true');
         params.append('lat', detectedLocation.lat);
         params.append('lng', detectedLocation.lng);
       }
-      params.append('property_type', searchData.propertyType);
       navigate(`/search?${params.toString()}`);
     }
   };

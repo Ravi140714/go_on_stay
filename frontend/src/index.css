@@ -349,3 +349,44 @@ a.btn:disabled svg {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* =========================================================================
+   GoOnStay – Premium Branded Three-Dot Bouncing Animation
+   ========================================================================= */
+@keyframes goonstay-bounce {
+  0%, 80%, 100% {
+    transform: translateY(0);
+    opacity: 0.5;
+  }
+  40% {
+    transform: translateY(-9px);
+    opacity: 1;
+  }
+}
+
+.goonstay-dot {
+  background-color: #0284C7;
+  border-radius: 9999px;
+  display: inline-block;
+  animation: goonstay-bounce 1.35s infinite ease-in-out both;
+  will-change: transform, opacity;
+}
+
+.goonstay-dot:nth-child(1) {
+  animation-delay: -0.32s;
+}
+
+.goonstay-dot:nth-child(2) {
+  animation-delay: -0.16s;
+}
+
+.goonstay-dot:nth-child(3) {
+  animation-delay: 0s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .goonstay-dot {
+    animation: none !important;
+    opacity: 0.85 !important;
+  }
+}

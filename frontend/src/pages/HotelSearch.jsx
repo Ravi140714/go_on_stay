@@ -9,13 +9,14 @@ import {
 import api from '../services/api';
 import { hotelService, wishlistService } from '../services';
 import { filterActiveHotels, isHotelActive } from '../utils/hotelFilter';
-import { calculateDistanceKm, getHotelCoordinates, findClosestCity, CITY_COORDINATES } from '../utils/geoUtils';
+import { calculateDistanceKm, getHotelCoordinates, findClosestCity, isValidLatLng, CITY_COORDINATES } from '../utils/geoUtils';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import VoiceSearchButton from '../components/VoiceSearchButton';
 import HotelMapView from '../components/HotelMapView';
 import CategoryTabs from '../components/CategoryTabs';
 import Pagination from '../components/Pagination';
+import GoOnStayLoader from '../components/GoOnStayLoader';
 
 const defaultAmenities = [
   'Free High-Speed Wi-Fi',
@@ -236,8 +237,10 @@ const HotelSearch = () => {
   const rooms = parseInt(searchParams.get('rooms') || '1', 10);
   const guests = parseInt(searchParams.get('guests') || '2', 10);
   const isNearMe = searchParams.get('near_me') === 'true';
-  const paramLat = searchParams.get('lat') ? parseFloat(searchParams.get('lat')) : null;
-  const paramLng = searchParams.get('lng') ? parseFloat(searchParams.get('lng')) : null;
+  const rawLat = parseFloat(searchParams.get('lat'));
+  const rawLng = parseFloat(searchParams.get('lng'));
+  const paramLat = Number.isFinite(rawLat) ? rawLat : null;
+  const paramLng = Number.isFinite(rawLng) ? rawLng : null;
 
   // Local state
   const [searchCityInput, setSearchCityInput] = useState(qCityParam || qSearchParam);
@@ -317,12 +320,12 @@ const HotelSearch = () => {
     setHasUserMovedMap(false);
   }, [qCityParam, qSearchParam]);
 
-  // Fetch all hotels once or when property_type changes
+  // Fetch hotels whenever category or selected city changes
   useEffect(() => {
-    fetchAllHotels();
-  }, [currentCategory]);
+    fetchHotels();
+  }, [currentCategory, qCityParam, qSearchParam]);
 
-  const fetchAllHotels = async () => {
+  const fetchHotels = async () => {
     setLoading(true);
     try {
       const params = {};
@@ -332,14 +335,18 @@ const HotelSearch = () => {
         params.property_type = 'HOTEL,RESORT';
       }
 
+      // Pass selected city directly to backend API query parameters
+      const activeCity = (qCityParam || qSearchParam || '').trim();
+      if (activeCity && activeCity.toLowerCase() !== 'all destinations' && activeCity.toLowerCase() !== 'all cities') {
+        params.city = activeCity;
+      }
+
       const resData = await hotelService.getHotels(params);
       const rawList = resData?.results || (Array.isArray(resData) ? resData : []);
       const activeData = filterActiveHotels(rawList);
       setAllHotelsPool(activeData);
-      cachedAllHotels = activeData;
-      cachedAllHotelsTimestamp = Date.now();
     } catch (err) {
-      console.error('Failed to load hotels pool:', err);
+      console.error('Failed to load hotels:', err);
       showToast('Failed to load hotels. Please check network connection.', 'error');
       setAllHotelsPool([]);
     } finally {
@@ -349,10 +356,11 @@ const HotelSearch = () => {
 
   // Callback when Leaflet Map bounds change (dragged, panned, zoomed)
   const handleMapBoundsChange = useCallback((boundsData) => {
+    if (!boundsData || !boundsData.center || !isValidLatLng(boundsData.center)) return;
     setMapBounds(boundsData);
     setHasUserMovedMap(true);
 
-    if (!boundsData || !allHotelsPool.length) return;
+    if (!allHotelsPool.length) return;
 
     // Detect hotels strictly within new visible map boundaries
     const inViewHotels = allHotelsPool.filter((hotel) => {
@@ -431,7 +439,9 @@ const HotelSearch = () => {
 
   const handleCardClick = (hotel) => {
     const coords = getHotelCoordinates(hotel);
-    setFocusedHotelCoords(coords);
+    if (isValidLatLng(coords)) {
+      setFocusedHotelCoords(coords);
+    }
     setSelectedHotelId(hotel.id);
   };
 
@@ -678,17 +688,19 @@ const HotelSearch = () => {
 
           {/* Hotel Cards Grid - Compact & Responsive */}
           {loading ? (
-            <div className="text-center py-20 card-white border border-slate-200 rounded-2xl">
-              <div className="w-9 h-9 border-3 border-[#0284C7] border-t-transparent rounded-full animate-spin mx-auto mb-2.5"></div>
-              <p className="text-xs font-bold text-slate-500">Discovering verified stays in {t(displayCityName)}...</p>
+            <div className="text-center py-16 card-white border border-slate-200 rounded-2xl">
+              <GoOnStayLoader variant="inline" size="md" />
             </div>
           ) : displayedHotels.length === 0 ? (
             <div className="card-white p-8 text-center space-y-3.5 border border-slate-200 rounded-2xl">
               <Compass className="w-10 h-10 text-[#0284C7] mx-auto opacity-40 animate-spin" />
-              <h3 className="text-base font-black text-slate-900">No Stays Found in this Area</h3>
+              <h3 className="text-base font-black text-slate-900">
+                {qCityParam ? 'No hotels available in this destination yet.' : 'No Stays Found in this Area'}
+              </h3>
               <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed font-medium">
-                We couldn't find any available properties matching your filters in this map section.
-                Try zooming out, dragging the map, or jump directly to one of these popular cities:
+                {qCityParam
+                  ? `We couldn't find any available properties matching your filters in ${qCityParam}. Explore verified stays in other popular trip destinations:`
+                  : "We couldn't find any available properties matching your filters in this map section. Try zooming out, dragging the map, or jump directly to one of these popular cities:"}
               </p>
               <div className="pt-1 flex flex-wrap justify-center gap-2">
                 {['Ahmedabad', 'Surat', 'Mumbai', 'Goa', 'Jaipur', 'Udaipur'].map((city) => (

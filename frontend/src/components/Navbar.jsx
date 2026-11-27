@@ -291,12 +291,16 @@ const Navbar = () => {
     const validIn = searchCheckIn && searchCheckIn >= today ? searchCheckIn : today;
     const validOut = searchCheckOut && searchCheckOut > validIn ? searchCheckOut : getTomorrowStr(validIn, 1);
     const params = new URLSearchParams({
-      city: searchDestination || 'Ahmedabad',
       check_in: validIn,
       check_out: validOut,
       rooms: searchRooms.toString(),
-      guests: (searchAdults + searchChildren).toString()
+      guests: (searchAdults + searchChildren).toString(),
+      property_type: 'HOTEL,RESORT'
     });
+    const dest = (searchDestination || '').trim();
+    if (dest && dest.toLowerCase() !== 'all destinations' && dest.toLowerCase() !== 'all cities') {
+      params.append('city', dest);
+    }
     navigate(`/search?${params.toString()}`);
   };
 
@@ -841,6 +845,15 @@ const Navbar = () => {
                           <span>{t('my_wishlist')}</span>
                         </Link>
 
+                        <Link
+                          to="/trips"
+                          onClick={() => setMenuDropdownOpen(false)}
+                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-sky-50 hover:text-[#0284C7] transition-colors cursor-pointer"
+                        >
+                          <Compass className="w-4 h-4 text-[#0284C7] shrink-0" />
+                          <span>{t('trips', 'Trips')}</span>
+                        </Link>
+
                         {/* Language - Just like all other items */}
                         <button
                           type="button"
@@ -968,6 +981,15 @@ const Navbar = () => {
                         >
                           <Sparkles className="w-4 h-4 text-rose-600 shrink-0" />
                           <span>{t('register')}</span>
+                        </Link>
+
+                        <Link
+                          to="/trips"
+                          onClick={() => setMenuDropdownOpen(false)}
+                          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-800 hover:bg-sky-50 hover:text-[#0284C7] transition-colors"
+                        >
+                          <Compass className="w-4 h-4 text-[#0284C7] shrink-0" />
+                          <span>{t('trips', 'Trips')}</span>
                         </Link>
 
                         {/* Language - Just like all other items for Guests */}

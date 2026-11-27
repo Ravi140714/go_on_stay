@@ -217,7 +217,10 @@ apiClient.get = function (url, config = {}) {
       return res;
     })
     .finally(() => {
-      inFlightGetRequests.delete(requestKey);
+      // Retain in-flight deduplication promise for 1200ms to eliminate rapid burst duplicate GETs
+      setTimeout(() => {
+        inFlightGetRequests.delete(requestKey);
+      }, 1200);
     });
 
   inFlightGetRequests.set(requestKey, promise);

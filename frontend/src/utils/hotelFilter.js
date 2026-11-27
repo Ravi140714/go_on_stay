@@ -49,14 +49,32 @@ export const getDeletedHotelIdsFromStorage = () => {
 export const isHotelActive = (hotel) => {
   if (!hotel || typeof hotel !== 'object') return false;
 
-  // 1. Explicit boolean deletion flags
-  if (hotel.is_deleted === true || hotel.deleted === true) {
+  // 1. Explicit boolean deletion & listing flags
+  if (
+    hotel.is_deleted === true ||
+    hotel.deleted === true ||
+    hotel.is_listed === false ||
+    hotel.listed === false ||
+    hotel.is_active === false ||
+    hotel.active === false
+  ) {
     return false;
   }
 
   // 2. Lifecycle status field check
   const status = String(hotel.status || '').toUpperCase().trim();
-  const INACTIVE_STATUSES = ['DELETED', 'ARCHIVED', 'SUSPENDED', 'REJECTED', 'DRAFT'];
+  const INACTIVE_STATUSES = [
+    'DELETED',
+    'ARCHIVED',
+    'SUSPENDED',
+    'REJECTED',
+    'DRAFT',
+    'PENDING',
+    'SUBMITTED',
+    'UNDER_REVIEW',
+    'UNLISTED',
+    'INACTIVE'
+  ];
   if (INACTIVE_STATUSES.includes(status)) {
     return false;
   }
@@ -66,7 +84,12 @@ export const isHotelActive = (hotel) => {
     return false;
   }
 
-  // 4. Check if hotel ID is recorded in local deletion audit registry
+  // 4. Must be active/approved
+  if (hotel.is_approved !== true && status !== 'APPROVED' && status !== 'ACTIVE') {
+    return false;
+  }
+
+  // 5. Check if hotel ID is recorded in local deletion audit registry
   if (hotel.id !== undefined && hotel.id !== null) {
     const deletedIds = getDeletedHotelIdsFromStorage();
     if (deletedIds.has(String(hotel.id))) {

@@ -1,3 +1,5 @@
+import './leafletPatch';
+
 /**
  * Geolocation & Distance Calculation Utilities
  * Handles user GPS detection, reverse geocoding, and distance calculations
@@ -58,39 +60,90 @@ export const calculateDistanceKm = (lat1, lon1, lat2, lon2) => {
 };
 
 /**
+ * Strict validator to check if coordinates are valid finite geographic numbers
+ */
+export const isValidLatLng = (coords) => {
+  if (!coords) return false;
+  let lat, lng;
+  if (Array.isArray(coords)) {
+    lat = coords[0];
+    lng = coords[1];
+  } else if (typeof coords === 'object') {
+    lat = coords.lat ?? coords.latitude;
+    lng = coords.lng ?? coords.longitude;
+  }
+  const nLat = Number(lat);
+  const nLng = Number(lng);
+  return (
+    Number.isFinite(nLat) &&
+    Number.isFinite(nLng) &&
+    !isNaN(nLat) &&
+    !isNaN(nLng) &&
+    nLat >= -90 &&
+    nLat <= 90 &&
+    nLng >= -180 &&
+    nLng <= 180
+  );
+};
+
+/**
  * Get valid [lat, lng] for any hotel using coordinates or city fallback.
  * Returns an iterable Array [lat, lng] that also provides .lat and .lng properties
  * to ensure 100% compatibility across all calling components.
+ * Guaranteed to NEVER return NaN.
  */
 export const getHotelCoordinates = (hotel) => {
-  if (!hotel) {
-    const fallback = [19.0760, 72.8777];
-    fallback.lat = 19.0760;
-    fallback.lng = 72.8777;
+  const fallback = [19.0760, 72.8777];
+  fallback.lat = 19.0760;
+  fallback.lng = 72.8777;
+
+  if (!hotel || typeof hotel !== 'object') {
     return fallback;
   }
-  let lat = hotel.latitude ? parseFloat(hotel.latitude) : null;
-  let lng = hotel.longitude ? parseFloat(hotel.longitude) : null;
+
+  let lat = null;
+  let lng = null;
+
+  if (hotel.latitude != null && hotel.latitude !== '') {
+    const parsed = parseFloat(hotel.latitude);
+    if (Number.isFinite(parsed) && !isNaN(parsed)) lat = parsed;
+  }
+  if (hotel.longitude != null && hotel.longitude !== '') {
+    const parsed = parseFloat(hotel.longitude);
+    if (Number.isFinite(parsed) && !isNaN(parsed)) lng = parsed;
+  }
 
   const cityKey = (hotel.city || '').trim().toLowerCase();
   const knownCity = CITY_COORDINATES[cityKey];
 
-  if ((!lat || !lng || (lat === 19.076 && lng === 72.8777 && cityKey !== 'mumbai')) && knownCity) {
+  if ((lat == null || lng == null || (lat === 19.076 && lng === 72.8777 && cityKey !== 'mumbai')) && knownCity) {
     lat = knownCity[0];
     lng = knownCity[1];
-  } else if (!lat || !lng) {
+  } else if (lat == null || lng == null) {
     lat = 19.0760;
     lng = 72.8777;
   }
 
+  // Ensure lat/lng are strictly finite numbers
+  if (!Number.isFinite(lat) || isNaN(lat)) lat = 19.0760;
+  if (!Number.isFinite(lng) || isNaN(lng)) lng = 72.8777;
+
   // Deterministic jitter based on hotel id so pins spread naturally around the neighborhood
-  const idNum = typeof hotel.id === 'number' ? hotel.id : (hotel.id ? String(hotel.id).charCodeAt(0) : 1);
+  const idNum = typeof hotel.id === 'number' && Number.isFinite(hotel.id)
+    ? hotel.id
+    : (hotel.id ? String(hotel.id).charCodeAt(0) : 1);
   const jitterLat = (Math.sin(idNum * 12.9898) * 0.018);
   const jitterLng = (Math.cos(idNum * 78.233) * 0.018);
 
-  const res = [lat + jitterLat, lng + jitterLng];
-  res.lat = res[0];
-  res.lng = res[1];
+  const safeJitterLat = Number.isFinite(jitterLat) ? jitterLat : 0;
+  const safeJitterLng = Number.isFinite(jitterLng) ? jitterLng : 0;
+
+  const finalLat = lat + safeJitterLat;
+  const finalLng = lng + safeJitterLng;
+
+  const res = [finalLat, finalLng];
+  res.lat = finalLat;
+  res.lng = finalLng;
   return res;
 };
 
@@ -98,7 +151,9 @@ export const getHotelCoordinates = (hotel) => {
  * Find the closest known city name from coordinates
  */
 export const findClosestCity = (lat, lng, availableCities = []) => {
-  if (lat == null || lng == null) return null;
+  const nLat = Number(lat);
+  const nLng = Number(lng);
+  if (!Number.isFinite(nLat) || !Number.isFinite(nLng) || isNaN(nLat) || isNaN(nLng)) return null;
 
   let closestCity = 'Ahmedabad';
   let minDistance = Infinity;
@@ -112,7 +167,7 @@ export const findClosestCity = (lat, lng, availableCities = []) => {
     const key = (cName || '').toLowerCase().trim();
     const coords = CITY_COORDINATES[key];
     if (coords) {
-      const dist = calculateDistanceKm(lat, lng, coords[0], coords[1]);
+      const dist = calculateDistanceKm(nLat, nLng, coords[0], coords[1]);
       if (dist !== null && dist < minDistance) {
         minDistance = dist;
         closestCity = cName.charAt(0).toUpperCase() + cName.slice(1);

@@ -14,6 +14,7 @@ import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useStaffDepartment } from '../context/StaffDepartmentContext';
 import { normalizeDepartment, getDepartmentConfig } from '../config/staffDepartments';
+import GoOnStayLoader from '../components/GoOnStayLoader';
 
 export const DepartmentRouteGuard = ({ targetDepartment, children }) => {
   const { user, loading: authLoading } = useAuth();
@@ -27,13 +28,7 @@ export const DepartmentRouteGuard = ({ targetDepartment, children }) => {
 
   // 1. Transient loading check - prevent any leakage
   if (authLoading || deptLoading) {
-    return (
-      <div className="min-h-screen bg-slate-900 flex flex-col items-center justify-center p-6 text-white select-none">
-        <div className="w-12 h-12 border-4 border-amber-400 border-t-transparent rounded-full animate-spin mb-4"></div>
-        <p className="text-sm font-bold tracking-wide text-slate-300">Verifying Department Credentials...</p>
-        <p className="text-xs text-slate-500 mt-1">Securing operational workstation</p>
-      </div>
-    );
+    return <GoOnStayLoader fullScreen dark size="lg" />;
   }
 
   // 2. Not logged in -> redirect to login

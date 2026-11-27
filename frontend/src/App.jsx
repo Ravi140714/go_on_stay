@@ -9,16 +9,10 @@ import Toast from './components/Toast';
 import ProtectedRoute from './components/ProtectedRoute';
 import { CustomerRoute, OwnerRoute, AdminRoute, StaffRoute, DepartmentRouteGuard } from './routes';
 import ScrollToTop from './components/ScrollToTop';
+import GoOnStayLoader from './components/GoOnStayLoader';
 
 // Brand-consistent Suspense Loading Fallback
-const PageLoadingFallback = () => (
-  <div className="min-h-[70vh] flex flex-col items-center justify-center bg-slate-50 text-slate-900 px-4">
-    <div className="flex flex-col items-center gap-3">
-      <div className="w-10 h-10 border-4 border-rose-600 border-t-transparent rounded-full animate-spin"></div>
-      <p className="text-xs font-bold tracking-wider text-slate-500 uppercase">Loading Experience...</p>
-    </div>
-  </div>
-);
+const PageLoadingFallback = () => <GoOnStayLoader variant="page" size="lg" />;
 
 // 1. Customer & Public Pages (Code-Split)
 const Home = lazy(() => import('./pages/Home'));
@@ -28,6 +22,7 @@ const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
 const Register = lazy(() => import('./pages/Register'));
 const Profile = lazy(() => import('./pages/Profile'));
 const HotelSearch = lazy(() => import('./pages/HotelSearch'));
+const Trips = lazy(() => import('./pages/Trips'));
 const HotelDetails = lazy(() => import('./pages/HotelDetails'));
 const BookingPage = lazy(() => import('./pages/BookingPage'));
 const PaymentPage = lazy(() => import('./pages/PaymentPage'));
@@ -78,6 +73,8 @@ const App = () => {
                   <Route path="/" element={<Home />} />
                   <Route path="/about" element={<AboutUs />} />
                   <Route path="/search" element={<HotelSearch />} />
+                  <Route path="/hotels" element={<HotelSearch />} />
+                  <Route path="/trips" element={<Trips />} />
                   <Route path="/hotels/:id" element={<HotelDetails />} />
                   <Route path="/login" element={<Login />} />
                   <Route path="/forgot-password" element={<ForgotPassword />} />
@@ -268,11 +265,7 @@ const App = () => {
                   {/* Protected Admin Routes */}
                   <Route
                     path="/admin/dashboard"
-                    element={
-                      <AdminRoute>
-                        <AdminDashboard />
-                      </AdminRoute>
-                    }
+                    element={<Navigate to="/admin/dashboard/overview" replace />}
                   />
                   <Route
                     path="/admin/dashboard/:subTab"
@@ -284,7 +277,7 @@ const App = () => {
                   />
                   <Route
                     path="/dashboard"
-                    element={<Navigate to="/admin/dashboard" replace />}
+                    element={<Navigate to="/admin/dashboard/overview" replace />}
                   />
                   <Route
                     path="/dashboard/:subTab"

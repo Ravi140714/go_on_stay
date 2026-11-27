@@ -1,3 +1,4 @@
+import './utils/leafletPatch'; // Install Leaflet zero-crash resilience patch before mounting
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'

@@ -28,6 +28,7 @@ export { ownerRoomService } from './hotelOwner/ownerRoomService';
 export { ownerBookingService } from './hotelOwner/ownerBookingService';
 export { ownerEarningService } from './hotelOwner/ownerEarningService';
 export { ownerPayoutService } from './hotelOwner/ownerPayoutService';
+export { ownerSubscriptionService, AVAILABLE_SUBSCRIPTION_PLANS, calculateScheduledActivationDate } from './hotelOwner/ownerSubscriptionService';
 
 // Admin Services
 export { adminDashboardService } from './admin/adminDashboardService';

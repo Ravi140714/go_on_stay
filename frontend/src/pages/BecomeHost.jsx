@@ -45,8 +45,8 @@ const SUBSCRIPTION_PLANS = [
   {
     id: 'silver',
     name: 'Silver Starter Plan',
-    price: 1999,
-    period: 'month',
+    price: 15000,
+    period: 'year',
     badge: 'Starter',
     badgeColor: 'bg-slate-100 text-slate-800 border-slate-300',
     description: 'Perfect for boutique stays & single luxury villas',
@@ -56,31 +56,33 @@ const SUBSCRIPTION_PLANS = [
       'Direct Guest Booking Management',
       '10% Platform Commission',
       'Standard Email Support',
+      'Basic Performance Dashboard'
     ],
   },
   {
     id: 'gold',
     name: 'Gold Business Plan',
-    price: 3999,
-    period: 'month',
+    price: 25000,
+    period: 'year',
     badge: 'Most Popular',
     badgeColor: 'bg-rose-600 text-white shadow-md shadow-rose-600/30',
     isPopular: true,
     description: 'Ideal for established hotels & luxury resorts',
     features: [
       'Up to 3 Hotel Property Listings',
-      'Featured Top Spot on Search & Home Page',
+      'Featured Top Spot on Search & City Directory',
       'Reduced 5% Platform Commission',
       'Real-Time Booking & Occupancy Analytics',
       'Priority 24/7 Host Desk Support',
       'Custom Room Package & Meal Plan Upgrades',
+      'Direct Escrow Clearance Notifications'
     ],
   },
   {
     id: 'platinum',
     name: 'Platinum VIP Enterprise',
-    price: 7999,
-    period: 'month',
+    price: 40000,
+    period: 'year',
     badge: 'VIP Enterprise',
     badgeColor: 'bg-gradient-to-r from-amber-500 to-amber-600 text-white shadow-md',
     description: 'For hotel chains, heritage palaces & luxury brands',
@@ -91,6 +93,7 @@ const SUBSCRIPTION_PLANS = [
       'Dedicated Hospitality Account Manager',
       'Instant Payouts & Automated GST Billing',
       '24/7 VIP Concierge & Guest Desk',
+      'Custom Seasonal Tariff Overrides'
     ],
   },
 ];
@@ -974,9 +977,17 @@ const BecomeHost = () => {
                         </p>
                       </div>
 
-                      <div className="py-2 border-y border-slate-100 flex items-baseline gap-1">
-                        <span className="text-3xl font-black text-slate-900">₹{plan.price.toLocaleString()}</span>
-                        <span className="text-xs text-slate-500 font-bold">/ {plan.period}</span>
+                      <div className="py-2 border-y border-slate-100 space-y-1">
+                        <div className="flex items-baseline gap-1">
+                          <span className="text-3xl font-black text-slate-900">₹{plan.price.toLocaleString('en-IN')}</span>
+                          <span className="text-xs text-slate-500 font-bold">/ year</span>
+                        </div>
+                        <div className="flex items-center justify-between text-[11px] font-bold text-slate-500">
+                          <span className="text-rose-600 font-black">Billed Annually</span>
+                          <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-black text-[10px] border border-slate-200">
+                            12 Months Validity
+                          </span>
+                        </div>
                       </div>
 
                       <ul className="space-y-2.5 text-xs text-slate-700 font-semibold">
@@ -1020,8 +1031,13 @@ const BecomeHost = () => {
 
                   <div className="text-left sm:text-right">
                     <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">Total Payable Now</span>
-                    <span className="text-2xl font-black text-rose-600">₹{selectedPlan.price.toLocaleString()}</span>
-                    <span className="text-xs text-slate-500 font-bold"> / {selectedPlan.period}</span>
+                    <div className="flex items-baseline sm:justify-end gap-1">
+                      <span className="text-2xl font-black text-rose-600">₹{selectedPlan.price.toLocaleString('en-IN')}</span>
+                      <span className="text-xs text-slate-500 font-bold"> / year</span>
+                    </div>
+                    <span className="text-[10px] font-black text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 mt-1 inline-block">
+                      Billed Annually • 12 Months Validity
+                    </span>
                   </div>
                 </div>
 
@@ -1048,7 +1064,7 @@ const BecomeHost = () => {
                       </>
                     ) : (
                       <>
-                        <span>Make Payment (₹{selectedPlan.price.toLocaleString()})</span>
+                        <span>Make Payment (₹{selectedPlan.price.toLocaleString('en-IN')})</span>
                         <ArrowRight className="w-4 h-4 stroke-[3]" />
                       </>
                     )}
@@ -1110,7 +1126,7 @@ const BecomeHost = () => {
               <div>
                 <span className="font-black text-sm text-emerald-950 block">Payment Verified & Plan Activated!</span>
                 <span className="text-[11px] text-emerald-700">
-                  Active Plan: {selectedPlan.name} (₹{selectedPlan.price.toLocaleString()}/mo) • Ref: {transactionId || 'TXN_HOST_8849201'}
+                  Active Plan: {selectedPlan.name} (₹{selectedPlan.price.toLocaleString('en-IN')}/year) • 12 Months Validity • Ref: {transactionId || 'TXN_HOST_8849201'}
                 </span>
               </div>
             </div>
@@ -1407,7 +1423,7 @@ const BecomeHost = () => {
               </div>
               <div className="flex justify-between font-black text-sm pt-2 border-t border-slate-200 text-rose-600">
                 <span>Amount:</span>
-                <span>₹{selectedPlan.price.toLocaleString()}</span>
+                <span>₹{selectedPlan.price.toLocaleString('en-IN')} / year (12 Months Validity)</span>
               </div>
             </div>
 
@@ -1426,7 +1442,7 @@ const BecomeHost = () => {
                 ) : (
                   <>
                     <CheckCircle2 className="w-4 h-4" />
-                    <span>Confirm & Pay ₹{selectedPlan.price.toLocaleString()}</span>
+                    <span>Confirm & Pay ₹{selectedPlan.price.toLocaleString('en-IN')}</span>
                   </>
                 )}
               </button>

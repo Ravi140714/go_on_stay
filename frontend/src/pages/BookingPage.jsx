@@ -11,6 +11,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { formatDisplayDate } from '../utils/dateUtils';
 import { parseApiError } from '../utils/errorHandler';
 import FieldError from '../components/FieldError';
+import GoOnStayLoader from '../components/GoOnStayLoader';
 
 const BookingPage = () => {
   const [searchParams] = useSearchParams();
@@ -359,10 +360,7 @@ const BookingPage = () => {
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-900">
-        <div className="text-center">
-          <div className="w-10 h-10 border-4 border-teal-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-          <p className="text-xs font-bold text-slate-500">Preparing room checkout & availability...</p>
-        </div>
+        <GoOnStayLoader variant="inline" size="lg" />
       </div>
     );
   }

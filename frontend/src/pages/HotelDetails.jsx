@@ -10,6 +10,7 @@ import { hotelService, reviewService, wishlistService } from '../services';
 import { isHotelActive } from '../utils/hotelFilter';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import GoOnStayLoader from '../components/GoOnStayLoader';
 
 const getRatingLabel = (rating) => {
   const num = parseFloat(rating);
@@ -316,10 +317,7 @@ const HotelDetails = () => {
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#eaf3f9] text-slate-900">
-        <div className="text-center">
-          <div className="w-10 h-10 border-4 border-teal-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-          <p className="text-xs font-bold text-slate-500">Loading hotel details...</p>
-        </div>
+        <GoOnStayLoader variant="inline" size="lg" />
       </div>
     );
   }

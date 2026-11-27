@@ -11,6 +11,7 @@ import { Navigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useStaffDepartment } from '../../context/StaffDepartmentContext';
 import { STAFF_DEPARTMENTS, normalizeDepartment } from '../../config/staffDepartments';
+import GoOnStayLoader from '../../components/GoOnStayLoader';
 
 // Department Portals
 import ReservationPortal from './departments/ReservationPortal';
@@ -25,13 +26,7 @@ export const StaffDashboard = () => {
 
   // 1. Loading screen - strictly prevents any data leakage
   if (authLoading || deptLoading) {
-    return (
-      <div className="min-h-screen bg-slate-900 flex flex-col items-center justify-center p-6 text-white select-none">
-        <div className="w-12 h-12 border-4 border-amber-400 border-t-transparent rounded-full animate-spin mb-4"></div>
-        <p className="text-sm font-bold tracking-wide text-slate-300">Resolving Assigned Staff Portal...</p>
-        <p className="text-xs text-slate-500 mt-1">Connecting to authenticated department workspace</p>
-      </div>
-    );
+    return <GoOnStayLoader fullScreen dark size="lg" />;
   }
 
   // 2. Not authenticated -> Login

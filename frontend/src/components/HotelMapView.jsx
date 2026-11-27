@@ -1,64 +1,13 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import L from 'leaflet';
+import L from '../utils/leafletPatch';
 import 'leaflet/dist/leaflet.css';
 import { Star, MapPin, Heart, X, ArrowRight, Navigation, Layers, Compass, RotateCcw } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { isHotelActive } from '../utils/hotelFilter';
+import { CITY_COORDINATES, getHotelCoordinates, isValidLatLng } from '../utils/geoUtils';
 
-// Known coordinates for common Indian cities to provide realistic map centering & fallback
-export const CITY_COORDINATES = {
-  mumbai: [19.0760, 72.8777],
-  delhi: [28.6139, 77.2090],
-  'new delhi': [28.6139, 77.2090],
-  bangalore: [12.9716, 77.5946],
-  bengaluru: [12.9716, 77.5946],
-  goa: [15.2993, 74.1240],
-  ahmedabad: [23.0225, 72.5714],
-  jaipur: [26.9124, 75.7873],
-  udaipur: [24.5854, 73.7125],
-  surat: [21.1702, 72.8311],
-  pune: [18.5204, 73.8567],
-  hyderabad: [17.3850, 78.4867],
-  chennai: [13.0827, 80.2707],
-  kolkata: [22.5726, 88.3639],
-  manali: [32.2432, 77.1892],
-  shimla: [31.1048, 77.1734],
-  agra: [27.1767, 78.0081],
-  varanasi: [25.3176, 82.9739],
-  rishikesh: [30.0869, 78.2676],
-  kochi: [9.9312, 76.2673],
-  chandigarh: [30.7333, 76.7794],
-  amritsar: [31.6340, 74.8723],
-};
-
-// Deterministic scatter for multiple hotels in the same city to avoid exact pin overlap
-export const getHotelCoordinates = (hotel) => {
-  if (!hotel) return [19.0760, 72.8777];
-  let lat = hotel.latitude ? parseFloat(hotel.latitude) : null;
-  let lng = hotel.longitude ? parseFloat(hotel.longitude) : null;
-
-  const cityKey = (hotel.city || '').trim().toLowerCase();
-  const knownCity = CITY_COORDINATES[cityKey];
-
-  if ((!lat || !lng || (lat === 19.076 && lng === 72.8777 && cityKey !== 'mumbai')) && knownCity) {
-    lat = knownCity[0];
-    lng = knownCity[1];
-  } else if (!lat || !lng) {
-    lat = 19.0760;
-    lng = 72.8777;
-  }
-
-  // Deterministic jitter based on hotel id so pins spread naturally around the neighborhood
-  const idNum = typeof hotel.id === 'number' ? hotel.id : (hotel.id ? String(hotel.id).charCodeAt(0) : 1);
-  const jitterLat = (Math.sin(idNum * 12.9898) * 0.018);
-  const jitterLng = (Math.cos(idNum * 78.233) * 0.018);
-
-  const res = [lat + jitterLat, lng + jitterLng];
-  res.lat = res[0];
-  res.lng = res[1];
-  return res;
-};
+export { CITY_COORDINATES, getHotelCoordinates };
 
 const HotelMapView = ({
   allHotels = [],
@@ -94,14 +43,15 @@ const HotelMapView = ({
 
     if (!mapInstanceRef.current) {
       const cityKey = (activeCity || '').trim().toLowerCase();
-      const initialCenter = CITY_COORDINATES[cityKey] || [23.0225, 72.5714]; // Default Ahmedabad / India center
-      const initialZoom = CITY_COORDINATES[cityKey] ? 12 : 11;
+      const initialCenter = isValidLatLng(CITY_COORDINATES[cityKey]) ? CITY_COORDINATES[cityKey] : [23.0225, 72.5714]; // Default Ahmedabad / India center
+      const initialZoom = isValidLatLng(CITY_COORDINATES[cityKey]) ? 12 : 11;
 
       const map = L.map(mapContainerRef.current, {
         center: initialCenter,
         zoom: initialZoom,
         zoomControl: true,
         scrollWheelZoom: true,
+        trackResize: false, // Prevent Leaflet internal unmeasured window onresize handler
       });
 
       // Sleek OpenStreetMap tiles
@@ -130,24 +80,30 @@ const HotelMapView = ({
 
         boundsTimeoutRef.current = setTimeout(() => {
           if (!mapInstanceRef.current) return;
-          const b = mapInstanceRef.current.getBounds();
-          const c = mapInstanceRef.current.getCenter();
-          const boundsData = {
-            north: b.getNorth(),
-            south: b.getSouth(),
-            east: b.getEast(),
-            west: b.getWest(),
-            center: [c.lat, c.lng],
-            zoom: mapInstanceRef.current.getZoom()
-          };
+          try {
+            const b = mapInstanceRef.current.getBounds();
+            const c = mapInstanceRef.current.getCenter();
+            if (!b || !c || !isValidLatLng(c)) return;
 
-          if (autoSearchOnMove) {
-            if (typeof onBoundsChange === 'function') {
-              onBoundsChange(boundsData);
+            const boundsData = {
+              north: b.getNorth(),
+              south: b.getSouth(),
+              east: b.getEast(),
+              west: b.getWest(),
+              center: [c.lat, c.lng],
+              zoom: mapInstanceRef.current.getZoom()
+            };
+
+            if (autoSearchOnMove) {
+              if (typeof onBoundsChange === 'function') {
+                onBoundsChange(boundsData);
+              }
+              setHasMovedSinceLastSearch(false);
+            } else {
+              setHasMovedSinceLastSearch(true);
             }
-            setHasMovedSinceLastSearch(false);
-          } else {
-            setHasMovedSinceLastSearch(true);
+          } catch (e) {
+            // Guard against unmeasured map
           }
         }, 220);
       };
@@ -160,23 +116,35 @@ const HotelMapView = ({
       // Initial bounds dispatch
       setTimeout(() => {
         if (mapInstanceRef.current && typeof onBoundsChange === 'function') {
-          const b = mapInstanceRef.current.getBounds();
-          const c = mapInstanceRef.current.getCenter();
-          onBoundsChange({
-            north: b.getNorth(),
-            south: b.getSouth(),
-            east: b.getEast(),
-            west: b.getWest(),
-            center: [c.lat, c.lng],
-            zoom: mapInstanceRef.current.getZoom()
-          });
+          try {
+            const b = mapInstanceRef.current.getBounds();
+            const c = mapInstanceRef.current.getCenter();
+            if (b && c && isValidLatLng(c)) {
+              onBoundsChange({
+                north: b.getNorth(),
+                south: b.getSouth(),
+                east: b.getEast(),
+                west: b.getWest(),
+                center: [c.lat, c.lng],
+                zoom: mapInstanceRef.current.getZoom()
+              });
+            }
+          } catch (e) {
+            // Guard against unmeasured map
+          }
         }
       }, 350);
     }
 
     const resizeObserver = new ResizeObserver(() => {
-      if (mapInstanceRef.current) {
-        mapInstanceRef.current.invalidateSize();
+      const el = mapContainerRef.current;
+      if (!el || !mapInstanceRef.current) return;
+      // Do not invalidate size if container is hidden or collapsed during Inspect/responsive view
+      if (!el.offsetWidth || !el.offsetHeight || el.clientWidth <= 10 || el.clientHeight <= 10) return;
+      try {
+        mapInstanceRef.current.invalidateSize({ debounceMoveend: true, pan: false });
+      } catch (err) {
+        // Silently catch unmeasured resize during DevTools toggling
       }
     });
     if (mapContainerRef.current) {
@@ -196,9 +164,10 @@ const HotelMapView = ({
 
     if (cityKey && cityKey !== lastActiveCityRef.current) {
       lastActiveCityRef.current = cityKey;
-      if (CITY_COORDINATES[cityKey]) {
+      const targetCoords = CITY_COORDINATES[cityKey];
+      if (isValidLatLng(targetCoords)) {
         isProgrammaticMoveRef.current = true;
-        mapInstanceRef.current.flyTo(CITY_COORDINATES[cityKey], 12.5, {
+        mapInstanceRef.current.flyTo(targetCoords, 12.5, {
           duration: 1.2
         });
       }
@@ -207,7 +176,7 @@ const HotelMapView = ({
 
   // Pan to focused hotel coordinates when user clicks a card on the left
   useEffect(() => {
-    if (!mapInstanceRef.current || !focusedHotelCoords) return;
+    if (!mapInstanceRef.current || !isValidLatLng(focusedHotelCoords)) return;
     isProgrammaticMoveRef.current = true;
     mapInstanceRef.current.panTo(focusedHotelCoords, {
       animate: true,
@@ -228,6 +197,8 @@ const HotelMapView = ({
 
     pool.forEach((hotel) => {
       const coords = getHotelCoordinates(hotel);
+      if (!isValidLatLng(coords)) return;
+
       const price = hotel.starting_price || 2499;
       const formattedPrice = `₹${Number(price).toLocaleString('en-IN')}`;
       const isSelected = (selectedHotelId && selectedHotelId === hotel.id) || (selectedHotel && selectedHotel.id === hotel.id);
@@ -263,9 +234,15 @@ const HotelMapView = ({
           const point = map.project(coords, map.getZoom());
           const targetPoint = point.add([0, 80]); // Shift center down so pin sits nicely above preview card
           const targetLatLng = map.unproject(targetPoint, map.getZoom());
-          map.panTo(targetLatLng, { animate: true, duration: 0.4 });
+          if (isValidLatLng(targetLatLng)) {
+            map.panTo(targetLatLng, { animate: true, duration: 0.4 });
+          } else if (isValidLatLng(coords)) {
+            map.panTo(coords, { animate: true, duration: 0.4 });
+          }
         } catch {
-          map.panTo(coords, { animate: true, duration: 0.4 });
+          if (isValidLatLng(coords)) {
+            map.panTo(coords, { animate: true, duration: 0.4 });
+          }
         }
       });
 
@@ -284,8 +261,11 @@ const HotelMapView = ({
 
     // Invalidate size once to ensure perfect rendering
     setTimeout(() => {
-      if (mapInstanceRef.current) {
-        mapInstanceRef.current.invalidateSize();
+      const el = mapContainerRef.current;
+      if (mapInstanceRef.current && el && el.clientWidth > 10 && el.clientHeight > 10) {
+        try {
+          mapInstanceRef.current.invalidateSize({ debounceMoveend: true, pan: false });
+        } catch (e) {}
       }
     }, 200);
 
@@ -329,19 +309,24 @@ const HotelMapView = ({
   // Manual trigger when "Search this area" is clicked
   const handleManualSearchThisArea = () => {
     if (!mapInstanceRef.current) return;
-    const b = mapInstanceRef.current.getBounds();
-    const c = mapInstanceRef.current.getCenter();
-    if (typeof onBoundsChange === 'function') {
-      onBoundsChange({
-        north: b.getNorth(),
-        south: b.getSouth(),
-        east: b.getEast(),
-        west: b.getWest(),
-        center: [c.lat, c.lng],
-        zoom: mapInstanceRef.current.getZoom()
-      });
+    try {
+      const b = mapInstanceRef.current.getBounds();
+      const c = mapInstanceRef.current.getCenter();
+      if (!b || !c || !isValidLatLng(c)) return;
+      if (typeof onBoundsChange === 'function') {
+        onBoundsChange({
+          north: b.getNorth(),
+          south: b.getSouth(),
+          east: b.getEast(),
+          west: b.getWest(),
+          center: [c.lat, c.lng],
+          zoom: mapInstanceRef.current.getZoom()
+        });
+      }
+      setHasMovedSinceLastSearch(false);
+    } catch (e) {
+      // ignore
     }
-    setHasMovedSinceLastSearch(false);
   };
 
   return (

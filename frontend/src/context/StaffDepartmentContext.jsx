@@ -135,10 +135,26 @@ export const StaffDepartmentProvider = ({ children }) => {
   );
 };
 
+const defaultStaffDepartmentContext = {
+  departmentProfile: null,
+  department: null,
+  departmentConfig: null,
+  permissions: [],
+  loading: false,
+  error: null,
+  isDepartmentAuthorized: () => false,
+  hasDepartmentPermission: () => false,
+  refetchStaffProfile: async () => {},
+  allowedPortals: [],
+  portalName: '',
+  themeColor: 'teal',
+  routePrefix: '/staff/portal',
+};
+
 export const useStaffDepartment = () => {
   const context = useContext(StaffDepartmentContext);
   if (!context) {
-    throw new Error('useStaffDepartment must be used within a StaffDepartmentProvider');
+    return defaultStaffDepartmentContext;
   }
   return context;
 };

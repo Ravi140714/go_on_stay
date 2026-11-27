@@ -5,6 +5,7 @@ import { wishlistService } from '../services';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { isHotelActive } from '../utils/hotelFilter';
+import GoOnStayLoader from '../components/GoOnStayLoader';
 
 const Wishlist = () => {
   const { showToast } = useAuth();
@@ -56,9 +57,8 @@ const Wishlist = () => {
         </div>
 
         {loading ? (
-          <div className="text-center py-20 card-white">
-            <div className="w-8 h-8 border-4 border-teal-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-            <p className="text-xs font-bold text-slate-500">Loading saved wishlist properties...</p>
+          <div className="text-center py-16 card-white">
+            <GoOnStayLoader variant="inline" size="md" />
           </div>
         ) : activeItems.length === 0 ? (
           <div className="card-white p-12 text-center space-y-4">

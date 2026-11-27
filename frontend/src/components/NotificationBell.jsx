@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Bell, CheckCheck, Clock, Sparkles, Volume2 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import {
+  Bell, CheckCheck, Clock, Sparkles, Volume2, X, ShieldCheck, CheckCircle2,
+  ArrowRight, ExternalLink, CreditCard, Building2, FileText, Tag
+} from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { notificationService } from '../services';
 import { useAuth } from '../context/AuthContext';
@@ -35,10 +38,75 @@ const getSharedUnreadCount = async () => {
 
 const NotificationBell = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
+
+  const getNotificationTargetUrl = (n) => {
+    if (!n) return user?.role === 'HOTEL_OWNER' ? '/owner/dashboard' : '/my-bookings';
+    const text = `${n.title || ''} ${n.message || ''}`;
+    
+    // Extract booking ID (matches #KH-2026-19026A or KH-2026-19026A or #98)
+    const bookingMatch = text.match(/#?([A-Za-z]{2,4}-\d{4}-[A-Za-z0-9]+)/i) || text.match(/#([A-Za-z0-9_-]+)/);
+    const rawBookingId = n.booking_id || n.booking?.booking_id || n.booking?.id || n.data?.booking_id || (bookingMatch ? bookingMatch[1] : null);
+    const bookingId = rawBookingId ? String(rawBookingId).replace(/^#/, '').trim() : null;
+
+    const isPayoutType = 
+      n.notification_type === 'PAYOUT_DUE' ||
+      n.notification_type === 'PAYOUT_DISBURSED' ||
+      n.notification_type === 'PAYOUT_HOLD' ||
+      n.notification_type === 'PAYOUT_RELEASED' ||
+      /payout|escrow|settlement|holding period|matured/i.test(text);
+
+    const isOwner = user?.role === 'HOTEL_OWNER' || user?.is_owner;
+    const isAdmin = user?.role === 'ADMIN' || user?.is_superuser;
+
+    const isOwnerBookingType = 
+      n.notification_type === 'NEW_BOOKING_OWNER' ||
+      n.notification_type === 'BOOKING_CANCELLED_OWNER' ||
+      (/booking/i.test(text) && /hotel|room|guest|reserved/i.test(text) && isOwner);
+
+    const isHotelApprovalType = 
+      n.notification_type === 'HOTEL_APPROVED' ||
+      n.notification_type === 'HOTEL_REJECTED' ||
+      /hotel approved|hotel rejected/i.test(text);
+
+    // 1. Admin Payout Due notification
+    if (isAdmin && (n.notification_type === 'PAYOUT_DUE' || isPayoutType)) {
+      return bookingId 
+        ? `/admin/dashboard?tab=SETTLEMENTS&search=${encodeURIComponent(bookingId)}&highlight=${encodeURIComponent(bookingId)}`
+        : '/admin/dashboard?tab=SETTLEMENTS&filter=ELIGIBLE';
+    }
+
+    // 2. Owner Payout / Escrow notification (e.g. Payout Hold Released)
+    if (isOwner && isPayoutType) {
+      return bookingId 
+        ? `/owner/dashboard/settlements?search=${encodeURIComponent(bookingId)}&highlight=${encodeURIComponent(bookingId)}`
+        : '/owner/dashboard/settlements';
+    }
+
+    // 3. Owner Booking notification (e.g. New Booking, Cancelled)
+    if (isOwner && isOwnerBookingType) {
+      return bookingId 
+        ? `/owner/dashboard/reservations?search=${encodeURIComponent(bookingId)}&bookingId=${encodeURIComponent(bookingId)}`
+        : '/owner/dashboard/reservations';
+    }
+
+    // 4. Hotel Verification
+    if (isOwner && isHotelApprovalType) {
+      return '/owner/dashboard/properties';
+    }
+
+    // 5. Customer Booking notifications
+    if (bookingId) {
+      return `/my-bookings?search=${encodeURIComponent(bookingId)}&bookingId=${encodeURIComponent(bookingId)}&highlight=${encodeURIComponent(bookingId)}`;
+    }
+
+    return isOwner ? '/owner/dashboard/properties' : '/my-bookings';
+  };
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [selectedNotification, setSelectedNotification] = useState(null);
   const [pushPermission, setPushPermission] = useState('default');
   const dropdownRef = useRef(null);
   const prevUnreadRef = useRef(0);
@@ -405,7 +473,11 @@ const NotificationBell = () => {
               {notifications.map((n) => (
                 <div
                   key={n.id}
-                  onClick={() => !n.is_read && handleMarkAsRead(n.id)}
+                  onClick={() => {
+                    if (!n.is_read) handleMarkAsRead(n.id);
+                    setIsOpen(false);
+                    navigate(getNotificationTargetUrl(n));
+                  }}
                   className={`p-3 rounded-2xl border transition-all cursor-pointer space-y-1.5 relative ${
                     n.is_read
                       ? 'bg-slate-50/60 border-slate-100 text-slate-600'
@@ -427,19 +499,18 @@ const NotificationBell = () => {
                   </p>
 
                   <div className="flex items-center justify-between pt-1 border-t border-slate-100/80 text-[10px] font-bold text-slate-500">
-                    <Link
-                      to={
-                        n.notification_type === 'PAYOUT_DUE'
-                          ? '/admin/dashboard?tab=SETTLEMENTS&filter=ELIGIBLE'
-                          : n.notification_type === 'PAYOUT_DISBURSED' || n.notification_type === 'PAYOUT_HOLD' || n.notification_type === 'NEW_BOOKING_OWNER' || n.notification_type === 'HOTEL_APPROVED' || n.notification_type === 'HOTEL_REJECTED'
-                          ? '/owner/dashboard'
-                          : '/my-bookings'
-                      }
-                      onClick={() => setIsOpen(false)}
-                      className="text-teal-600 font-extrabold hover:underline"
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (!n.is_read) handleMarkAsRead(n.id);
+                        setIsOpen(false);
+                        setSelectedNotification(n);
+                      }}
+                      className="text-teal-600 font-extrabold hover:underline cursor-pointer flex items-center gap-1"
                     >
                       View Details →
-                    </Link>
+                    </button>
 
                     {!n.is_read && (
                       <button
@@ -457,6 +528,112 @@ const NotificationBell = () => {
           )}
         </div>
       )}
+
+      {/* DEDICATED NOTIFICATION DETAILS MODAL: OPENS ONLY THE SPECIFIC SELECTED NOTIFICATION */}
+      {selectedNotification && (() => {
+        const text = `${selectedNotification.title || ''} ${selectedNotification.message || ''}`;
+        const bookingMatch = text.match(/#?([A-Za-z]{2,4}-\d{4}-[A-Za-z0-9]+)/i) || text.match(/#([A-Za-z0-9_-]+)/);
+        const rawBookingId = selectedNotification.booking_id || selectedNotification.booking?.booking_id || selectedNotification.booking?.id || (bookingMatch ? bookingMatch[1] : null);
+        const bookingId = rawBookingId ? String(rawBookingId).replace(/^#/, '').trim() : null;
+        
+        const amountMatch = text.match(/(?:Net amount:?\s*|amount:?\s*|₹\s*)([₹Rs.]*\s*[0-9,]+(?:\.[0-9]{2})?)/i);
+        const amountStr = amountMatch ? amountMatch[1].replace(/[₹Rs.]/g, '').trim() : null;
+
+        const hotelMatch = text.match(/hotel\s*['"]?([^'"]+)['"]?/i);
+        const hotelName = hotelMatch ? hotelMatch[1] : null;
+
+        const targetUrl = getNotificationTargetUrl(selectedNotification);
+        const isOwner = user?.role === 'HOTEL_OWNER' || user?.is_owner;
+
+        return (
+          <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+            <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-200 space-y-5 text-slate-900 text-left">
+              
+              {/* Header */}
+              <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
+                <div className="flex items-start gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center shrink-0">
+                    <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
+                      Notification Details
+                    </span>
+                    <h3 className="text-base sm:text-lg font-black text-slate-900 mt-1 leading-snug">
+                      {selectedNotification.title}
+                    </h3>
+                    <p className="text-[11px] text-slate-400 font-bold flex items-center gap-1 mt-0.5">
+                      <Clock className="w-3 h-3" /> {formatTimeAgo(selectedNotification.created_at)}
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedNotification(null)}
+                  className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-900 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Message Body */}
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-2">
+                <p className="text-xs sm:text-sm font-semibold text-slate-700 leading-relaxed whitespace-pre-line">
+                  {selectedNotification.message}
+                </p>
+              </div>
+
+              {/* Extracted Itemized Details */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                {bookingId && (
+                  <div className="p-3 rounded-2xl bg-sky-50/70 border border-sky-200 space-y-0.5">
+                    <span className="text-[10px] font-black uppercase text-sky-700 block">Booking Reference</span>
+                    <span className="font-black font-mono text-sky-950 text-sm">#{bookingId}</span>
+                  </div>
+                )}
+                {hotelName && (
+                  <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-0.5">
+                    <span className="text-[10px] font-black uppercase text-slate-400 block">Hotel / Property</span>
+                    <span className="font-black text-slate-900 text-sm capitalize">{hotelName}</span>
+                  </div>
+                )}
+                {amountStr && (
+                  <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-0.5 sm:col-span-2">
+                    <span className="text-[10px] font-black uppercase text-emerald-700 block">Net Released Payout Amount</span>
+                    <span className="font-black font-mono text-emerald-950 text-base">₹{amountStr}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Modal Actions */}
+              <div className="flex items-center justify-between pt-3 border-t border-slate-100 gap-3 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setSelectedNotification(null)}
+                  className="px-5 py-2.5 rounded-full border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                >
+                  Close
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const url = targetUrl;
+                    setSelectedNotification(null);
+                    navigate(url);
+                  }}
+                  className="px-6 py-2.5 rounded-full bg-[#0284C7] hover:bg-sky-700 text-white text-xs font-black shadow-md shadow-sky-600/20 flex items-center gap-1.5 cursor-pointer transition-all"
+                >
+                  <span>{isOwner ? 'Open Full Statement Record' : 'Open Booking Details'}</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };

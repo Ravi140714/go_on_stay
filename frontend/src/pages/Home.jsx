@@ -484,19 +484,21 @@ const Home = () => {
 
   // Search Submission from InteractiveSearchBar: Redirects to dedicated Hotel Search Results Page (60:40 Split View)
   const handleSearchFromBar = (searchData) => {
-    const dest = (searchData.destination || '').trim();
+    const dest = (searchData.destination || searchData.cityName || '').trim();
     const today = getTodayStr();
     const validIn = searchData.checkIn && searchData.checkIn >= today ? searchData.checkIn : today;
     const validOut = searchData.checkOut && searchData.checkOut > validIn ? searchData.checkOut : getTomorrowStr(validIn, 1);
 
     const params = new URLSearchParams({
-      city: dest || 'All Cities',
       check_in: validIn,
       check_out: validOut,
       rooms: (searchData.rooms || 1).toString(),
       guests: ((Number(searchData.adults) || 2) + (Number(searchData.children) || 0)).toString(),
       property_type: selectedCategory === 'VILLAS' ? 'VILLA,HOMESTAY' : 'HOTEL,RESORT'
     });
+    if (dest && dest.toLowerCase() !== 'all cities' && dest.toLowerCase() !== 'all destinations') {
+      params.append('city', dest);
+    }
     if (searchData.nearMe && searchData.userCoords) {
       params.append('near_me', 'true');
       params.append('lat', searchData.userCoords.lat.toString());
@@ -945,18 +947,29 @@ const Home = () => {
         </div>
       </section>
 
-      {/* POPULAR DESTINATIONS SLIDER - 1 SECOND AUTOMATIC STEPPING RECTANGLE CARDS */}
+      {/* POPULAR DESTINATIONS / TRIPS SLIDER - 1 SECOND AUTOMATIC STEPPING RECTANGLE CARDS */}
       {popularCities.length > 0 && (
-        <section className="relative z-10 py-12 bg-[#eaf3f9]/80 border-b border-sky-100">
+        <section id="trips" className="relative z-10 py-12 bg-[#eaf3f9]/80 border-b border-sky-100 scroll-mt-14">
 
           <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
             <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4">
               <div>
                 <h2 className="text-2xl sm:text-3xl font-black text-slate-900 flex items-center gap-2">
                   {t('popular_destinations')}
-                  <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse"></span>
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#0284C7] animate-pulse"></span>
                 </h2>
+                <p className="text-xs text-slate-500 font-semibold mt-0.5">
+                  Popular city destinations for your next trip & weekend staycation
+                </p>
               </div>
+              <button
+                type="button"
+                onClick={() => navigate('/trips')}
+                className="text-xs font-black text-[#0284C7] hover:text-[#0369A1] hover:underline flex items-center gap-1 cursor-pointer shrink-0"
+              >
+                <span>View All Trip Destinations</span>
+                <ChevronRight className="w-4 h-4" />
+              </button>
             </div>
           </div>
 

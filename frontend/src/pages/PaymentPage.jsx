@@ -9,6 +9,7 @@ import { paymentService } from '../services';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { parseApiError } from '../utils/errorHandler';
+import GoOnStayLoader from '../components/GoOnStayLoader';
 
 const PaymentPage = () => {
   const [searchParams] = useSearchParams();
@@ -172,10 +173,7 @@ const PaymentPage = () => {
   if (loadingOrder) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-900">
-        <div className="text-center space-y-3">
-          <div className="w-12 h-12 border-4 border-teal-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
-          <p className="text-xs font-black uppercase tracking-wider text-slate-600">Initializing Razorpay Secure Gateway...</p>
-        </div>
+        <GoOnStayLoader variant="inline" size="lg" />
       </div>
     );
   }
