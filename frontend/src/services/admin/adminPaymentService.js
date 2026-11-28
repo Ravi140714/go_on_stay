@@ -11,7 +11,7 @@ export const adminPaymentService = {
   getAllPayments: async (params = {}, config = {}) => {
     const response = await apiClient.get(ENDPOINTS.PAYMENTS.ADMIN_ALL, {
       ...config,
-      params: { page_size: 150, ...params },
+      params: { page: 1, page_size: 10, ...params },
     });
     return response.data;
   },

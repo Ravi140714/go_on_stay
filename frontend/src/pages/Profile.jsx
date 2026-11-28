@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
+import { cleanTemporaryUrlParams } from '../utils/urlManager';
 import {
   User, Mail, Phone, Shield, FileText, CheckCircle, Lock,
   Globe, DollarSign, Bell, Sliders, Languages, Check, Moon, Sun,
@@ -27,8 +28,9 @@ const currenciesList = [
 ];
 
 const Profile = () => {
-  const [searchParams] = useSearchParams();
-  const initialTab = searchParams.get('tab') || 'profile';
+  const location = useLocation();
+  const [extractedUrlParams] = useState(() => cleanTemporaryUrlParams());
+  const initialTab = location.state?.tab || extractedUrlParams.tab || 'profile';
 
   const { user, updateProfile, showToast } = useAuth();
   const { currentLang, changeLanguage, currentCurrency, changeCurrency, t } = useLanguage();
@@ -39,13 +41,11 @@ const Profile = () => {
 
   const [activeTab, setActiveTab] = useState(initialTab); // 'profile' | 'settings' | 'security'
 
-  // Sync active tab whenever query param tab changes (e.g. navigation from navbar)
   useEffect(() => {
-    const tab = searchParams.get('tab');
-    if (tab && ['profile', 'settings', 'security'].includes(tab)) {
-      setActiveTab(tab);
+    if (location.state?.tab && ['profile', 'settings', 'security'].includes(location.state.tab)) {
+      setActiveTab(location.state.tab);
     }
-  }, [searchParams]);
+  }, [location.state]);
 
   const [formData, setFormData] = useState({
     first_name: user?.first_name || '',

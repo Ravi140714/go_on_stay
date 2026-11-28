@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { cleanTemporaryUrlParams } from '../utils/urlManager';
 import {
   Calendar, Building2, MapPin, CheckCircle, CheckCircle2, XCircle, Clock,
   Printer, AlertTriangle, Star, X, MessageSquare, Landmark, CreditCard,
@@ -144,17 +145,20 @@ const MyBookings = () => {
   const { user, showToast } = useAuth();
   const { t } = useLanguage();
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const searchBookingId = searchParams.get('search') || searchParams.get('bookingId');
+  const location = useLocation();
+
+  const [extractedUrlParams] = useState(() => cleanTemporaryUrlParams());
+  const initialSearchId = location.state?.bookingId || location.state?.search || extractedUrlParams.search || extractedUrlParams.bookingId || '';
+  const [searchBookingId, setSearchBookingId] = useState(initialSearchId);
 
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('ALL');
   const [currentPage, setCurrentPage] = useState(1);
+  const [totalBookingsCount, setTotalBookingsCount] = useState(0);
+  const [isBackendPaginated, setIsBackendPaginated] = useState(false);
 
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [activeTab]);
+  // Auto-reset page on activeTab change is handled in the debounced effect below
 
   // Rating Modal state
   const [ratingBooking, setRatingBooking] = useState(null);
@@ -173,11 +177,12 @@ const MyBookings = () => {
   const [cancelLoadingQuote, setCancelLoadingQuote] = useState(false);
   const [cancelling, setCancelling] = useState(false);
 
-  useEffect(() => {
-    fetchMyBookings();
+  const prevSearchRef = useRef(searchBookingId);
+  const prevTabRef = useRef(activeTab);
 
+  useEffect(() => {
     const handleRealtimeSync = () => {
-      fetchMyBookings();
+      fetchMyBookings(currentPage, searchBookingId, activeTab, true);
     };
 
     window.addEventListener('booking:refunded', handleRealtimeSync);
@@ -189,22 +194,57 @@ const MyBookings = () => {
       window.removeEventListener('cancellation:updated', handleRealtimeSync);
       window.removeEventListener('storage', handleRealtimeSync);
     };
-  }, []);
+  }, [currentPage, searchBookingId, activeTab]);
 
-  const fetchMyBookings = async () => {
+  useEffect(() => {
+    const searchChanged = prevSearchRef.current !== searchBookingId;
+    const tabChanged = prevTabRef.current !== activeTab;
+    prevSearchRef.current = searchBookingId;
+    prevTabRef.current = activeTab;
+
+    if (searchChanged || tabChanged) {
+      if (currentPage !== 1) {
+        setCurrentPage(1);
+        return;
+      }
+    }
+
+    const delay = searchChanged ? 400 : 0;
+    const timer = setTimeout(() => {
+      fetchMyBookings(currentPage, searchBookingId, activeTab, true);
+    }, delay);
+
+    return () => clearTimeout(timer);
+  }, [currentPage, searchBookingId, activeTab]);
+
+  const isFetchingMyBookingsRef = useRef(false);
+  const lastMyBookingsFetchRef = useRef(0);
+
+  const fetchMyBookings = async (page = currentPage, search = searchBookingId, tab = activeTab, force = false) => {
+    const now = Date.now();
+    if (isFetchingMyBookingsRef.current) return;
+    if (!force && now - lastMyBookingsFetchRef.current < 800) return;
+    isFetchingMyBookingsRef.current = true;
+    lastMyBookingsFetchRef.current = now;
+
     try {
-      const data = await bookingService.getMyBookings({
-        skipDedupe: true
-      });
-      const rawList = Array.isArray(data)
-        ? data
-        : Array.isArray(data?.results)
-        ? data.results
-        : Array.isArray(data?.data)
-        ? data.data
-        : Array.isArray(data?.bookings)
-        ? data.bookings
-        : [];
+      const params = {
+        page: page || 1,
+        page_size: 10,
+      };
+      const cleanSearch = (search || '').trim();
+      if (cleanSearch) {
+        params.search = cleanSearch;
+      }
+      if (tab && tab !== 'ALL') {
+        params.status = tab;
+      }
+
+      const data = await bookingService.getMyBookings(params);
+      const isPaginated = !Array.isArray(data) && Array.isArray(data?.results);
+      setIsBackendPaginated(isPaginated);
+      const rawList = isPaginated ? data.results : (Array.isArray(data) ? data : []);
+      setTotalBookingsCount(data?.count ?? rawList.length);
 
       // Merge with pending cancellations from localStorage to guarantee immediate real-time consistency
       let pendingMap = {};
@@ -310,6 +350,7 @@ const MyBookings = () => {
       }
       showToast(err.response?.data?.message || err.response?.data?.detail || err.message || 'Failed to load your booking history.', 'error');
     } finally {
+      isFetchingMyBookingsRef.current = false;
       setLoading(false);
     }
   };
@@ -446,7 +487,7 @@ const MyBookings = () => {
       showToast(`🎉 Booking cancelled successfully! Room reservation released. Refund due: ₹${refundAmount} forwarded directly to Super Admin for disbursal.`, 'success');
       
       setCancelModalBooking(null);
-      await fetchMyBookings();
+      await fetchMyBookings(true);
     } catch (err) {
       const errMsg = err.response?.data?.error || err.response?.data?.detail || err.message || 'Failed to submit cancellation request.';
       showToast(errMsg, 'error');
@@ -474,7 +515,7 @@ const MyBookings = () => {
       });
       showToast('Thank you! Your rating has been recorded and hotel average updated.');
       setRatingBooking(null);
-      fetchMyBookings();
+      fetchMyBookings(true);
     } catch (err) {
       const data = err.response?.data;
       let errorMsg = 'Failed to submit rating.';
@@ -577,12 +618,7 @@ const MyBookings = () => {
             </div>
             <button
               type="button"
-              onClick={() => {
-                const newParams = new URLSearchParams(searchParams);
-                newParams.delete('search');
-                newParams.delete('bookingId');
-                setSearchParams(newParams);
-              }}
+              onClick={() => setSearchBookingId('')}
               className="text-xs font-black text-rose-600 hover:text-rose-800 underline cursor-pointer ml-3 whitespace-nowrap"
             >
               Show All Bookings
@@ -628,7 +664,7 @@ const MyBookings = () => {
           </div>
         ) : (
           <div className="space-y-6">
-            {filteredBookings.slice((currentPage - 1) * 10, currentPage * 10).map((b) => (
+            {(isBackendPaginated ? filteredBookings : filteredBookings.slice((currentPage - 1) * 10, currentPage * 10)).map((b) => (
               <div key={b.id} className="card-white overflow-hidden flex flex-col md:flex-row border border-slate-200 hover:shadow-md transition-all">
                 
                 {/* Image */}
@@ -906,7 +942,7 @@ const MyBookings = () => {
             ))}
             <Pagination
               currentPage={currentPage}
-              totalItems={filteredBookings.length}
+              totalItems={isBackendPaginated ? totalBookingsCount : filteredBookings.length}
               itemsPerPage={10}
               onPageChange={(p) => {
                 setCurrentPage(p);

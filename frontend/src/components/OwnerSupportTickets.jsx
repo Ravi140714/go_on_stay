@@ -250,7 +250,7 @@ const OwnerSupportTickets = ({ hotels = [], bookings = [] }) => {
 
   return (
     <div className="space-y-6">
-      
+
       {/* Header */}
       <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
@@ -260,9 +260,7 @@ const OwnerSupportTickets = ({ hotels = [], bookings = [] }) => {
             </span>
             <h2 className="text-xl font-black text-slate-900 tracking-tight">Assigned Support Tickets</h2>
           </div>
-          <p className="text-xs text-slate-500 font-medium">
-            Review guest issues forwarded by Admin for your hotel properties, submit resolutions, and communicate updates
-          </p>
+
         </div>
 
         <button
@@ -297,11 +295,10 @@ const OwnerSupportTickets = ({ hotels = [], bookings = [] }) => {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                activeTab === tab.id
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${activeTab === tab.id
                   ? 'bg-white text-slate-900 shadow-2xs font-black'
                   : 'text-slate-600 hover:text-slate-900'
-              }`}
+                }`}
             >
               {tab.label}
             </button>
@@ -336,7 +333,7 @@ const OwnerSupportTickets = ({ hotels = [], bookings = [] }) => {
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          
+
           {/* Tickets Sidebar List */}
           <div className="lg:col-span-5 space-y-2.5 max-h-[650px] overflow-y-auto pr-1">
             {filteredTickets.map(t => {
@@ -347,11 +344,10 @@ const OwnerSupportTickets = ({ hotels = [], bookings = [] }) => {
                 <div
                   key={t.id}
                   onClick={() => handleOpenTicket(t)}
-                  className={`p-4 rounded-2xl cursor-pointer border transition-all ${
-                    isSelected
+                  className={`p-4 rounded-2xl cursor-pointer border transition-all ${isSelected
                       ? 'border-sky-500 bg-white shadow-md ring-2 ring-sky-500/20'
                       : 'border-slate-200 bg-white hover:border-slate-300 shadow-2xs'
-                  }`}
+                    }`}
                 >
                   <div className="flex items-center justify-between gap-2 mb-1.5">
                     <span className="text-[10px] font-mono font-black text-sky-800">#{t.ticket_number}</span>
@@ -362,7 +358,7 @@ const OwnerSupportTickets = ({ hotels = [], bookings = [] }) => {
                   </div>
 
                   <h4 className="text-xs font-black text-slate-900 line-clamp-1">{t.subject}</h4>
-                  
+
                   <div className="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
                     <span className="font-bold text-slate-700 flex items-center gap-1">
                       <User className="w-3 h-3 text-slate-400" />
@@ -383,7 +379,7 @@ const OwnerSupportTickets = ({ hotels = [], bookings = [] }) => {
           <div className="lg:col-span-7">
             {selectedTicket ? (
               <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6 space-y-5">
-                
+
                 {/* Header */}
                 <div className="border-b border-slate-100 pb-3 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -467,13 +463,12 @@ const OwnerSupportTickets = ({ hotels = [], bookings = [] }) => {
                         return (
                           <div
                             key={m.id}
-                            className={`p-3 rounded-xl space-y-1 text-xs ${
-                              isOwner
+                            className={`p-3 rounded-xl space-y-1 text-xs ${isOwner
                                 ? 'bg-[#eaf3f9] border border-sky-200 ml-6 text-teal-950'
                                 : isAdmin
-                                ? 'bg-purple-50 border border-purple-200 mr-6 text-purple-950'
-                                : 'bg-white border border-slate-200 mr-6 text-slate-800'
-                            }`}
+                                  ? 'bg-purple-50 border border-purple-200 mr-6 text-purple-950'
+                                  : 'bg-white border border-slate-200 mr-6 text-slate-800'
+                              }`}
                           >
                             <div className="flex items-center justify-between text-[10px] font-bold border-b border-black/5 pb-1">
                               <span className="font-black flex items-center gap-1">

@@ -66,7 +66,12 @@ const staticTtlCache = new Map();
 const CACHEABLE_ENDPOINTS = [
   '/hotels/cities/',
   '/hotels/amenities/',
-  '/coupons/available/'
+  '/coupons/available/',
+  '/notifications/unread-count/',
+  '/platform-settings/',
+  '/hotels/categories/',
+  '/api/staff/departments/',
+  '/api/staff/dashboard/'
 ];
 const DEFAULT_TTL_MS = 30000; // 30 seconds
 
@@ -184,8 +189,13 @@ const originalGet = apiClient.get.bind(apiClient);
  * Enhanced GET with deduplication, lightweight TTL caching, and cancellation support
  */
 apiClient.get = function (url, config = {}) {
-  // If skipDedupe is specified or request has an AbortController signal, don't deduplicate
-  if (config.skipDedupe || config.signal) {
+  // If request has already been aborted, reject immediately
+  if (config.signal?.aborted) {
+    return Promise.reject(new axios.CanceledError('canceled'));
+  }
+
+  // If skipDedupe is explicitly specified, don't deduplicate
+  if (config.skipDedupe) {
     return originalGet(url, config);
   }
 

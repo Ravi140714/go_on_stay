@@ -10,7 +10,7 @@ import { filterActiveHotels, isHotelActive } from '../../utils/hotelFilter';
 
 export const hotelService = {
   getHotels: async (params = {}, config = {}) => {
-    const mergedParams = { ...(config.params || {}), ...params };
+    const mergedParams = { page: 1, page_size: 10, ...(config.params || {}), ...params };
     const response = await apiClient.get(ENDPOINTS.HOTELS.LIST, {
       ...config,
       params: mergedParams,
@@ -18,7 +18,6 @@ export const hotelService = {
     const data = response.data;
     if (data && Array.isArray(data.results)) {
       data.results = filterActiveHotels(data.results);
-      data.count = data.results.length;
       return data;
     }
     if (Array.isArray(data)) {
@@ -50,7 +49,7 @@ export const hotelService = {
 
   searchHotels: async (params = {}, config = {}) => {
     // Both /hotels/ and /hotels/search/ are supported by Django backend
-    const mergedParams = { ...(config.params || {}), ...params };
+    const mergedParams = { page: 1, page_size: 10, ...(config.params || {}), ...params };
     const response = await apiClient.get(ENDPOINTS.HOTELS.SEARCH, {
       ...config,
       params: mergedParams,
@@ -58,7 +57,6 @@ export const hotelService = {
     const data = response.data;
     if (data && Array.isArray(data.results)) {
       data.results = filterActiveHotels(data.results);
-      data.count = data.results.length;
       return data;
     }
     if (Array.isArray(data)) {

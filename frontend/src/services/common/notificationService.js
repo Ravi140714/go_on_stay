@@ -8,8 +8,11 @@ import apiClient from '../apiClient';
 import { ENDPOINTS } from '../../config/apiEndpoints';
 
 export const notificationService = {
-  getNotifications: async (config = {}) => {
-    const response = await apiClient.get(ENDPOINTS.NOTIFICATIONS.LIST, config);
+  getNotifications: async (params = {}, config = {}) => {
+    const response = await apiClient.get(ENDPOINTS.NOTIFICATIONS.LIST, {
+      ...config,
+      params: { page: 1, page_size: 10, ...(config.params || {}), ...params },
+    });
     return response.data;
   },
 

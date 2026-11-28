@@ -232,7 +232,7 @@ export const translations = {
     "hero_title": "Discover Stays Tailored Just For You",
     "hero_subtitle": "Discover Handpicked Hotels, Resorts, And Home-Stays That Match Your Mood, Budget, And Location.",
     "recently_viewed": "Recently Viewed Hotels",
-    "explore_top_cities": "Explore Stays in Top Indian Cities",
+    "explore_top_cities": "",
     "handpicked_luxury": "Handpicked Hotels & Luxury Stays",
     "why_book_title": "Why Book With GoOnStay",
     "why_book_desc": "Experience unmatched luxury, seamless reservations, and round-the-clock support.",

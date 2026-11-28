@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom';
+import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
+import { cleanTemporaryUrlParams } from '../utils/urlManager';
 import {
   CheckCircle2, Printer, Calendar, MapPin, Building2, User, Phone, Mail,
   ShieldCheck, Clock, FileText, ArrowLeft, RotateCcw, CreditCard, RefreshCw,
@@ -13,16 +14,18 @@ import GoOnStayLoader from '../components/GoOnStayLoader';
 
 const BookingConfirmation = () => {
   const { id } = useParams();
-  const [searchParams] = useSearchParams();
+  const location = useLocation();
   const navigate = useNavigate();
   const { showToast } = useAuth();
   const { t } = useLanguage();
+
+  const [extractedUrlParams] = useState(() => cleanTemporaryUrlParams());
 
   const [booking, setBooking] = useState(null);
   const [loading, setLoading] = useState(true);
   const [sendingEmail, setSendingEmail] = useState(false);
 
-  const autoPrint = searchParams.get('autoPrint') === 'true';
+  const autoPrint = location.state?.autoPrint ?? (extractedUrlParams.autoPrint === 'true');
 
   useEffect(() => {
     fetchBookingReceipt();

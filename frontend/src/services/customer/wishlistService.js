@@ -8,8 +8,11 @@ import apiClient from '../apiClient';
 import { ENDPOINTS } from '../../config/apiEndpoints';
 
 export const wishlistService = {
-  getWishlist: async (config = {}) => {
-    const response = await apiClient.get(ENDPOINTS.WISHLIST.LIST, config);
+  getWishlist: async (params = {}, config = {}) => {
+    const response = await apiClient.get(ENDPOINTS.WISHLIST.LIST, {
+      ...config,
+      params: { page: 1, page_size: 10, ...(config.params || {}), ...params },
+    });
     return response.data;
   },
 

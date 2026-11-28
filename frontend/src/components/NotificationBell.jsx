@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Bell, CheckCheck, Clock, Sparkles, Volume2, X, ShieldCheck, CheckCircle2,
   ArrowRight, ExternalLink, CreditCard, Building2, FileText, Tag
@@ -383,6 +384,17 @@ const NotificationBell = () => {
     }
   };
 
+  useEffect(() => {
+    if (selectedNotification) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [selectedNotification]);
+
   if (!user) return null;
 
   return (
@@ -536,8 +548,12 @@ const NotificationBell = () => {
         const rawBookingId = selectedNotification.booking_id || selectedNotification.booking?.booking_id || selectedNotification.booking?.id || (bookingMatch ? bookingMatch[1] : null);
         const bookingId = rawBookingId ? String(rawBookingId).replace(/^#/, '').trim() : null;
         
-        const amountMatch = text.match(/(?:Net amount:?\s*|amount:?\s*|₹\s*)([₹Rs.]*\s*[0-9,]+(?:\.[0-9]{2})?)/i);
-        const amountStr = amountMatch ? amountMatch[1].replace(/[₹Rs.]/g, '').trim() : null;
+        const amountMatch = text.match(/(?:Net amount:?\s*|refund of\s*|amount:?\s*|₹\s*)([₹Rs.]*\s*[0-9,]+(?:\.[0-9]{1,2})?)/i);
+        const amountStr = amountMatch ? amountMatch[1].replace(/[₹\s]|Rs\.?/gi, '').trim() : null;
+
+        const isRefund = /refund|reversal|cancelled/i.test(text);
+        const isPayout = /payout|settlement|disburs/i.test(text);
+        const amountLabel = isRefund ? 'Refund Amount' : isPayout ? 'Net Released Payout Amount' : 'Amount';
 
         const hotelMatch = text.match(/hotel\s*['"]?([^'"]+)['"]?/i);
         const hotelName = hotelMatch ? hotelMatch[1] : null;
@@ -545,9 +561,16 @@ const NotificationBell = () => {
         const targetUrl = getNotificationTargetUrl(selectedNotification);
         const isOwner = user?.role === 'HOTEL_OWNER' || user?.is_owner;
 
-        return (
-          <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
-            <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-200 space-y-5 text-slate-900 text-left">
+        const modalContent = (
+          <div 
+            className="fixed inset-0 z-[99999] overflow-y-auto bg-slate-950/75 backdrop-blur-xs p-4 sm:p-6"
+            onClick={() => setSelectedNotification(null)}
+          >
+            <div className="min-h-full flex items-center justify-center py-4 sm:py-8">
+              <div 
+                className="relative bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-200 space-y-5 text-slate-900 text-left my-auto"
+                onClick={(e) => e.stopPropagation()}
+              >
               
               {/* Header */}
               <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
@@ -600,7 +623,7 @@ const NotificationBell = () => {
                 )}
                 {amountStr && (
                   <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-0.5 sm:col-span-2">
-                    <span className="text-[10px] font-black uppercase text-emerald-700 block">Net Released Payout Amount</span>
+                    <span className="text-[10px] font-black uppercase text-emerald-700 block">{amountLabel}</span>
                     <span className="font-black font-mono text-emerald-950 text-base">₹{amountStr}</span>
                   </div>
                 )}
@@ -632,7 +655,12 @@ const NotificationBell = () => {
 
             </div>
           </div>
+        </div>
         );
+
+        return typeof document !== 'undefined'
+          ? createPortal(modalContent, document.body)
+          : modalContent;
       })()}
     </div>
   );

@@ -18,8 +18,11 @@ export const ownerPayoutService = {
     return response.data;
   },
 
-  getHostPayoutHistory: async (config = {}) => {
-    const response = await apiClient.get(ENDPOINTS.PAYMENTS.PAYOUTS, config);
+  getHostPayoutHistory: async (params = {}, config = {}) => {
+    const response = await apiClient.get(ENDPOINTS.PAYMENTS.PAYOUTS, {
+      ...config,
+      params: { page: 1, page_size: 10, ...(config.params || {}), ...params },
+    });
     return response.data;
   },
 };

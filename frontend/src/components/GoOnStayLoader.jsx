@@ -67,17 +67,25 @@ const GoOnStayLoader = ({
         className={`flex items-center justify-center ${currentSize.gap} ${dotsClassName}`}
         aria-hidden="true"
       >
-        <span className={`goonstay-dot ${currentSize.dot}`} />
-        <span className={`goonstay-dot ${currentSize.dot}`} />
-        <span className={`goonstay-dot ${currentSize.dot}`} />
+        <span className={`goonstay-dot ${dark ? 'bg-white' : 'bg-black'} ${currentSize.dot}`} />
+        <span className={`goonstay-dot ${dark ? 'bg-white' : 'bg-black'} ${currentSize.dot}`} />
+        <span className={`goonstay-dot ${dark ? 'bg-white' : 'bg-black'} ${currentSize.dot}`} />
       </div>
 
       {/* 2. GoOnStay Brand Name Directly BELOW the Dots */}
       {showBrand && (
         <span
-          className={`font-black tracking-tight text-[#0284C7] ${currentSize.text} ${textClassName}`}
+          className={`font-black tracking-tight ${currentSize.text} ${textClassName}`}
         >
-          {brandText}
+          {brandText === 'GoOnStay' ? (
+            <span className="inline-flex items-center tracking-tight">
+              <span className={dark ? 'text-white' : 'text-black'}>Go</span>
+              <span className="text-red-600">On</span>
+              <span className={dark ? 'text-white' : 'text-black'}>Stay</span>
+            </span>
+          ) : (
+            <span className={dark ? 'text-white' : 'text-black'}>{brandText}</span>
+          )}
         </span>
       )}
       <span className="sr-only">Loading...</span>

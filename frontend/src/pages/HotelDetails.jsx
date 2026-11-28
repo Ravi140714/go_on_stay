@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
+import { useParams, useLocation, useNavigate } from 'react-router-dom';
+import { cleanTemporaryUrlParams } from '../utils/urlManager';
 import {
   MapPin, Star, Calendar, Users, BedDouble, Utensils, CheckCircle2,
   ShieldCheck, Clock, FileText, ArrowLeft, Building2, Heart, Sparkles,
   Camera, X, ChevronLeft, ChevronRight, Image as ImageIcon
 } from 'lucide-react';
 import api from '../services/api';
-import { hotelService, reviewService, wishlistService } from '../services';
+import { hotelService, reviewService, wishlistService, roomService } from '../services';
 import { isHotelActive } from '../utils/hotelFilter';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -24,10 +25,13 @@ const getRatingLabel = (rating) => {
 
 const HotelDetails = () => {
   const { id } = useParams();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
   const navigate = useNavigate();
   const { showToast, user } = useAuth();
   const { t } = useLanguage();
+
+  const [extractedUrlParams] = useState(() => cleanTemporaryUrlParams());
+  const incomingState = location.state || {};
 
   const [hotel, setHotel] = useState(null);
   const [rooms, setRooms] = useState([]);
@@ -58,12 +62,12 @@ const HotelDetails = () => {
   };
 
   const todayStr = getTodayStr();
-  const rawParamCheckIn = searchParams.get('check_in') || todayStr;
+  const rawParamCheckIn = incomingState.checkIn || incomingState.check_in || extractedUrlParams.check_in || todayStr;
   const checkIn = rawParamCheckIn < todayStr ? todayStr : rawParamCheckIn;
-  const rawParamCheckOut = searchParams.get('check_out') || getTomorrowStr(checkIn, 1);
+  const rawParamCheckOut = incomingState.checkOut || incomingState.check_out || extractedUrlParams.check_out || getTomorrowStr(checkIn, 1);
   const checkOut = rawParamCheckOut <= checkIn ? getTomorrowStr(checkIn, 1) : rawParamCheckOut;
-  const numRooms = parseInt(searchParams.get('rooms') || '1');
-  const numGuests = parseInt(searchParams.get('guests') || '2');
+  const numRooms = parseInt(incomingState.rooms || extractedUrlParams.rooms || '1', 10);
+  const numGuests = parseInt(incomingState.guests || extractedUrlParams.guests || '2', 10);
 
   const [selectedCheckIn, setSelectedCheckIn] = useState(checkIn);
   const [selectedCheckOut, setSelectedCheckOut] = useState(checkOut);
@@ -183,14 +187,21 @@ const HotelDetails = () => {
         id: hotelData.id,
         name: rawName,
         city: String(hotelData.city || 'India').trim(),
-        image: hotelData.primary_image || hotelData.cover_image || (hotelData.images && hotelData.images[0]?.display_url) || 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80',
+        image: hotelData.primary_image || hotelData.cover_image || (hotelData.images && (hotelData.images[0]?.display_url || hotelData.images[0]?.image_url)) || 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80',
         starting_price: parseFloat(hotelData.starting_price || hotelData.price_per_night || 2500),
         guest_rating: parseFloat(hotelData.guest_rating || hotelData.star_rating || 4.8),
+        status: hotelData.status || 'APPROVED',
+        is_approved: hotelData.is_approved !== false,
+        is_active: true,
+        is_deleted: false,
         viewedAt: new Date().toISOString()
       };
 
-      const updated = [itemToSave, ...filtered].slice(0, 6);
+      const updated = [itemToSave, ...filtered].slice(0, 8);
       localStorage.setItem('bmr_recently_viewed', JSON.stringify(updated));
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('recently_viewed_updated'));
+      }
     } catch (err) {
       console.warn('Failed to sanitize/save recently viewed stay:', err);
     }
@@ -238,12 +249,74 @@ const HotelDetails = () => {
   const fetchAvailableRooms = async () => {
     setRoomsLoading(true);
     try {
+      // 1. Fetch all room categories for this hotel without premature server rooms filter
       const res = await api.get(
-        `/rooms/by-hotel/${id}/?check_in=${checkIn}&check_out=${checkOut}&rooms=${numRooms}`
+        `/rooms/by-hotel/${id}/?check_in=${checkIn}&check_out=${checkOut}`
       );
-      setRooms(res.data.results || res.data);
+      let rawRooms = res.data?.results || (Array.isArray(res.data) ? res.data : []);
+
+      // Support multi-page pagination if hotel has many room categories
+      let nextUrl = res.data?.next;
+      while (nextUrl) {
+        try {
+          const nextRes = await api.get(nextUrl);
+          const nextList = nextRes.data?.results || (Array.isArray(nextRes.data) ? nextRes.data : []);
+          rawRooms = [...rawRooms, ...nextList];
+          nextUrl = nextRes.data?.next;
+        } catch (pageErr) {
+          console.warn('Pagination loading interrupted:', pageErr);
+          break;
+        }
+      }
+
+      // 2. Concurrently check date-specific availability and physical room units for each room
+      const enrichedRooms = await Promise.all(
+        rawRooms.map(async (room) => {
+          try {
+            const availRes = await roomService.checkAvailability({
+              room_id: room.id,
+              check_in: checkIn,
+              check_out: checkOut,
+              rooms: 1,
+            });
+
+            const availRoomNumbers = availRes?.room_numbers || [];
+            const availableUnits = availRoomNumbers.length > 0
+              ? availRoomNumbers.filter((r) => r.is_available).length
+              : Math.max(room.available_count ?? 1, (room.all_room_numbers || []).length);
+
+            const totalUnits = Math.max(
+              room.total_rooms || 0,
+              (room.all_room_numbers || []).length,
+              availRoomNumbers.length,
+              1
+            );
+
+            return {
+              ...room,
+              available_units_count: availableUnits,
+              total_units_count: totalUnits,
+              is_available: availableUnits >= numRooms,
+              room_numbers_status: availRoomNumbers,
+            };
+          } catch (availErr) {
+            console.warn(`Availability check error for room ${room.id}:`, availErr);
+            const totalUnits = Math.max(room.total_rooms || 0, (room.all_room_numbers || []).length, 1);
+            const fallbackAvailable = Math.max(room.available_count ?? totalUnits, 1);
+            return {
+              ...room,
+              available_units_count: fallbackAvailable,
+              total_units_count: totalUnits,
+              is_available: fallbackAvailable >= numRooms,
+            };
+          }
+        })
+      );
+
+      setRooms(enrichedRooms);
     } catch (err) {
       console.error('Failed to load rooms:', err);
+      setRooms([]);
     } finally {
       setRoomsLoading(false);
     }
@@ -254,15 +327,11 @@ const HotelDetails = () => {
     const today = getTodayStr();
     const validIn = selectedCheckIn && selectedCheckIn >= today ? selectedCheckIn : today;
     const validOut = selectedCheckOut && selectedCheckOut > validIn ? selectedCheckOut : getTomorrowStr(validIn, 1);
-    setSearchParams({
-      check_in: validIn,
-      check_out: validOut,
-      rooms: selectedRooms.toString(),
-      guests: numGuests.toString(),
-    });
+    setSelectedCheckIn(validIn);
+    setSelectedCheckOut(validOut);
   };
 
-  const handleBookRoom = (roomId, roomTitle, price) => {
+  const handleBookRoom = (room) => {
     if (!user) {
       showToast('Please sign in as a Customer to proceed with room booking.', 'info');
       navigate('/login');
@@ -272,18 +341,29 @@ const HotelDetails = () => {
       showToast('Only Customer accounts can book rooms. Hotel Owners & Admins manage properties.', 'error');
       return;
     }
+    const availableCount = room.available_units_count ?? (room.all_room_numbers?.length || room.total_rooms || 1);
+    if (availableCount < numRooms) {
+      showToast(
+        `Only ${availableCount} room(s) available for selected dates. Cannot book ${numRooms} rooms.`,
+        'error'
+      );
+      return;
+    }
     const today = getTodayStr();
     const validIn = checkIn && checkIn >= today ? checkIn : today;
     const validOut = checkOut && checkOut > validIn ? checkOut : getTomorrowStr(validIn, 1);
-    const params = new URLSearchParams({
-      hotel_id: id,
-      room_id: roomId.toString(),
-      check_in: validIn,
-      check_out: validOut,
-      rooms: numRooms.toString(),
-      guests: numGuests.toString(),
+    navigate(`/booking/${room.id}`, {
+      state: {
+        hotel_id: id,
+        room_id: room.id.toString(),
+        check_in: validIn,
+        check_out: validOut,
+        rooms: selectedRooms || numRooms,
+        guests: numGuests,
+        hotel,
+        room
+      }
     });
-    navigate(`/booking?${params.toString()}`);
   };
 
   // Next / Previous Hotel Property Image Navigation
@@ -340,6 +420,17 @@ const HotelDetails = () => {
       </div>
     );
   }
+
+  const maxHotelRooms = (rooms || []).reduce((max, r) => {
+    const count = Math.max(
+      r.total_units_count || 0,
+      r.total_rooms || 0,
+      (r.all_room_numbers || []).length,
+      r.available_units_count || 0
+    );
+    return Math.max(max, count);
+  }, 10);
+  const maxSelectableRooms = Math.min(30, Math.max(10, selectedRooms, numRooms, maxHotelRooms));
 
   return (
     <div className="bg-[#eaf3f9] text-slate-900 min-h-screen pb-16 overflow-x-clip">
@@ -561,12 +652,14 @@ const HotelDetails = () => {
                 </label>
                 <select
                   value={selectedRooms}
-                  onChange={(e) => setSelectedRooms(parseInt(e.target.value))}
+                  onChange={(e) => setSelectedRooms(parseInt(e.target.value, 10))}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-extrabold outline-none focus:border-teal-600"
                 >
-                  <option value={1}>1 Room</option>
-                  <option value={2}>2 Rooms</option>
-                  <option value={3}>3 Rooms</option>
+                  {Array.from({ length: maxSelectableRooms }, (_, i) => i + 1).map((n) => (
+                    <option key={n} value={n}>
+                      {n} {n === 1 ? 'Room' : 'Rooms'}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -598,6 +691,19 @@ const HotelDetails = () => {
               </div>
             ) : (
               <div className="space-y-6">
+                {rooms.every((r) => !r.is_available) && (
+                  <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 flex items-center gap-3">
+                    <Clock className="w-5 h-5 text-amber-600 shrink-0" />
+                    <div className="text-xs">
+                      <p className="font-extrabold">
+                        Requested {numRooms} {numRooms === 1 ? 'room' : 'rooms'} exceed available inventory for the selected dates.
+                      </p>
+                      <p className="font-medium text-amber-700 mt-0.5">
+                        Please review available room units below, reduce the room quantity, or select different dates.
+                      </p>
+                    </div>
+                  </div>
+                )}
                 {rooms.map((room) => {
                   const roomImgList = room.images || [];
                   const roomPrimaryImg = room.primary_image || (roomImgList[0]?.display_url) || 'https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=800&q=80';
@@ -647,6 +753,34 @@ const HotelDetails = () => {
 
                           {/* Room Badges & Amenities */}
                           <div className="flex flex-wrap items-center gap-2 text-xs">
+                            {/* Real-time Room Availability Badge */}
+                            <span
+                              className={`inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded-md text-[11px] border ${
+                                room.is_available
+                                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                  : room.available_units_count > 0
+                                  ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                  : 'bg-rose-50 text-rose-800 border-rose-200'
+                              }`}
+                            >
+                              {room.is_available ? (
+                                <>
+                                  <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                                  <span>{room.available_units_count} of {room.total_units_count} Available</span>
+                                </>
+                              ) : room.available_units_count > 0 ? (
+                                <>
+                                  <Clock className="w-3 h-3 text-amber-600" />
+                                  <span>Only {room.available_units_count} of {room.total_units_count} Available (Requested {numRooms})</span>
+                                </>
+                              ) : (
+                                <>
+                                  <X className="w-3 h-3 text-rose-600" />
+                                  <span>Fully Booked for Selected Dates</span>
+                                </>
+                              )}
+                            </span>
+
                             {room.breakfast_included && (
                               <span className="inline-flex items-center gap-1 text-teal-800 font-bold bg-teal-50 px-2 py-0.5 rounded-md border border-teal-200 text-[11px]">
                                 <Utensils className="w-3 h-3" /> {t('breakfast_included')}
@@ -684,9 +818,24 @@ const HotelDetails = () => {
                               <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200">
                                 {t('customer_role_needed')}
                               </span>
+                            ) : room.available_units_count === 0 ? (
+                              <button
+                                disabled
+                                className="py-2 px-5 text-xs uppercase tracking-wider font-extrabold rounded-xl bg-slate-200 text-slate-500 cursor-not-allowed"
+                              >
+                                {t('sold_out') || 'Sold Out'}
+                              </button>
+                            ) : !room.is_available ? (
+                              <button
+                                onClick={() => showToast(`Only ${room.available_units_count} room(s) available for selected dates (You requested ${numRooms}). Please select ${room.available_units_count} or fewer rooms.`, 'error')}
+                                className="py-2 px-4 text-xs uppercase tracking-wider font-extrabold rounded-xl bg-amber-100 text-amber-800 border border-amber-300 hover:bg-amber-200 cursor-pointer shadow-xs"
+                                title={`Only ${room.available_units_count} room(s) available for these dates`}
+                              >
+                                Only {room.available_units_count} Available
+                              </button>
                             ) : (
                               <button
-                                onClick={() => handleBookRoom(room.id, room.title, room.price_per_night)}
+                                onClick={() => handleBookRoom(room)}
                                 className="btn-teal py-2 px-5 text-xs uppercase tracking-wider font-extrabold shadow-md shadow-teal-600/20 cursor-pointer"
                               >
                                 {t('book_room')}

@@ -11,7 +11,7 @@ export const adminRefundService = {
   getRefunds: async (params = {}, config = {}) => {
     const response = await apiClient.get(ENDPOINTS.PAYMENTS.ADMIN_REFUNDS, {
       ...config,
-      params,
+      params: { page: 1, page_size: 10, ...params },
     });
     return response.data;
   },

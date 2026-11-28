@@ -169,18 +169,21 @@ const Navbar = () => {
       const today = getTodayStr();
       const validIn = searchCheckIn && searchCheckIn >= today ? searchCheckIn : today;
       const validOut = searchCheckOut && searchCheckOut > validIn ? searchCheckOut : getTomorrowStr(validIn, 1);
-      const params = new URLSearchParams({
+      const searchState = {
         city: cityName,
-        check_in: validIn,
-        check_out: validOut,
-        rooms: searchRooms.toString(),
-        guests: (searchAdults + searchChildren).toString(),
-        near_me: 'true',
-        lat: coords.lat.toString(),
-        lng: coords.lng.toString()
-      });
+        destination: cityName,
+        checkIn: validIn,
+        checkOut: validOut,
+        rooms: searchRooms,
+        guests: searchAdults + searchChildren,
+        nearMe: true,
+        userCoords: coords,
+        lat: coords.lat,
+        lng: coords.lng,
+        propertyType: 'HOTEL,RESORT'
+      };
       setActiveNavSearchTab(null);
-      navigate(`/search?${params.toString()}`);
+      navigate('/search', { state: searchState });
     } catch (err) {
       console.warn('Nav Geolocation error:', err);
       setNavLocationError(err.message || 'Could not detect your location.');
@@ -264,7 +267,7 @@ const Navbar = () => {
   // Close dropdowns when route changes
   useEffect(() => {
     setMenuDropdownOpen(false);
-  }, [location.pathname, location.search]);
+  }, [location.pathname]);
 
   const handleSearchCheckInChange = (newVal) => {
     const today = getTodayStr();
@@ -290,18 +293,18 @@ const Navbar = () => {
     const today = getTodayStr();
     const validIn = searchCheckIn && searchCheckIn >= today ? searchCheckIn : today;
     const validOut = searchCheckOut && searchCheckOut > validIn ? searchCheckOut : getTomorrowStr(validIn, 1);
-    const params = new URLSearchParams({
-      check_in: validIn,
-      check_out: validOut,
-      rooms: searchRooms.toString(),
-      guests: (searchAdults + searchChildren).toString(),
-      property_type: 'HOTEL,RESORT'
-    });
     const dest = (searchDestination || '').trim();
-    if (dest && dest.toLowerCase() !== 'all destinations' && dest.toLowerCase() !== 'all cities') {
-      params.append('city', dest);
-    }
-    navigate(`/search?${params.toString()}`);
+    const cleanCity = (dest && dest.toLowerCase() !== 'all destinations' && dest.toLowerCase() !== 'all cities') ? dest : '';
+    const searchState = {
+      city: cleanCity,
+      destination: dest,
+      checkIn: validIn,
+      checkOut: validOut,
+      rooms: searchRooms,
+      guests: searchAdults + searchChildren,
+      propertyType: 'HOTEL,RESORT'
+    };
+    navigate('/search', { state: searchState });
   };
 
   const handleQuickPresetDays = (days) => {
@@ -344,20 +347,20 @@ const Navbar = () => {
         <div className="flex items-center justify-between h-20">
           
           {/* Logo */}
-          <Link to="/" onClick={handleLogoClick} className="flex items-center gap-1.5 group shrink-0">
-            <div className="h-12 sm:h-14 w-12 sm:w-14 rounded-xl overflow-hidden shrink-0 flex items-center justify-center">
+          <Link to="/" onClick={handleLogoClick} className="flex items-center gap-2 group shrink-0">
+            <div className="h-12 sm:h-14 w-12 sm:w-14 rounded-xl overflow-hidden shrink-0 flex items-center justify-center bg-[#d5e7f5]">
               <video
                 autoPlay
                 loop
                 muted
                 playsInline
-                className="h-full w-full object-cover rounded-xl group-hover:scale-105 transition-transform duration-300"
+                className="h-full w-full object-cover rounded-xl group-hover:scale-105 transition-transform duration-300 mix-blend-multiply brightness-[1.18] contrast-[1.25]"
               >
                 <source src="/logo-animated.mp4" type="video/mp4" />
                 <img
                   src="/logo.png"
                   alt="GoOnStay Logo"
-                  className="h-12 sm:h-14 w-auto object-contain rounded-xl"
+                  className="h-12 sm:h-14 w-auto object-contain rounded-xl mix-blend-multiply"
                 />
               </video>
             </div>
@@ -730,8 +733,9 @@ const Navbar = () => {
                     <span className="text-xs font-black text-slate-900 w-4 text-center">{searchRooms}</span>
                     <button
                       type="button"
-                      onClick={(e) => { e.preventDefault(); e.stopPropagation(); setSearchRooms(prev => Math.min(6, (parseInt(prev, 10) || 1) + 1)); }}
-                      className="w-7 h-7 rounded-full border border-slate-300 flex items-center justify-center text-slate-600 hover:border-slate-800"
+                      onClick={(e) => { e.preventDefault(); e.stopPropagation(); setSearchRooms(prev => Math.min(20, (parseInt(prev, 10) || 1) + 1)); }}
+                      disabled={Number(searchRooms) >= 20}
+                      className="w-7 h-7 rounded-full border border-slate-300 flex items-center justify-center text-slate-600 hover:border-slate-800 disabled:opacity-30"
                     >
                       <Plus className="w-3 h-3" />
                     </button>

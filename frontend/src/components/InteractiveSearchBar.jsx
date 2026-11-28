@@ -303,23 +303,7 @@ const InteractiveSearchBar = ({
     if (typeof onSearch === 'function') {
       onSearch(searchData);
     } else {
-      const params = new URLSearchParams({
-        check_in: searchData.checkIn,
-        check_out: searchData.checkOut,
-        rooms: searchData.rooms.toString(),
-        guests: searchData.guests.toString(),
-        property_type: searchData.propertyType || (selectedCategory === 'VILLAS' ? 'VILLA,HOMESTAY' : 'HOTEL,RESORT')
-      });
-      const chosenCity = (searchData.cityName || searchData.destination || '').trim();
-      if (chosenCity && chosenCity.toLowerCase() !== 'all cities' && chosenCity.toLowerCase() !== 'all destinations') {
-        params.append('city', chosenCity);
-      }
-      if (isNearMeActive && detectedLocation) {
-        params.append('near_me', 'true');
-        params.append('lat', detectedLocation.lat);
-        params.append('lng', detectedLocation.lng);
-      }
-      navigate(`/search?${params.toString()}`);
+      navigate('/search', { state: searchData });
     }
   };
 
@@ -430,15 +414,7 @@ const InteractiveSearchBar = ({
             if (typeof onSearch === 'function') {
               onSearch(searchData);
             } else {
-              const params = new URLSearchParams({
-                city: searchData.destination,
-                check_in: searchData.checkIn,
-                check_out: searchData.checkOut,
-                rooms: searchData.rooms.toString(),
-                guests: searchData.guests.toString(),
-              });
-              params.append('property_type', searchData.propertyType);
-              navigate(`/search?${params.toString()}`);
+              navigate('/search', { state: searchData });
             }
           }}
           className="ml-0.5 shrink-0"
@@ -855,7 +831,7 @@ const InteractiveSearchBar = ({
                     setRooms('');
                   } else {
                     const num = parseInt(val, 10);
-                    setRooms(Math.max(1, Math.min(6, num)));
+                    setRooms(Math.max(1, Math.min(20, num)));
                   }
                 }}
                 onBlur={() => {
@@ -869,9 +845,9 @@ const InteractiveSearchBar = ({
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
-                  setRooms((prev) => Math.min(6, (parseInt(prev, 10) || 1) + 1));
+                  setRooms((prev) => Math.min(20, (parseInt(prev, 10) || 1) + 1));
                 }}
-                disabled={Number(rooms) >= 6}
+                disabled={Number(rooms) >= 20}
                 className="w-9 h-9 rounded-full border border-slate-300 hover:border-slate-900 flex items-center justify-center text-slate-700 hover:text-slate-950 active:scale-95 disabled:opacity-30 disabled:hover:border-slate-300 transition-all cursor-pointer shadow-2xs select-none"
                 title="Increase rooms"
               >

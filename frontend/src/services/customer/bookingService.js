@@ -13,13 +13,15 @@ export const bookingService = {
     return response.data;
   },
 
-  getMyBookings: async (config = {}) => {
+  getMyBookings: async (params = {}, config = {}) => {
     // Backend filter automatically returns bookings belonging to authenticated user
     const response = await apiClient.get('/bookings/', {
       ...config,
       params: {
-        page_size: 1000,
-        ...(config.params || {})
+        page: 1,
+        page_size: 10,
+        ...(config.params || {}),
+        ...params
       }
     });
     return response.data;

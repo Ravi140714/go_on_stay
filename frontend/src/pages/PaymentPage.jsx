@@ -100,8 +100,10 @@ const PaymentPage = () => {
           });
 
           showToast('Payment verified successfully! Reservation confirmed.');
-          // Redirect directly to booking confirmation page with autoPrint flag enabled
-          navigate(`/booking-confirmation/${verifyData.booking_id}?autoPrint=true`);
+          // Redirect directly to booking confirmation page with autoPrint in state
+          navigate(`/booking-confirmation/${verifyData.booking_id}`, {
+            state: { autoPrint: true }
+          });
         } catch (err) {
           console.error('Signature verification error:', err);
           const msg = err.response?.data?.error || 'Server-side payment verification failed. Security signature invalid.';

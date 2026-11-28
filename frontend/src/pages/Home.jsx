@@ -150,7 +150,7 @@ const Home = () => {
         sanitizeRecentlyViewedStays();
         fetchAllProperties();
       };
-    } catch (err) {}
+    } catch (err) { }
 
     return () => {
       window.removeEventListener('storage', handleStorageChange);
@@ -484,28 +484,7 @@ const Home = () => {
 
   // Search Submission from InteractiveSearchBar: Redirects to dedicated Hotel Search Results Page (60:40 Split View)
   const handleSearchFromBar = (searchData) => {
-    const dest = (searchData.destination || searchData.cityName || '').trim();
-    const today = getTodayStr();
-    const validIn = searchData.checkIn && searchData.checkIn >= today ? searchData.checkIn : today;
-    const validOut = searchData.checkOut && searchData.checkOut > validIn ? searchData.checkOut : getTomorrowStr(validIn, 1);
-
-    const params = new URLSearchParams({
-      check_in: validIn,
-      check_out: validOut,
-      rooms: (searchData.rooms || 1).toString(),
-      guests: ((Number(searchData.adults) || 2) + (Number(searchData.children) || 0)).toString(),
-      property_type: selectedCategory === 'VILLAS' ? 'VILLA,HOMESTAY' : 'HOTEL,RESORT'
-    });
-    if (dest && dest.toLowerCase() !== 'all cities' && dest.toLowerCase() !== 'all destinations') {
-      params.append('city', dest);
-    }
-    if (searchData.nearMe && searchData.userCoords) {
-      params.append('near_me', 'true');
-      params.append('lat', searchData.userCoords.lat.toString());
-      params.append('lng', searchData.userCoords.lng.toString());
-      if (searchData.cityName) params.append('city_name', searchData.cityName);
-    }
-    navigate(`/search?${params.toString()}`);
+    navigate('/search', { state: searchData });
   };
 
   // Auto-scroll down to hotels section whenever a search is triggered
@@ -556,8 +535,7 @@ const Home = () => {
     try {
       const checkInParam = searchCriteria.checkIn || '';
       const checkOutParam = searchCriteria.checkOut || '';
-      const roomsParam = searchCriteria.rooms || 1;
-      const res = await api.get(`/rooms/by-hotel/${hotel.id}/?check_in=${checkInParam}&check_out=${checkOutParam}&rooms=${roomsParam}`);
+      const res = await api.get(`/rooms/by-hotel/${hotel.id}/?check_in=${checkInParam}&check_out=${checkOutParam}`);
       const rList = res.data.results || res.data || [];
       setModalRooms(Array.isArray(rList) ? rList : []);
     } catch (err) {
@@ -572,7 +550,7 @@ const Home = () => {
   const [showRecentPopover, setShowRecentPopover] = useState(false);
   const recentPopoverRef = useRef(null);
 
-  useEffect(() => {
+  const loadRecentlyViewed = () => {
     try {
       const raw = localStorage.getItem('bmr_recently_viewed');
       if (!raw) {
@@ -583,26 +561,37 @@ const Home = () => {
       // Strictly sanitize: ensure valid ID, valid non-empty string name, not deleted/inactive, and remove dummy/corrupt records
       const clean = Array.isArray(saved)
         ? saved.filter(h => (
-            h &&
-            h.id != null &&
-            typeof h.name === 'string' &&
-            h.name.trim().length > 0 &&
-            !h.name.toLowerCase().includes('test') &&
-            !h.name.toLowerCase().includes('dummy') &&
-            isHotelActive(h)
-          ))
+          h &&
+          h.id != null &&
+          typeof h.name === 'string' &&
+          h.name.trim().length > 0 &&
+          !h.name.toLowerCase().includes('test') &&
+          !h.name.toLowerCase().includes('dummy') &&
+          isHotelActive(h)
+        ))
         : [];
       setRecentlyViewed(clean);
-      if (clean.length > 0) {
-        localStorage.setItem('bmr_recently_viewed', JSON.stringify(clean));
-      } else {
-        localStorage.removeItem('bmr_recently_viewed');
-      }
     } catch (e) {
       console.warn('Purged corrupted recently viewed storage entry:', e);
       setRecentlyViewed([]);
-      localStorage.removeItem('bmr_recently_viewed');
     }
+  };
+
+  useEffect(() => {
+    loadRecentlyViewed();
+
+    const handleRecentChange = (e) => {
+      if (!e || e.key === 'bmr_recently_viewed' || !e.key) {
+        loadRecentlyViewed();
+      }
+    };
+    window.addEventListener('storage', handleRecentChange);
+    window.addEventListener('recently_viewed_updated', loadRecentlyViewed);
+
+    return () => {
+      window.removeEventListener('storage', handleRecentChange);
+      window.removeEventListener('recently_viewed_updated', loadRecentlyViewed);
+    };
   }, []);
 
   const handleRemoveRecent = (e, idToRemove) => {
@@ -728,6 +717,7 @@ const Home = () => {
                       onClick={(e) => {
                         e.preventDefault();
                         e.stopPropagation();
+                        loadRecentlyViewed();
                         setShowRecentPopover((prev) => !prev);
                       }}
                       onMouseDown={(e) => {
@@ -958,18 +948,9 @@ const Home = () => {
                   {t('popular_destinations')}
                   <span className="w-2.5 h-2.5 rounded-full bg-[#0284C7] animate-pulse"></span>
                 </h2>
-                <p className="text-xs text-slate-500 font-semibold mt-0.5">
-                  Popular city destinations for your next trip & weekend staycation
-                </p>
+
               </div>
-              <button
-                type="button"
-                onClick={() => navigate('/trips')}
-                className="text-xs font-black text-[#0284C7] hover:text-[#0369A1] hover:underline flex items-center gap-1 cursor-pointer shrink-0"
-              >
-                <span>View All Trip Destinations</span>
-                <ChevronRight className="w-4 h-4" />
-              </button>
+
             </div>
           </div>
 
@@ -1058,8 +1039,8 @@ const Home = () => {
                 {searchCriteria.isSearched
                   ? `Stays in ${searchCriteria.destination || 'All Locations'}`
                   : selectedCategory === 'VILLAS'
-                  ? t('handpicked_luxury')
-                  : t('featured_stays')}
+                    ? t('handpicked_luxury')
+                    : t('featured_stays')}
               </h2>
               <p className="text-xs text-slate-500 mt-1">
                 {searchCriteria.isSearched
@@ -1123,15 +1104,15 @@ const Home = () => {
               {searchCriteria.isSearched && searchCriteria.destination
                 ? `No Properties Found in "${searchCriteria.destination}"`
                 : activeFiltersCount > 0
-                ? 'No Properties Match Filter'
-                : `No ${selectedCategory === 'VILLAS' ? 'Villas or Homestays' : 'Hotels'} Available`}
+                  ? 'No Properties Match Filter'
+                  : `No ${selectedCategory === 'VILLAS' ? 'Villas or Homestays' : 'Hotels'} Available`}
             </h3>
             <p className="text-xs text-slate-500 font-medium leading-relaxed">
               {searchCriteria.isSearched
                 ? 'Try searching for a different destination or resetting your search to see all available properties.'
                 : activeFiltersCount > 0
-                ? 'Try adjusting your price range, star rating, or amenities filters to see more results.'
-                : 'No verified properties in this category are currently listed in the database.'}
+                  ? 'Try adjusting your price range, star rating, or amenities filters to see more results.'
+                  : 'No verified properties in this category are currently listed in the database.'}
             </p>
             <div className="pt-2">
               {searchCriteria.isSearched ? (
@@ -1184,10 +1165,10 @@ const Home = () => {
                       {searchCriteria.isSearched && searchCriteria.nearMe
                         ? `Hotels Near Your Location (${searchCriteria.displayName || searchCriteria.cityName || searchCriteria.destination || 'Nearby'})`
                         : searchCriteria.isSearched && searchCriteria.destination
-                        ? `Available Hotels in "${searchCriteria.destination}"`
-                        : selectedCityFilter !== 'ALL'
-                        ? `Hotels in ${selectedCityFilter}`
-                        : 'All Matching Available Hotels'}
+                          ? `Available Hotels in "${searchCriteria.destination}"`
+                          : selectedCityFilter !== 'ALL'
+                            ? `Hotels in ${selectedCityFilter}`
+                            : 'All Matching Available Hotels'}
                     </span>
                     <span className="text-xs font-black text-rose-600 bg-rose-50 border border-rose-200 px-2.5 py-0.5 rounded-full">
                       {displayedHotels.length} {displayedHotels.length === 1 ? 'Hotel' : 'Hotels'}
@@ -1202,7 +1183,7 @@ const Home = () => {
                     </button>
                   ) : (
                     <button
-                      onClick={() => navigate(`/search?city=${encodeURIComponent(selectedCityFilter)}`)}
+                      onClick={() => navigate('/search', { state: { city: selectedCityFilter } })}
                       className="text-xs font-bold text-rose-600 hover:underline flex items-center gap-1 cursor-pointer"
                     >
                       View All in {selectedCityFilter}
@@ -1245,7 +1226,9 @@ const Home = () => {
                         onClick={() => {
                           const cIn = searchCriteria.checkIn || '';
                           const cOut = searchCriteria.checkOut || '';
-                          navigate(`/hotels/${hotel.id}?check_in=${cIn}&check_out=${cOut}&rooms=${searchCriteria.rooms}&guests=${searchCriteria.guests}`);
+                          navigate(`/hotels/${hotel.id}`, {
+                            state: { checkIn: cIn, checkOut: cOut, rooms: searchCriteria.rooms, guests: searchCriteria.guests }
+                          });
                         }}
                         className="bg-white border border-slate-200 rounded-xl overflow-hidden hover:border-slate-300 hover:shadow-sm transition-all duration-200 cursor-pointer flex flex-col group"
                       >
@@ -1320,7 +1303,9 @@ const Home = () => {
                                 e.stopPropagation();
                                 const cIn = searchCriteria.checkIn || '';
                                 const cOut = searchCriteria.checkOut || '';
-                                navigate(`/hotels/${hotel.id}?check_in=${cIn}&check_out=${cOut}&rooms=${searchCriteria.rooms || 1}&guests=${searchCriteria.guests || 2}`);
+                                navigate(`/hotels/${hotel.id}`, {
+                                  state: { checkIn: cIn, checkOut: cOut, rooms: searchCriteria.rooms || 1, guests: searchCriteria.guests || 2 }
+                                });
                               }}
                               className="btn-rose py-1.5 px-3.5 text-[11px] font-extrabold rounded-xl shadow-xs cursor-pointer"
                             >
@@ -1344,7 +1329,7 @@ const Home = () => {
                         Clear Search & Show All Stays
                       </button>
                     ) : (
-                      <button onClick={() => navigate(`/search?city=${encodeURIComponent(selectedCityFilter)}`)} className="btn-rose py-2 px-4 text-xs font-bold inline-block">
+                      <button onClick={() => navigate('/search', { state: { city: selectedCityFilter } })} className="btn-rose py-2 px-4 text-xs font-bold inline-block">
                         Browse Search Index for {selectedCityFilter}
                       </button>
                     )}
@@ -1391,7 +1376,9 @@ const Home = () => {
                           onClick={() => {
                             const cIn = searchCriteria.checkIn || '';
                             const cOut = searchCriteria.checkOut || '';
-                            navigate(`/hotels/${hotel.id}?check_in=${cIn}&check_out=${cOut}&rooms=${searchCriteria.rooms}&guests=${searchCriteria.guests}`);
+                            navigate(`/hotels/${hotel.id}`, {
+                              state: { checkIn: cIn, checkOut: cOut, rooms: searchCriteria.rooms, guests: searchCriteria.guests }
+                            });
                           }}
                           className="min-w-[270px] max-w-[270px] bg-white border border-slate-200 rounded-xl overflow-hidden hover:border-slate-300 hover:shadow-sm transition-all duration-200 cursor-pointer flex flex-col group shrink-0"
                         >
@@ -1467,7 +1454,9 @@ const Home = () => {
                                   e.stopPropagation();
                                   const cIn = searchCriteria.checkIn || '';
                                   const cOut = searchCriteria.checkOut || '';
-                                  navigate(`/hotels/${hotel.id}?check_in=${cIn}&check_out=${cOut}&rooms=${searchCriteria.rooms || 1}&guests=${searchCriteria.guests || 2}`);
+                                  navigate(`/hotels/${hotel.id}`, {
+                                    state: { checkIn: cIn, checkOut: cOut, rooms: searchCriteria.rooms || 1, guests: searchCriteria.guests || 2 }
+                                  });
                                 }}
                                 className="btn-rose py-1.5 px-3.5 text-[11px] font-extrabold rounded-xl shadow-xs cursor-pointer"
                               >
@@ -1633,7 +1622,7 @@ const Home = () => {
         {selectedRoomDetail && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
             <div className="bg-white rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl border border-slate-100 flex flex-col max-h-[88vh] animate-in zoom-in-95 duration-200">
-              
+
               {/* Modal Image Header */}
               <div className="relative h-56 bg-slate-100">
                 <img
@@ -1723,7 +1712,9 @@ const Home = () => {
                   onClick={() => {
                     const cIn = searchCriteria.checkIn || getTodayStr();
                     const cOut = searchCriteria.checkOut || getTomorrowStr(cIn, 1);
-                    navigate(`/booking/${selectedRoomDetail.id}?check_in=${cIn}&check_out=${cOut}&rooms=${searchCriteria.rooms || 1}&guests=${searchCriteria.guests || 2}`);
+                    navigate(`/booking/${selectedRoomDetail.id}`, {
+                      state: { checkIn: cIn, checkOut: cOut, rooms: searchCriteria.rooms || 1, guests: searchCriteria.guests || 2 }
+                    });
                   }}
                   className="btn-rose py-2 px-5 text-xs font-black rounded-xl cursor-pointer shadow-md"
                 >
@@ -1795,7 +1786,9 @@ const Home = () => {
                       onClick={() => {
                         const cIn = searchCriteria.checkIn || '';
                         const cOut = searchCriteria.checkOut || '';
-                        navigate(`/hotels/${selectedHotelForRooms.id}?check_in=${cIn}&check_out=${cOut}&rooms=${searchCriteria.rooms}&guests=${searchCriteria.guests}`);
+                        navigate(`/hotels/${selectedHotelForRooms.id}`, {
+                          state: { checkIn: cIn, checkOut: cOut, rooms: searchCriteria.rooms, guests: searchCriteria.guests }
+                        });
                       }}
                       className="btn-rose text-xs py-2 px-5 font-bold cursor-pointer inline-flex items-center gap-1.5"
                     >
@@ -1839,7 +1832,9 @@ const Home = () => {
                               onClick={() => {
                                 const checkInVal = searchCriteria.checkIn || getTodayStr();
                                 const checkOutVal = searchCriteria.checkOut || getTomorrowStr(checkInVal, 1);
-                                navigate(`/booking/${room.id}?check_in=${checkInVal}&check_out=${checkOutVal}&rooms=${searchCriteria.rooms || 1}&guests=${searchCriteria.guests || 2}`);
+                                navigate(`/booking/${room.id}`, {
+                                  state: { checkIn: checkInVal, checkOut: checkOutVal, rooms: searchCriteria.rooms || 1, guests: searchCriteria.guests || 2 }
+                                });
                               }}
                               className="btn-rose text-xs py-1.5 px-4 font-black rounded-xl cursor-pointer"
                             >
@@ -1867,7 +1862,9 @@ const Home = () => {
                   onClick={() => {
                     const checkInVal = searchCriteria.checkIn || '';
                     const checkOutVal = searchCriteria.checkOut || '';
-                    navigate(`/hotels/${selectedHotelForRooms.id}?check_in=${checkInVal}&check_out=${checkOutVal}&rooms=${searchCriteria.rooms || 1}&guests=${searchCriteria.guests || 2}`);
+                    navigate(`/hotels/${selectedHotelForRooms.id}`, {
+                      state: { checkIn: checkInVal, checkOut: checkOutVal, rooms: searchCriteria.rooms || 1, guests: searchCriteria.guests || 2 }
+                    });
                   }}
                   className="text-xs font-black text-[#0284C7] hover:underline flex items-center gap-1 cursor-pointer"
                 >
@@ -1884,7 +1881,7 @@ const Home = () => {
         {selectedRoomDetail && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
             <div className="bg-white rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl border border-slate-100 flex flex-col max-h-[88vh] animate-in zoom-in-95 duration-200">
-              
+
               {/* Modal Image Header */}
               <div className="relative h-56 bg-slate-100">
                 <img
@@ -1974,7 +1971,9 @@ const Home = () => {
                   onClick={() => {
                     const cIn = searchCriteria.checkIn || getTodayStr();
                     const cOut = searchCriteria.checkOut || getTomorrowStr(cIn, 1);
-                    navigate(`/booking/${selectedRoomDetail.id}?check_in=${cIn}&check_out=${cOut}&rooms=${searchCriteria.rooms || 1}&guests=${searchCriteria.guests || 2}`);
+                    navigate(`/booking/${selectedRoomDetail.id}`, {
+                      state: { checkIn: cIn, checkOut: cOut, rooms: searchCriteria.rooms || 1, guests: searchCriteria.guests || 2 }
+                    });
                   }}
                   className="btn-rose py-2 px-5 text-xs font-black rounded-xl cursor-pointer shadow-md"
                 >

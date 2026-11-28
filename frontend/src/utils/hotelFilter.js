@@ -84,8 +84,9 @@ export const isHotelActive = (hotel) => {
     return false;
   }
 
-  // 4. Must be active/approved
-  if (hotel.is_approved !== true && status !== 'APPROVED' && status !== 'ACTIVE') {
+  // 4. Must be active/approved when lifecycle or approval fields are provided
+  const hasStatusOrApproval = hotel.status !== undefined || hotel.is_approved !== undefined;
+  if (hasStatusOrApproval && hotel.is_approved !== true && status !== 'APPROVED' && status !== 'ACTIVE') {
     return false;
   }
 

@@ -8,18 +8,27 @@ import apiClient from '../apiClient';
 import { ENDPOINTS } from '../../config/apiEndpoints';
 
 export const ownerDashboardService = {
-  getOwnerHotels: async (config = {}) => {
-    const response = await apiClient.get(ENDPOINTS.HOTELS.OWNER_HOTELS, config);
+  getOwnerHotels: async (params = {}, config = {}) => {
+    const response = await apiClient.get(ENDPOINTS.HOTELS.OWNER_HOTELS, {
+      ...config,
+      params: { page: 1, page_size: 10, ...(config.params || {}), ...params },
+    });
     return response.data;
   },
 
-  getOwnerBookings: async (config = {}) => {
-    const response = await apiClient.get(ENDPOINTS.BOOKINGS.MY_BOOKINGS, config);
+  getOwnerBookings: async (params = {}, config = {}) => {
+    const response = await apiClient.get(ENDPOINTS.BOOKINGS.MY_BOOKINGS, {
+      ...config,
+      params: { page: 1, page_size: 10, ...(config.params || {}), ...params },
+    });
     return response.data;
   },
 
-  getOwnerSettlements: async (config = {}) => {
-    const response = await apiClient.get(ENDPOINTS.PAYMENTS.SETTLEMENTS, config);
+  getOwnerSettlements: async (params = {}, config = {}) => {
+    const response = await apiClient.get(ENDPOINTS.PAYMENTS.SETTLEMENTS, {
+      ...config,
+      params: { ...(config.params || {}), ...params },
+    });
     return response.data;
   },
 
@@ -28,8 +37,11 @@ export const ownerDashboardService = {
     return response.data;
   },
 
-  getOwnerReviews: async (config = {}) => {
-    const response = await apiClient.get(`${ENDPOINTS.REVIEWS.LIST_CREATE}?owner=true`, config);
+  getOwnerReviews: async (params = {}, config = {}) => {
+    const response = await apiClient.get(`${ENDPOINTS.REVIEWS.LIST_CREATE}?owner=true`, {
+      ...config,
+      params: { page: 1, page_size: 10, ...(config.params || {}), ...params },
+    });
     return response.data;
   },
 

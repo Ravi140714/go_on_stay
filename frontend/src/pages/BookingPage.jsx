@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
+import { useParams, useLocation, useNavigate } from 'react-router-dom';
+import { cleanTemporaryUrlParams } from '../utils/urlManager';
 import {
   Calendar, Users, Building2, Tag,
   User, Mail, Phone, KeyRound, CheckCircle2, Lock, Utensils, Clock, Sparkles, MapPin, Star
@@ -14,10 +15,14 @@ import FieldError from '../components/FieldError';
 import GoOnStayLoader from '../components/GoOnStayLoader';
 
 const BookingPage = () => {
-  const [searchParams] = useSearchParams();
+  const { id: routeRoomId } = useParams();
+  const location = useLocation();
   const navigate = useNavigate();
   const { user, showToast } = useAuth();
   const { t } = useLanguage();
+
+  const [extractedUrlParams] = useState(() => cleanTemporaryUrlParams());
+  const incomingState = location.state || {};
 
   const getTodayStr = () => {
     const d = new Date();
@@ -42,15 +47,15 @@ const BookingPage = () => {
     return `${year}-${month}-${day}`;
   };
 
-  const hotelId = searchParams.get('hotel_id');
-  const roomId = searchParams.get('room_id');
+  const hotelId = incomingState.hotel_id || incomingState.hotelId || incomingState.hotel?.id || extractedUrlParams.hotel_id;
+  const roomId = routeRoomId || incomingState.room_id || incomingState.roomId || incomingState.room?.id || extractedUrlParams.room_id;
   const todayStr = getTodayStr();
-  const rawCheckIn = searchParams.get('check_in') || todayStr;
+  const rawCheckIn = incomingState.check_in || incomingState.checkIn || extractedUrlParams.check_in || todayStr;
   const checkIn = rawCheckIn < todayStr ? todayStr : rawCheckIn;
-  const rawCheckOut = searchParams.get('check_out') || getTomorrowStr(checkIn);
+  const rawCheckOut = incomingState.check_out || incomingState.checkOut || extractedUrlParams.check_out || getTomorrowStr(checkIn);
   const checkOut = rawCheckOut <= checkIn ? getTomorrowStr(checkIn) : rawCheckOut;
-  const roomsCount = Math.max(1, parseInt(searchParams.get('rooms') || '1'));
-  const guestsCount = Math.max(1, parseInt(searchParams.get('guests') || '2'));
+  const roomsCount = Math.max(1, parseInt(incomingState.rooms || extractedUrlParams.rooms || '1', 10));
+  const guestsCount = Math.max(1, parseInt(incomingState.guests || extractedUrlParams.guests || '2', 10));
 
   const [hotel, setHotel] = useState(null);
   const [room, setRoom] = useState(null);
@@ -152,7 +157,7 @@ const BookingPage = () => {
         hotelService.getHotelById(hotelId),
         roomService.getRoomById(roomId),
         roomService.checkAvailability({
-          room_id: roomId, check_in: checkIn, check_out: checkOut, rooms: roomsCount
+          room_id: roomId, check_in: checkIn, check_out: checkOut, rooms: 1
         }).catch(err => {
           console.warn('Check availability failed, fallback to default:', err);
           return null;
@@ -163,20 +168,29 @@ const BookingPage = () => {
       setRoom(roomData);
 
       let allocated = [];
+      let availableUnits = [];
       if (availabilityData && availabilityData.room_numbers && Array.isArray(availabilityData.room_numbers)) {
         const numbers = availabilityData.room_numbers;
         setRoomNumbersList(numbers);
-        const availables = numbers.filter(r => r.is_available).map(r => r.number);
-        allocated = availables.slice(0, roomsCount);
+        availableUnits = numbers.filter(r => r.is_available).map(r => r.number);
+        allocated = availableUnits.slice(0, roomsCount);
       } else if (roomData && Array.isArray(roomData.all_room_numbers) && roomData.all_room_numbers.length > 0) {
         const numbers = roomData.all_room_numbers;
         setRoomNumbersList(numbers.map(n => ({ number: n, is_available: true })));
+        availableUnits = numbers;
         allocated = numbers.slice(0, roomsCount);
       } else {
         setRoomNumbersList([]);
       }
 
       setSelectedRoomNumbers(allocated);
+
+      if (availableUnits.length < roomsCount) {
+        showToast(
+          `Notice: Only ${availableUnits.length} room(s) available for these dates (Requested: ${roomsCount}).`,
+          'error'
+        );
+      }
     } catch (err) {
       console.error('Failed to load booking info:', err);
       showToast('Failed to load booking details.', 'error');
@@ -288,36 +302,50 @@ const BookingPage = () => {
       return;
     }
 
-    // Calculate final room number allocations with deduplication and auto-fallback
+    // Validate requested room quantity against actual available inventory
+    const availList = (roomNumbersList || []).filter(r => r.is_available).map(r => String(r.number));
+    const availableUnitsCount = availList.length > 0
+      ? availList.length
+      : Math.max(room?.all_room_numbers?.length || 0, room?.total_rooms || 0, 1);
+
+    if (availableUnitsCount < roomsCount) {
+      showToast(
+        `Only ${availableUnitsCount} room(s) available for selected dates. Cannot book ${roomsCount} rooms.`,
+        'error'
+      );
+      return;
+    }
+
+    // Calculate final room number allocations from verified available inventory
     let finalAllocated = Array.from(new Set((selectedRoomNumbers || []).filter(Boolean)));
+
+    // Ensure selected room numbers are valid and available
+    if (availList.length > 0) {
+      finalAllocated = finalAllocated.filter(num => availList.includes(num));
+    }
+
+    // If fewer rooms selected than roomsCount, auto-allocate from available room units
+    if (finalAllocated.length < roomsCount) {
+      const candidates = availList.length > 0 ? availList : (room?.all_room_numbers || []);
+      for (const num of candidates) {
+        if (!finalAllocated.includes(String(num))) {
+          finalAllocated.push(String(num));
+        }
+        if (finalAllocated.length >= roomsCount) break;
+      }
+    }
 
     // If more rooms selected than current roomsCount, slice down to roomsCount
     if (finalAllocated.length > roomsCount) {
       finalAllocated = finalAllocated.slice(0, roomsCount);
     }
 
-    // If fewer rooms selected than roomsCount, auto-allocate available or candidate room numbers
     if (finalAllocated.length < roomsCount) {
-      const avail = (roomNumbersList || []).filter(r => r.is_available).map(r => String(r.number));
-      const defaults = (room?.all_room_numbers || ['101', '102', '103', '104']).map(String);
-      const candidates = [...avail, ...defaults];
-
-      for (const num of candidates) {
-        if (!finalAllocated.includes(num)) {
-          finalAllocated.push(num);
-        }
-        if (finalAllocated.length >= roomsCount) break;
-      }
-
-      // Safe fallback if candidates didn't have enough distinct numbers
-      let fallbackSeq = 1;
-      while (finalAllocated.length < roomsCount) {
-        const candidate = `${100 + fallbackSeq}`;
-        if (!finalAllocated.includes(candidate)) {
-          finalAllocated.push(candidate);
-        }
-        fallbackSeq++;
-      }
+      showToast(
+        `Unable to allocate ${roomsCount} rooms. Only ${finalAllocated.length} available for these dates.`,
+        'error'
+      );
+      return;
     }
 
     // Synchronize React state
@@ -346,7 +374,9 @@ const BookingPage = () => {
       const createdBooking = await bookingService.createBooking(bookingPayload);
 
       showToast(`Reservation ${createdBooking.booking_id} (${allocatedRoomStr}) initiated. Proceeding to payment...`);
-      navigate(`/payment?booking_id=${createdBooking.booking_id}`);
+      navigate(`/payment?booking_id=${createdBooking.booking_id}`, {
+        state: { bookingId: createdBooking.booking_id, booking: createdBooking }
+      });
     } catch (err) {
       console.error('Booking creation error:', err);
       const parsed = parseApiError(err, 'Failed to initiate booking reservation.');

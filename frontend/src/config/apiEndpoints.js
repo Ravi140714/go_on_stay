@@ -53,7 +53,7 @@ export const ENDPOINTS = {
   // Bookings
   BOOKINGS: {
     LIST_CREATE: '/bookings/',
-    MY_BOOKINGS: '/bookings/?page_size=1000',
+    MY_BOOKINGS: '/bookings/',
     DETAIL: (id) => `/bookings/${id}/`,
     CANCEL: (id) => `/bookings/${id}/cancel/`,
     CHECK_IN: (id) => `/bookings/${id}/check-in/`,

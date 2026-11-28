@@ -49,5 +49,50 @@ export const formatDateTime = (dateVal, fallback = 'N/A') => {
   }
 };
 
+/**
+ * Format subscription date and time specifically in Asia/Kolkata (IST).
+ * Example: "03 November 2027, 11:59:59 PM"
+ */
+export const formatSubscriptionDateTime = (dateVal, fallback = 'N/A') => {
+  if (!dateVal && dateVal !== 0) return fallback;
+  try {
+    const dt = new Date(dateVal);
+    if (isNaN(dt.getTime())) return fallback;
+    const formatted = new Intl.DateTimeFormat('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: true,
+    }).format(dt);
+    return formatted.replace(' at ', ', ').replace(/\b(am|pm)\b/gi, (m) => m.toUpperCase());
+  } catch (e) {
+    return fallback;
+  }
+};
+
+/**
+ * Format subscription date without time in Asia/Kolkata (IST).
+ * Example: "03 November 2027"
+ */
+export const formatSubscriptionDate = (dateVal, fallback = 'N/A') => {
+  if (!dateVal && dateVal !== 0) return fallback;
+  try {
+    const dt = new Date(dateVal);
+    if (isNaN(dt.getTime())) return fallback;
+    return new Intl.DateTimeFormat('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric',
+    }).format(dt);
+  } catch (e) {
+    return fallback;
+  }
+};
+
 export default formatDisplayDate;
 

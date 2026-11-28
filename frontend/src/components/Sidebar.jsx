@@ -2,13 +2,16 @@ import React, { useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import {
   ChevronDown, ChevronRight, Search, LogOut,
-  LayoutDashboard, Hotel, HelpCircle
+  LayoutDashboard, Hotel, HelpCircle,
+  PanelLeftClose, PanelLeftOpen
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 
 /**
  * Professional Widescreen Sidebar Navigation
+ * - Supports collapse/expand toggle from top header with persistent state
+ * - GoOnStay Logo remains prominently displayed in both collapsed and expanded states
  * - Supports default crisp light theme and Five-Star Luxury Dark Charcoal & Metallic Gold theme ('luxury')
  */
 const Sidebar = ({
@@ -26,6 +29,15 @@ const Sidebar = ({
   const { user, logout } = useAuth();
   const { t } = useLanguage();
   const location = useLocation();
+
+  const [isCollapsed, setIsCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem('goonstay_sidebar_collapsed') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
   const [expandedGroups, setExpandedGroups] = useState(() => {
     const initial = {};
     menuGroups.forEach((group, idx) => {
@@ -37,6 +49,16 @@ const Sidebar = ({
 
   const isLuxury = variant === 'luxury';
 
+  const toggleCollapse = () => {
+    setIsCollapsed(prev => {
+      const next = !prev;
+      try {
+        localStorage.setItem('goonstay_sidebar_collapsed', next ? 'true' : 'false');
+      } catch (err) {}
+      return next;
+    });
+  };
+
   const toggleGroup = (groupId) => {
     setExpandedGroups(prev => ({
       ...prev,
@@ -46,65 +68,111 @@ const Sidebar = ({
 
   return (
     <aside
-      className={`sticky top-0 z-40 h-screen flex flex-col shrink-0 w-72 font-sans select-none transition-colors ${
+      className={`sticky top-0 z-40 h-screen flex flex-col shrink-0 font-sans select-none transition-all duration-300 ease-in-out ${
+        isCollapsed ? 'w-[58px]' : 'w-[280px] lg:w-[295px]'
+      } ${
         isLuxury
           ? 'bg-[#121316] border-r border-[#22242B] text-slate-200 shadow-2xl'
           : 'bg-white border-r border-slate-200 text-slate-800'
       }`}
     >
-      {/* Sidebar Header */}
-      <div
-        onClick={() => {
-          if (onHeaderClick) {
-            onHeaderClick();
-          } else if (onSelectTab) {
-            onSelectTab('OVERVIEW', '');
-          }
-        }}
-        className={`px-4 py-3 flex items-center gap-3 border-b shrink-0 cursor-pointer transition-all group ${
-          isLuxury
-            ? 'bg-[#121316] hover:bg-[#18191E] border-[#22242B]'
-            : 'bg-white hover:bg-slate-50 border-slate-200'
-        }`}
-        title="Go to Executive Overview"
-      >
+      {/* Sidebar Header - Top with Collapse/Expand Toggle and Logo */}
+      {isCollapsed ? (
         <div
-          className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition-all ${
-            isLuxury
-              ? 'bg-gradient-to-br from-[#BF8E36] via-[#D8A74B] to-[#BF8E36] text-white font-black shadow-md shadow-amber-950/40 group-hover:scale-105'
-              : 'bg-gradient-to-br from-sky-500 via-sky-600 to-sky-700 text-white shadow-sm shadow-sky-600/25 group-hover:scale-105'
+          className={`py-3 px-2 flex flex-col items-center justify-center border-b shrink-0 transition-all ${
+            isLuxury ? 'bg-[#121316] border-[#22242B]' : 'bg-white border-slate-200'
           }`}
         >
-          <Hotel className="w-4 h-4" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <h2
-            className={`text-sm font-black tracking-tight truncate transition-colors leading-snug ${
+          {/* Logo / Profile Box - Clicking opens sidebar */}
+          <button
+            type="button"
+            onClick={() => setIsCollapsed(false)}
+            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 cursor-pointer transition-transform hover:scale-105 overflow-hidden ${
               isLuxury
-                ? 'text-white group-hover:text-[#F3E5AB]'
-                : 'text-slate-900 group-hover:text-sky-700'
+                ? 'bg-[#18191E] border border-[#2D3039]'
+                : 'bg-transparent border-0'
             }`}
+            title="Open Sidebar"
+            aria-label="Open Sidebar"
           >
-            {t(title)}
-          </h2>
-          {badgeText && (
-            <div className="mt-0.5 flex items-center">
-              <span
-                className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider whitespace-nowrap inline-flex items-center leading-none ${
+            <img src="/logo.png" alt="GoOnStay Logo" className="w-6 h-6 object-contain" />
+          </button>
+        </div>
+      ) : (
+        <div
+          className={`px-3.5 py-3 flex items-center justify-between border-b shrink-0 transition-all ${
+            isLuxury
+              ? 'bg-[#121316] border-[#22242B]'
+              : 'bg-white border-slate-200'
+          }`}
+        >
+          <div
+            onClick={() => {
+              if (onHeaderClick) {
+                onHeaderClick();
+              } else if (onSelectTab) {
+                onSelectTab('OVERVIEW', '');
+              }
+            }}
+            className="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer group"
+            title="Go to Executive Overview"
+          >
+            <div
+              className={`w-8.5 h-8.5 rounded-xl flex items-center justify-center shrink-0 transition-all overflow-hidden ${
+                isLuxury
+                  ? 'bg-[#18191E] border border-[#2D3039] group-hover:scale-105'
+                  : 'bg-transparent border-0 group-hover:scale-105'
+              }`}
+            >
+              <img src="/logo.png" alt="GoOnStay Logo" className="w-7 h-7 object-contain" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h2
+                className={`text-[14px] font-black tracking-tight truncate transition-colors leading-snug ${
                   isLuxury
-                    ? 'bg-[#D4AF37]/15 text-[#F3E5AB] border border-[#D4AF37]/40 shadow-xs'
-                    : 'bg-[#eaf3f9] text-sky-800 border border-sky-200 shadow-2xs'
+                    ? 'text-white group-hover:text-[#F3E5AB]'
+                    : 'text-slate-900 group-hover:text-sky-700'
                 }`}
               >
-                {badgeText}
-              </span>
+                {t(title)}
+              </h2>
+              {badgeText && (
+                <div className="mt-0.5 flex items-center">
+                  <span
+                    className={`px-1.5 py-0.5 rounded-md text-[8.5px] font-black uppercase tracking-wider whitespace-nowrap inline-flex items-center leading-none ${
+                      isLuxury
+                        ? 'bg-[#D4AF37]/15 text-[#F3E5AB] border border-[#D4AF37]/40 shadow-xs'
+                        : 'bg-[#eaf3f9] text-sky-800 border border-sky-200 shadow-2xs'
+                    }`}
+                  >
+                    {badgeText}
+                  </span>
+                </div>
+              )}
             </div>
-          )}
+          </div>
+
+          {/* Top Collapse Button */}
+          <button
+            type="button"
+            onClick={toggleCollapse}
+            className={`p-1.5 rounded-lg transition-colors cursor-pointer shrink-0 ml-1 outline-none focus:outline-none ${
+              isLuxury
+                ? 'text-slate-400 hover:text-white hover:bg-[#1E2028]'
+                : 'text-slate-500 hover:text-sky-700 hover:bg-sky-50'
+            }`}
+            title="Collapse sidebar"
+            aria-label="Collapse sidebar"
+          >
+            <PanelLeftClose className="w-4 h-4" />
+          </button>
         </div>
-      </div>
+      )}
 
       {/* Menu Items Scrollable Section */}
-      <div className="flex-1 overflow-y-auto px-2.5 py-2 space-y-2 no-scrollbar [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className={`flex-1 overflow-y-auto no-scrollbar [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+        isCollapsed ? 'px-1 py-2 flex flex-col items-center space-y-1.5' : 'px-2 py-2.5 space-y-2'
+      }`}>
         {menuGroups.map((group, gIdx) => {
           const groupId = group.id || `group-${gIdx}`;
           const isExpanded = expandedGroups[groupId] !== false || !!filterQuery;
@@ -117,13 +185,48 @@ const Sidebar = ({
 
           if (filterQuery && filteredItems.length === 0) return null;
 
+          if (isCollapsed) {
+            return (
+              <div key={groupId} className="w-full flex flex-col items-center space-y-1">
+                {gIdx > 0 && (
+                  <div className={`w-6 my-1.5 border-t ${isLuxury ? 'border-slate-800' : 'border-slate-200'}`} />
+                )}
+                {filteredItems.map((item) => {
+                  const Icon = item.icon || LayoutDashboard;
+                  const isActive = activeTab === item.id || item.subItems?.some(s => s.id === activeTab);
+
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => onSelectTab(item.id, item.filter)}
+                      title={t(item.label)}
+                      className={`w-9 h-9 flex items-center justify-center rounded-xl relative cursor-pointer transition-all duration-150 outline-none focus:outline-none select-none ${
+                        isActive
+                          ? isLuxury
+                            ? 'bg-gradient-to-r from-[#BF8E36] via-[#D8A74B] to-[#BF8E36] text-white shadow-md shadow-amber-950/40'
+                            : 'bg-[#0284C7] text-white shadow-[0_4px_12px_rgba(2,132,199,0.25)]'
+                          : isLuxury
+                          ? 'text-slate-400 hover:text-[#F3E5AB] hover:bg-[#1A1C22]'
+                          : 'text-[#475569] hover:text-[#0F172A] hover:bg-slate-100/80'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4 shrink-0" />
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          }
+
           return (
-            <div key={groupId} className="space-y-0.5">
+            <div key={groupId} className="space-y-1">
               {/* Group Title Accordion Header */}
               {group.title && (
                 <button
+                  type="button"
                   onClick={() => toggleGroup(groupId)}
-                  className={`sidebar-group-header w-full flex items-center justify-between px-2.5 pt-1.5 pb-1 text-[10px] font-black uppercase tracking-wider text-left transition-colors cursor-pointer outline-none focus:outline-none focus:ring-0 active:outline-none focus-visible:outline-none border-0 ring-0 ${
+                  className={`sidebar-group-header w-full flex items-center justify-between px-2.5 pt-1.5 pb-1 text-[10.5px] font-black uppercase tracking-wider text-left transition-colors cursor-pointer outline-none focus:outline-none focus:ring-0 active:outline-none focus-visible:outline-none border-0 ring-0 ${
                     isLuxury
                       ? 'text-[#D4AF37] hover:text-[#F3E5AB]'
                       : 'text-sky-700/80 hover:text-sky-900'
@@ -141,7 +244,7 @@ const Sidebar = ({
 
               {/* Sub-menu Items */}
               {isExpanded && (
-                <div className="space-y-0.5">
+                <div className="space-y-1">
                   {filteredItems.map((item) => {
                     const Icon = item.icon || LayoutDashboard;
                     const isActive = activeTab === item.id || item.subItems?.some(s => s.id === activeTab);
@@ -150,10 +253,11 @@ const Sidebar = ({
                       <div key={item.id} className="space-y-0.5">
                         {/* Main Menu Button */}
                         <button
+                          type="button"
                           onClick={() => {
                             onSelectTab(item.id, item.filter);
                           }}
-                          className={`w-full flex items-center justify-between px-3 py-1.5 rounded-full text-xs font-bold text-left cursor-pointer transition-colors duration-150 outline-none focus:outline-none focus:ring-0 active:outline-none focus-visible:outline-none border-0 ring-0 select-none ${
+                          className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold text-left cursor-pointer transition-colors duration-150 outline-none focus:outline-none focus:ring-0 active:outline-none focus-visible:outline-none border-0 ring-0 select-none ${
                             isActive
                               ? isLuxury
                                 ? 'bg-gradient-to-r from-[#BF8E36] via-[#D8A74B] to-[#BF8E36] text-white shadow-md shadow-amber-950/40 font-bold'
@@ -171,16 +275,6 @@ const Sidebar = ({
                             }`} />
                             <span className="truncate text-left">{t(item.label)}</span>
                           </div>
-
-                          {item.badge !== undefined && item.badge !== null && item.badge !== '' && (
-                            <span className={`text-[9.5px] font-bold px-2 py-0.5 rounded-full leading-none shrink-0 ${
-                              isActive
-                                ? 'bg-white/20 text-white'
-                                : 'bg-slate-100 text-slate-600'
-                            }`}>
-                              {item.badge}
-                            </span>
-                          )}
                         </button>
 
                         {/* Nested Sub-Menu List */}
@@ -192,11 +286,12 @@ const Sidebar = ({
 
                               return (
                                 <button
+                                  type="button"
                                   key={sub.id}
                                   onClick={() => {
                                     onSelectTab(sub.id, sub.filter);
                                   }}
-                                  className={`w-full flex items-center justify-between px-2.5 py-1.25 rounded-full text-[11px] font-semibold transition-colors duration-150 text-left cursor-pointer outline-none focus:outline-none focus:ring-0 active:outline-none focus-visible:outline-none border-0 ring-0 ${
+                                  className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11.5px] font-semibold transition-colors duration-150 text-left cursor-pointer outline-none focus:outline-none focus:ring-0 active:outline-none focus-visible:outline-none border-0 ring-0 ${
                                     isSubActive
                                       ? isLuxury
                                         ? 'bg-[#BF8E36] text-white font-bold shadow-sm'
@@ -231,47 +326,79 @@ const Sidebar = ({
 
       {/* Sidebar User Profile Card Footer */}
       <div
-        className={`px-3 py-2 border-t shrink-0 ${
+        className={`border-t shrink-0 ${
           isLuxury ? 'bg-[#121316] border-[#22242B]' : 'bg-slate-50/50 border-slate-200'
-        }`}
+        } ${isCollapsed ? 'p-2 flex flex-col items-center gap-1.5' : 'px-3.5 py-2.5'}`}
       >
-        <div
-          className={`p-2 rounded-xl border flex items-center justify-between gap-2 ${
-            isLuxury ? 'bg-[#18191E] border-[#2A2D35] shadow-md' : 'bg-white border-slate-200'
-          }`}
-        >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div
-              className={`w-7 h-7 rounded-lg flex items-center justify-center font-black text-xs shrink-0 ${
+        {isCollapsed ? (
+          <>
+            <button
+              type="button"
+              onClick={() => setIsCollapsed(false)}
+              className={`w-8 h-8 rounded-lg flex items-center justify-center font-black text-xs shrink-0 cursor-pointer transition-transform hover:scale-105 ${
                 isLuxury
                   ? 'bg-gradient-to-br from-[#D4AF37] to-[#C5A880] text-slate-950 shadow-xs'
                   : 'bg-[#eaf3f9] border border-sky-200 text-sky-700'
               }`}
+              title="Open Sidebar"
             >
               {user?.username?.charAt(0).toUpperCase() || 'A'}
-            </div>
-            <div className="min-w-0">
-              <div className={`text-xs font-bold truncate leading-tight ${isLuxury ? 'text-white' : 'text-slate-900'}`}>
-                @{user?.username || 'admin'}
-              </div>
-              <div className={`text-[10px] font-medium uppercase truncate leading-tight ${isLuxury ? 'text-[#D4AF37]' : 'text-sky-700 font-bold'}`}>
-                {user?.role || 'HOTEL_OWNER'}
-              </div>
-            </div>
-          </div>
-
-          <button
-            onClick={logout}
-            className={`p-1.5 rounded-lg transition-colors shrink-0 cursor-pointer outline-none focus:outline-none focus:ring-0 active:outline-none focus-visible:outline-none border-0 ring-0 ${
-              isLuxury
-                ? 'text-slate-400 hover:text-rose-400 hover:bg-rose-950/40'
-                : 'text-slate-400 hover:text-sky-700 hover:bg-sky-50'
+            </button>
+            <button
+              type="button"
+              onClick={logout}
+              className={`p-1.5 rounded-lg transition-colors shrink-0 cursor-pointer outline-none focus:outline-none ${
+                isLuxury
+                  ? 'text-slate-400 hover:text-rose-400 hover:bg-rose-950/40'
+                  : 'text-slate-400 hover:text-rose-600 hover:bg-rose-50'
+              }`}
+              title={t('logout')}
+              aria-label={t('logout')}
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </>
+        ) : (
+          <div
+            className={`p-2 px-2.5 rounded-xl border flex items-center justify-between gap-2 ${
+              isLuxury ? 'bg-[#18191E] border-[#2A2D35] shadow-md' : 'bg-white border-slate-200'
             }`}
-            title={t('logout')}
           >
-            <LogOut className="w-4 h-4" />
-          </button>
-        </div>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div
+                className={`w-7.5 h-7.5 rounded-lg flex items-center justify-center font-black text-xs shrink-0 ${
+                  isLuxury
+                    ? 'bg-gradient-to-br from-[#D4AF37] to-[#C5A880] text-slate-950 shadow-xs'
+                    : 'bg-[#eaf3f9] border border-sky-200 text-sky-700'
+                }`}
+              >
+                {user?.username?.charAt(0).toUpperCase() || 'A'}
+              </div>
+              <div className="min-w-0">
+                <div className={`text-xs font-bold truncate leading-tight ${isLuxury ? 'text-white' : 'text-slate-900'}`}>
+                  @{user?.username || 'admin'}
+                </div>
+                <div className={`text-[10px] font-medium uppercase truncate leading-tight ${isLuxury ? 'text-[#D4AF37]' : 'text-sky-700 font-bold'}`}>
+                  {user?.role || 'HOTEL_OWNER'}
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={logout}
+              className={`p-1.5 rounded-lg transition-colors shrink-0 cursor-pointer outline-none focus:outline-none focus:ring-0 active:outline-none focus-visible:outline-none border-0 ring-0 ${
+                isLuxury
+                  ? 'text-slate-400 hover:text-rose-400 hover:bg-rose-950/40'
+                  : 'text-slate-400 hover:text-sky-700 hover:bg-sky-50'
+              }`}
+              title={t('logout')}
+              aria-label={t('logout')}
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+        )}
       </div>
     </aside>
   );

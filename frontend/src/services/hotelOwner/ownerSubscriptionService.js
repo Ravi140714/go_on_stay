@@ -82,42 +82,21 @@ export const AVAILABLE_SUBSCRIPTION_PLANS = [
 
 /**
  * Scheduled Activation Rules:
- * - < 6 months completed: New purchased plan activates after 6 months of current plan.
- * - 6 months completed but < 12 months: New purchased plan activates after 12 months of current plan.
- * - >= 12 months completed: Follows existing eligible activation flow (end of current active billing period).
+ * - New purchased plan activates immediately upon expiry of the current active plan.
+ * - No unnecessary 1-day delay is added to the scheduled activation date.
+ * - If currentPlan has an explicit expiry_date, the scheduled activation timestamp is exactly that expiry timestamp.
  */
 export const calculateScheduledActivationDate = (currentPlan, baseDate = new Date()) => {
-  const activation = new Date(currentPlan?.activation_date || currentPlan?.purchase_date || baseDate);
-  const now = new Date(baseDate);
-
-  // Calculate full months elapsed since current plan activation
-  const yearsDiff = now.getFullYear() - activation.getFullYear();
-  const monthsDiff = yearsDiff * 12 + (now.getMonth() - activation.getMonth());
-
-  let scheduledDate = new Date(activation);
-
-  if (monthsDiff < 6) {
-    // Less than 6 months completed: activates after 6 months of current plan
-    scheduledDate.setMonth(activation.getMonth() + 6);
-  } else if (monthsDiff >= 6 && monthsDiff < 12) {
-    // 6 months completed but less than 12 months: activates after 12 months of current plan
-    scheduledDate.setMonth(activation.getMonth() + 12);
-  } else {
-    // 12 months completed or more: follows existing eligible activation flow
-    if (currentPlan?.expiry_date) {
-      scheduledDate = new Date(currentPlan.expiry_date);
-    } else {
-      scheduledDate = new Date(now);
-      scheduledDate.setMonth(now.getMonth() + 1);
+  if (currentPlan?.expiry_date) {
+    const expDate = new Date(currentPlan.expiry_date);
+    if (!isNaN(expDate.getTime())) {
+      return expDate;
     }
   }
 
-  // Ensure scheduled date is in the future
-  if (scheduledDate <= now) {
-    scheduledDate = new Date(now);
-    scheduledDate.setMonth(now.getMonth() + 1);
-  }
-
+  const activation = new Date(currentPlan?.activation_date || currentPlan?.purchase_date || baseDate);
+  const scheduledDate = new Date(activation);
+  scheduledDate.setFullYear(scheduledDate.getFullYear() + 1);
   return scheduledDate;
 };
 
@@ -201,22 +180,59 @@ export const ownerSubscriptionService = {
       const expiryDate = new Date(regDate);
       expiryDate.setFullYear(regDate.getFullYear() + 1);
 
-      const currentPlan = {
-        id: saved?.currentPlan?.id || matchedPlan.id,
-        name: saved?.currentPlan?.name || matchedPlan.name,
-        price: saved?.currentPlan?.price || matchedPlan.price,
+      // Extract raw date fields directly from backend response
+      const rawExpiry = rawSub?.expiry_date || rawSub?.expires_at || remoteData?.expiry_date;
+      const rawNextRenewal = remoteData?.next_renewal_date || rawSub?.next_renewal_date || rawExpiry;
+      const rawActivation = rawSub?.activation_date || rawSub?.started_at || remoteData?.activation_date || remoteData?.start_date;
+      const rawPurchase = rawSub?.purchase_date || rawSub?.created_at || remoteData?.purchase_date || rawActivation;
+
+      const rawUpcoming = remoteData.upcoming_plan || remoteData.data?.upcoming_plan || remoteData.scheduled_plan || remoteData.upcomingPlan || saved?.upcomingPlan || null;
+
+      // Rule 4 & 9: When backend reports that new plan is ACTIVE, immediately update UI to show new plan as active.
+      // Do not display scheduled plan as active before backend confirms activation.
+      const isUpcomingConfirmedActive = rawUpcoming && (
+        String(rawUpcoming.status).toUpperCase() === 'ACTIVE' ||
+        (String(remoteData.status).toUpperCase() === 'ACTIVE' && (remoteData.active_plan_id === rawUpcoming.plan_id || remoteData.active_plan_id === rawUpcoming.id))
+      );
+
+      let currentStatus = (rawSub?.status || remoteData?.status || saved?.currentPlan?.status || 'ACTIVE').toUpperCase();
+      const now = new Date();
+      if (rawExpiry && new Date(rawExpiry) < now && currentStatus !== 'ACTIVE') {
+        currentStatus = 'EXPIRED';
+      }
+
+      let currentPlan = {
+        id: saved?.currentPlan?.id || rawSub?.plan_id || rawSub?.id || matchedPlan.id,
+        name: saved?.currentPlan?.name || rawSub?.name || rawSub?.plan_name || matchedPlan.name,
+        price: saved?.currentPlan?.price || rawSub?.price || rawSub?.amount || matchedPlan.price,
         period: 'year',
-        purchase_date: saved?.currentPlan?.purchase_date || rawSub?.started_at || rawSub?.purchase_date || registrationDate,
-        activation_date: saved?.currentPlan?.activation_date || rawSub?.started_at || rawSub?.activation_date || registrationDate,
-        expiry_date: saved?.currentPlan?.expiry_date || rawSub?.expires_at || rawSub?.expiry_date || expiryDate.toISOString(),
-        status: rawSub?.status || saved?.currentPlan?.status || 'ACTIVE',
-        features: saved?.currentPlan?.features || matchedPlan.features,
+        purchase_date: saved?.currentPlan?.purchase_date || rawPurchase || registrationDate,
+        activation_date: saved?.currentPlan?.activation_date || rawActivation || registrationDate,
+        expiry_date: rawExpiry || saved?.currentPlan?.expiry_date || expiryDate.toISOString(),
+        next_renewal_date: rawNextRenewal || saved?.currentPlan?.next_renewal_date || rawExpiry || expiryDate.toISOString(),
+        status: currentStatus,
+        features: saved?.currentPlan?.features || rawSub?.features || matchedPlan.features,
       };
+
+      let upcomingPlan = rawUpcoming ? {
+        ...rawUpcoming,
+        status: isUpcomingConfirmedActive ? 'ACTIVE' : (rawUpcoming.status || 'SCHEDULED').toUpperCase(),
+        activation_date: rawUpcoming.activation_date || rawUpcoming.scheduled_activation_date || currentPlan.expiry_date,
+        scheduled_activation_date: rawUpcoming.scheduled_activation_date || rawUpcoming.activation_date || currentPlan.expiry_date,
+      } : null;
+
+      if (isUpcomingConfirmedActive && upcomingPlan) {
+        currentPlan = {
+          ...upcomingPlan,
+          status: 'ACTIVE',
+        };
+        upcomingPlan = null;
+      }
 
       return {
         ...remoteData,
         currentPlan,
-        upcomingPlan: saved?.upcomingPlan || remoteData.upcoming_plan || remoteData.upcomingPlan || null,
+        upcomingPlan,
         history: saved?.history || remoteData.history || [
           {
             id: 'txn_init_sub',
@@ -256,6 +272,7 @@ export const ownerSubscriptionService = {
       purchase_date: registrationDate,
       activation_date: registrationDate,
       expiry_date: expiryDate.toISOString(),
+      next_renewal_date: expiryDate.toISOString(),
       status: 'ACTIVE',
       features: AVAILABLE_SUBSCRIPTION_PLANS.find(p => p.id === 'gold')?.features || []
     };
@@ -281,6 +298,26 @@ export const ownerSubscriptionService = {
         localStorage.setItem(storageKey, JSON.stringify(initial));
       } catch (e) {}
       return { ...initial, backendSupported: false };
+    }
+
+    // Check expiration and status accurately (ACTIVE, EXPIRED)
+    let currentStatus = (saved?.currentPlan?.status || 'ACTIVE').toUpperCase();
+    const now = new Date();
+    if (saved?.currentPlan?.expiry_date && new Date(saved.currentPlan.expiry_date) < now && currentStatus !== 'ACTIVE') {
+      currentStatus = 'EXPIRED';
+    }
+    if (saved?.currentPlan) {
+      saved.currentPlan.status = currentStatus;
+      if (!saved.currentPlan.next_renewal_date) {
+        saved.currentPlan.next_renewal_date = saved.currentPlan.expiry_date;
+      }
+    }
+
+    // Upcoming plan strictly remains SCHEDULED unless backend confirms ACTIVE
+    if (saved?.upcomingPlan) {
+      if (String(saved.upcomingPlan.status).toUpperCase() !== 'ACTIVE') {
+        saved.upcomingPlan.status = 'SCHEDULED';
+      }
     }
 
     // Normalize existing cached plan to annual pricing if from prior session
@@ -341,6 +378,9 @@ export const ownerSubscriptionService = {
     const nowIso = new Date().toISOString();
     const txnId = verifyRes?.data?.transaction_id || verifyRes?.transaction_id || orderRes?.razorpay_payment_id || `txn_${Date.now()}`;
 
+    const newExpiry = new Date(scheduledDate);
+    newExpiry.setFullYear(newExpiry.getFullYear() + 1);
+
     const upcomingRecord = {
       id: `sub_${Date.now()}`,
       plan_id: plan.id,
@@ -351,9 +391,10 @@ export const ownerSubscriptionService = {
       purchase_date: nowIso,
       activation_date: scheduledDate.toISOString(),
       scheduled_activation_date: scheduledDate.toISOString(),
-      expiry_date: new Date(new Date(scheduledDate).setMonth(scheduledDate.getMonth() + 12)).toISOString(),
+      expiry_date: newExpiry.toISOString(),
+      next_renewal_date: newExpiry.toISOString(),
       payment_status: 'PAID',
-      status: 'SCHEDULED',
+      status: 'SCHEDULED', // Strict: always SCHEDULED initially until backend confirms activation
       transaction_id: txnId,
       order_id: orderRes?.order_id || verifyRes?.data?.order_id,
       features: plan.features

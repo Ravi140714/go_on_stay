@@ -8,8 +8,11 @@ import apiClient from '../apiClient';
 import { ENDPOINTS } from '../../config/apiEndpoints';
 
 export const couponService = {
-  getAvailableCoupons: async (config = {}) => {
-    const response = await apiClient.get(ENDPOINTS.COUPONS.AVAILABLE, config);
+  getAvailableCoupons: async (params = {}, config = {}) => {
+    const response = await apiClient.get(ENDPOINTS.COUPONS.AVAILABLE, {
+      ...config,
+      params: { page: 1, page_size: 10, ...(config.params || {}), ...params },
+    });
     return response.data;
   },
 

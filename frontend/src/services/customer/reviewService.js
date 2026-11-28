@@ -8,10 +8,13 @@ import apiClient from '../apiClient';
 import { ENDPOINTS } from '../../config/apiEndpoints';
 
 export const reviewService = {
-  getHotelReviews: async (hotelId, config = {}) => {
+  getHotelReviews: async (hotelId, params = {}, config = {}) => {
     const response = await apiClient.get(
-      `${ENDPOINTS.REVIEWS.LIST_CREATE}?hotel_id=${hotelId}`,
-      config
+      ENDPOINTS.REVIEWS.LIST_CREATE,
+      {
+        ...config,
+        params: { hotel_id: hotelId, page: 1, page_size: 10, ...(config.params || {}), ...params },
+      }
     );
     return response.data;
   },

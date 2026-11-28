@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { useSearchParams, useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
+import { cleanTemporaryUrlParams } from '../utils/urlManager';
 import {
   Search, MapPin, Calendar, Users, Star, Filter, ArrowUpDown,
   SlidersHorizontal, CheckCircle2, Hotel, ShieldCheck, Heart, Sparkles, Tag,
@@ -131,8 +132,8 @@ let cachedAllHotels = null;
 let cachedAllHotelsTimestamp = 0;
 
 const HotelSearch = () => {
-  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, showToast } = useAuth();
   const { t } = useLanguage();
 
@@ -226,24 +227,37 @@ const HotelSearch = () => {
     return [{ name: 'All Destinations', value: '' }, ...dynamicItems];
   }, [activeCities]);
 
-  // Search parameters from URL
-  const qCityParam = searchParams.get('city') || '';
-  const qSearchParam = searchParams.get('search') || searchParams.get('query') || '';
-  const initialCategoryParam = searchParams.get('property_type');
-  const currentCategory = (initialCategoryParam || '').toUpperCase().includes('VILLA') ? 'VILLAS' : 'HOTELS';
+  // Extract temporary search state: prefers in-memory router state, falls back to legacy query params once, and cleans URL immediately
+  const incomingState = location.state || {};
+  const [extractedUrlParams] = useState(() => cleanTemporaryUrlParams());
 
-  const checkIn = searchParams.get('check_in') || getTodayStr();
-  const checkOut = searchParams.get('check_out') || getTomorrowStr(checkIn);
-  const rooms = parseInt(searchParams.get('rooms') || '1', 10);
-  const guests = parseInt(searchParams.get('guests') || '2', 10);
-  const isNearMe = searchParams.get('near_me') === 'true';
-  const rawLat = parseFloat(searchParams.get('lat'));
-  const rawLng = parseFloat(searchParams.get('lng'));
+  const initialCity = incomingState.city || incomingState.destination || incomingState.cityName || extractedUrlParams.city || '';
+  const initialSearch = incomingState.search || incomingState.query || extractedUrlParams.search || extractedUrlParams.query || '';
+  const initialPropType = incomingState.propertyType || incomingState.property_type || extractedUrlParams.property_type || '';
+  const defaultCategory = (initialPropType || '').toUpperCase().includes('VILLA') ? 'VILLAS' : 'HOTELS';
+
+  const [currentCategory, setCurrentCategory] = useState(defaultCategory);
+
+  const initialCheckIn = incomingState.checkIn || incomingState.check_in || extractedUrlParams.check_in || getTodayStr();
+  const initialCheckOut = incomingState.checkOut || incomingState.check_out || extractedUrlParams.check_out || getTomorrowStr(initialCheckIn);
+  const initialRooms = parseInt(incomingState.rooms || extractedUrlParams.rooms || '1', 10);
+  const initialGuests = parseInt(incomingState.guests || extractedUrlParams.guests || '2', 10);
+
+  const [checkIn, setCheckIn] = useState(initialCheckIn);
+  const [checkOut, setCheckOut] = useState(initialCheckOut);
+  const [rooms, setRooms] = useState(initialRooms);
+  const [guests, setGuests] = useState(initialGuests);
+
+  const isNearMe = incomingState.nearMe || incomingState.near_me || extractedUrlParams.near_me === 'true';
+  const rawLat = incomingState.lat ?? incomingState.userCoords?.lat ?? parseFloat(extractedUrlParams.lat);
+  const rawLng = incomingState.lng ?? incomingState.userCoords?.lng ?? parseFloat(extractedUrlParams.lng);
   const paramLat = Number.isFinite(rawLat) ? rawLat : null;
   const paramLng = Number.isFinite(rawLng) ? rawLng : null;
 
   // Local state
-  const [searchCityInput, setSearchCityInput] = useState(qCityParam || qSearchParam);
+  const [searchCityInput, setSearchCityInput] = useState(initialCity || initialSearch);
+  const qCityParam = searchCityInput;
+  const qSearchParam = '';
   const [priceMax, setPriceMax] = useState(15000);
   const [selectedStars, setSelectedStars] = useState([]);
   const [freeCancellation, setFreeCancellation] = useState(false);
@@ -255,10 +269,11 @@ const HotelSearch = () => {
   const [allHotelsPool, setAllHotelsPool] = useState([]);
   const [loading, setLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
+  const [totalHotelsCount, setTotalHotelsCount] = useState(0);
 
   // Map Synchronization State
   const [mapBounds, setMapBounds] = useState(null);
-  const [currentMapCity, setCurrentMapCity] = useState(qCityParam || '');
+  const [currentMapCity, setCurrentMapCity] = useState(initialCity || '');
   const [hasUserMovedMap, setHasUserMovedMap] = useState(false);
   const [hoveredHotelId, setHoveredHotelId] = useState(null);
   const [selectedHotelId, setSelectedHotelId] = useState(null);
@@ -312,23 +327,28 @@ const HotelSearch = () => {
     }
   };
 
-  // Sync search input when URL changes
+  // Sync search input when router state changes
   useEffect(() => {
-    const newCity = qCityParam || qSearchParam;
-    setSearchCityInput(newCity);
-    setCurrentMapCity(newCity);
-    setHasUserMovedMap(false);
-  }, [qCityParam, qSearchParam]);
+    if (incomingState.city || incomingState.destination) {
+      const newCity = incomingState.city || incomingState.destination;
+      setSearchCityInput(newCity);
+      setCurrentMapCity(newCity);
+      setHasUserMovedMap(false);
+    }
+  }, [location.state]);
 
-  // Fetch hotels whenever category or selected city changes
+  // Fetch hotels whenever category, selected city, or page changes
   useEffect(() => {
-    fetchHotels();
-  }, [currentCategory, qCityParam, qSearchParam]);
+    fetchHotels(currentPage);
+  }, [currentCategory, currentMapCity, searchCityInput, currentPage]);
 
-  const fetchHotels = async () => {
+  const fetchHotels = async (page = currentPage) => {
     setLoading(true);
     try {
-      const params = {};
+      const params = {
+        page: page || 1,
+        page_size: 10,
+      };
       if (currentCategory === 'VILLAS') {
         params.property_type = 'VILLA,HOMESTAY';
       } else {
@@ -339,12 +359,14 @@ const HotelSearch = () => {
       const activeCity = (qCityParam || qSearchParam || '').trim();
       if (activeCity && activeCity.toLowerCase() !== 'all destinations' && activeCity.toLowerCase() !== 'all cities') {
         params.city = activeCity;
+        params.search = activeCity;
       }
 
       const resData = await hotelService.getHotels(params);
       const rawList = resData?.results || (Array.isArray(resData) ? resData : []);
       const activeData = filterActiveHotels(rawList);
       setAllHotelsPool(activeData);
+      setTotalHotelsCount(resData?.count ?? activeData.length);
     } catch (err) {
       console.error('Failed to load hotels:', err);
       showToast('Failed to load hotels. Please check network connection.', 'error');
@@ -409,15 +431,6 @@ const HotelSearch = () => {
   const handleCitySearchSubmit = (e) => {
     if (e) e.preventDefault();
     const clean = searchCityInput.trim();
-    const newParams = new URLSearchParams(searchParams);
-    if (clean) {
-      newParams.set('city', clean);
-      newParams.delete('search');
-    } else {
-      newParams.delete('city');
-      newParams.delete('search');
-    }
-    setSearchParams(newParams, { preventScrollReset: true });
     setCurrentMapCity(clean);
     setHasUserMovedMap(false);
   };
@@ -426,15 +439,6 @@ const HotelSearch = () => {
     setSearchCityInput(cityName);
     setCurrentMapCity(cityName);
     setHasUserMovedMap(false);
-    const newParams = new URLSearchParams(searchParams);
-    if (cityName) {
-      newParams.set('city', cityName);
-      newParams.delete('search');
-    } else {
-      newParams.delete('city');
-      newParams.delete('search');
-    }
-    setSearchParams(newParams, { preventScrollReset: true });
   };
 
   const handleCardClick = (hotel) => {
@@ -590,10 +594,6 @@ const HotelSearch = () => {
     setSearchCityInput('');
     setCurrentMapCity('');
     setHasUserMovedMap(false);
-    setSearchParams(
-      new URLSearchParams({ check_in: checkIn, check_out: checkOut, rooms: rooms.toString(), guests: guests.toString() }),
-      { preventScrollReset: true }
-    );
   };
 
   return (
@@ -608,13 +608,7 @@ const HotelSearch = () => {
             <CategoryTabs
               selectedCategory={currentCategory}
               onSelectCategory={(cat) => {
-                const newParams = new URLSearchParams(searchParams);
-                if (cat === 'VILLAS') {
-                  newParams.set('property_type', 'VILLA,HOMESTAY');
-                } else {
-                  newParams.set('property_type', 'HOTEL,RESORT');
-                }
-                setSearchParams(newParams);
+                setCurrentCategory(cat);
               }}
               className="mb-0 border-b-0 py-0"
             />
@@ -843,7 +837,8 @@ const HotelSearch = () => {
                         </div>
 
                         <Link
-                          to={`/hotels/${hotel.id}?check_in=${checkIn}&check_out=${checkOut}&rooms=${rooms}&guests=${guests}`}
+                          to={`/hotels/${hotel.id}`}
+                          state={{ checkIn, checkOut, rooms, guests }}
                           onClick={(e) => e.stopPropagation()}
                           className="bg-[#0284C7] hover:bg-[#0369A1] text-white text-[10.5px] font-black py-1.5 px-3 rounded-xl transition-all shadow-2xs hover:shadow-sm cursor-pointer shrink-0"
                         >
@@ -859,12 +854,17 @@ const HotelSearch = () => {
           )}
 
           {/* Pagination Controls */}
-          {displayedHotels.length > 16 && (
+          {totalHotelsCount > 10 && (
             <div className="pt-2 pb-6">
               <Pagination
                 currentPage={currentPage}
-                totalPages={Math.ceil(displayedHotels.length / 16)}
-                onPageChange={(p) => setCurrentPage(p)}
+                totalPages={Math.ceil(totalHotelsCount / 10)}
+                totalItems={totalHotelsCount}
+                itemsPerPage={10}
+                onPageChange={(p) => {
+                  setCurrentPage(p);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
               />
             </div>
           )}
