@@ -194,8 +194,9 @@ apiClient.get = function (url, config = {}) {
     return Promise.reject(new axios.CanceledError('canceled'));
   }
 
-  // If skipDedupe is explicitly specified, don't deduplicate
-  if (config.skipDedupe) {
+  // If skipDedupe or an AbortSignal is provided, do not share the in-flight promise
+  // so one caller's abort cannot cancel or poison another caller's request.
+  if (config.skipDedupe || config.signal) {
     return originalGet(url, config);
   }
 
@@ -224,13 +225,15 @@ apiClient.get = function (url, config = {}) {
           response: res
         });
       }
-      return res;
-    })
-    .finally(() => {
-      // Retain in-flight deduplication promise for 1200ms to eliminate rapid burst duplicate GETs
       setTimeout(() => {
         inFlightGetRequests.delete(requestKey);
       }, 1200);
+      return res;
+    })
+    .catch((err) => {
+      // Never retain failed or canceled requests in the dedupe map
+      inFlightGetRequests.delete(requestKey);
+      throw err;
     });
 
   inFlightGetRequests.set(requestKey, promise);

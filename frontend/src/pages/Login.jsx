@@ -30,11 +30,11 @@ const Login = () => {
     return () => clearTimeout(timer);
   }, []);
 
-  // If already logged in as Hotel Owner, redirect directly to Hotel Properties
+  // If already logged in as Hotel Owner, redirect directly to Owner Dashboard
   useEffect(() => {
     const roleUpper = (user?.role || '').toUpperCase();
     if (user && (roleUpper === 'HOTEL_OWNER' || roleUpper === 'HOST' || roleUpper === 'OWNER')) {
-      navigate('/owner/dashboard/properties', { replace: true });
+      navigate('/owner/dashboard', { replace: true });
     }
   }, [user, navigate]);
 
@@ -64,7 +64,7 @@ const Login = () => {
       }
 
       if (userRole === 'HOTEL_OWNER' || userRole === 'HOST' || userRole === 'OWNER') {
-        navigate('/owner/dashboard/properties', { replace: true });
+        navigate('/owner/dashboard', { replace: true });
         return;
       }
 

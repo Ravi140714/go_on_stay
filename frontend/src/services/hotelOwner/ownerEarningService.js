@@ -13,8 +13,18 @@ export const ownerEarningService = {
     return response.data;
   },
 
+  getStatementData: async (params = {}, config = {}) => {
+    const response = await apiClient.get(ENDPOINTS.PAYMENTS.SETTLEMENT_STATEMENT, {
+      skipDedupe: true,
+      ...config,
+      params,
+    });
+    return response.data;
+  },
+
   downloadStatementPdf: async (params = {}) => {
     const response = await apiClient.get(ENDPOINTS.PAYMENTS.SETTLEMENT_STATEMENT, {
+      skipDedupe: true,
       params: { ...params, download: 'pdf' },
       responseType: 'blob',
     });

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   ClipboardList, CheckSquare, ListTodo, Plus, Search, Filter,
   Trash2, Edit, Eye, X, Check, Play, CheckCircle2, Clock,
@@ -16,7 +16,7 @@ import {
 } from '../../services';
 import { formatDisplayDate } from '../../utils/dateUtils';
 
-const OwnerTaskManagement = ({ hotels = [] }) => {
+const OwnerTaskManagement = ({ hotels = [], createTrigger = 0 }) => {
   const { user, isHotelOwner, isAdmin, isSuperAdmin, showToast } = useAuth();
   const { t } = useLanguage();
 
@@ -63,9 +63,18 @@ const OwnerTaskManagement = ({ hotels = [] }) => {
   // Permission Guard Check
   const isAuthorizedManager = isHotelOwner || isAdmin || isSuperAdmin;
 
+  const lastCreateTriggerRef = useRef(createTrigger);
+
   useEffect(() => {
     fetchTasks();
   }, []);
+
+  useEffect(() => {
+    if (createTrigger > lastCreateTriggerRef.current) {
+      handleOpenCreateModal();
+    }
+    lastCreateTriggerRef.current = createTrigger;
+  }, [createTrigger]);
 
   // When hotels prop loads, set default hotel_id for form
   useEffect(() => {
@@ -373,42 +382,6 @@ const OwnerTaskManagement = ({ hotels = [] }) => {
 
   return (
     <div className="space-y-6 font-sans">
-      
-      {/* 1. Header with Title & Action */}
-      <div className="bg-[#F0F9FF] border border-[#E0F2FE] p-6 rounded-3xl shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-[#E2E8F0] text-[#0284C7] text-xs font-bold uppercase tracking-wider shadow-2xs">
-            <ClipboardList className="w-3.5 h-3.5 text-[#0284C7]" />
-            Hotel Operations & Quality
-          </div>
-          <h2 className="text-2xl font-black text-[#0F172A] tracking-tight">Task Management</h2>
-          <p className="text-xs text-[#64748B] font-medium">
-            Create, track, and physically inspect hotel cleaning, room maintenance, and housekeeping tasks.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3 w-full md:w-auto">
-          <button
-            type="button"
-            onClick={() => fetchTasks(true)}
-            disabled={refreshing}
-            className="p-3 rounded-2xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition-all shadow-xs flex items-center justify-center cursor-pointer shrink-0"
-            title="Refresh Tasks"
-          >
-            <RefreshCw className={`w-4 h-4 text-slate-600 ${refreshing ? 'animate-spin text-[#0284C7]' : ''}`} />
-          </button>
-
-          <button
-            type="button"
-            onClick={handleOpenCreateModal}
-            className="flex-1 md:flex-none bg-[#0284C7] hover:bg-[#0369A1] text-white !text-white font-black text-xs py-3 px-5 rounded-full shadow-[0_4px_12px_rgba(2,132,199,0.25)] inline-flex items-center justify-center gap-2 transition-all cursor-pointer whitespace-nowrap leading-none"
-          >
-            <Plus className="w-4 h-4 stroke-[3] text-white shrink-0" />
-            <span className="text-white !text-white font-black">Add Task</span>
-          </button>
-        </div>
-      </div>
-
       {/* Backend Integration Transparency Notice (Requirement 7) */}
       {!isBackendConnected && (
         <div className="bg-sky-50/70 border border-sky-200/80 px-4 py-3 rounded-2xl flex items-start gap-3 text-xs text-sky-900 shadow-2xs">

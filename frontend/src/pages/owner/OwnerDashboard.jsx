@@ -8,7 +8,7 @@ import {
   TrendingUp, BarChart3, PieChart, ArrowUpRight, ArrowDownRight, Percent, Award, Calendar as CalendarIcon,
   Eye, Phone, Mail, FileText, Search, ExternalLink, RotateCcw, MessageSquare, CornerDownRight,
   UserX, Download, Globe, Languages, Crown,
-  ClipboardList, CheckSquare, Users
+  ClipboardList, CheckSquare, Users, LayoutDashboard
 } from 'lucide-react';
 import api from '../../services/api';
 import {
@@ -28,6 +28,11 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { formatDisplayDate, formatSubscriptionDateTime, formatSubscriptionDate } from '../../utils/dateUtils';
+import {
+  generateSettlementStatementPdf,
+  generateReservationStatementPdf,
+  triggerPdfBlobDownload,
+} from '../../utils/pdfStatementGenerator';
 import Sidebar from '../../components/Sidebar';
 import NotificationBell from '../../components/NotificationBell';
 import Pagination from '../../components/Pagination';
@@ -35,6 +40,7 @@ import OwnerSupportTickets from '../../components/OwnerSupportTickets';
 import OwnerTaskManagement from '../../components/owner/OwnerTaskManagement';
 
 const TAB_TO_SLUG = {
+  OVERVIEW: 'overview',
   PROPERTIES: 'properties',
   SUBSCRIPTION: 'manage-plan',
   SETTLEMENTS: 'settlements',
@@ -52,6 +58,9 @@ const TAB_TO_SLUG = {
 };
 
 const SLUG_TO_TAB = {
+  overview: 'OVERVIEW',
+  dashboard: 'OVERVIEW',
+  home: 'OVERVIEW',
   properties: 'PROPERTIES',
   'manage-plan': 'SUBSCRIPTION',
   subscription: 'SUBSCRIPTION',
@@ -106,16 +115,17 @@ const OwnerDashboard = () => {
   // Tab State: initialized and synchronized with URL param
   const [activeTab, setActiveTab] = useState(() => {
     if (subTab) {
-      return SLUG_TO_TAB[subTab.toLowerCase()] || 'PROPERTIES';
+      return SLUG_TO_TAB[subTab.toLowerCase()] || 'OVERVIEW';
     }
     const tabParam = incomingState.tab || extractedUrlParams.tab;
     if (tabParam) {
-      return SLUG_TO_TAB[tabParam.toLowerCase()] || 'PROPERTIES';
+      return SLUG_TO_TAB[tabParam.toLowerCase()] || 'OVERVIEW';
     }
-    return 'PROPERTIES';
+    return 'OVERVIEW';
   });
 
   const [selectedHotelFilter, setSelectedHotelFilter] = useState('ALL');
+  const [taskCreateTrigger, setTaskCreateTrigger] = useState(0);
 
   // Reviews & Guest Ratings State
   const [reviews, setReviews] = useState([]);
@@ -130,6 +140,9 @@ const OwnerDashboard = () => {
   const [hotelBookingSearch, setHotelBookingSearch] = useState('');
   const [selectedBookingForDetails, setSelectedBookingForDetails] = useState(null);
   const [reservationTabFilter, setReservationTabFilter] = useState('ALL'); // 'ALL' | 'CONFIRMED' | 'CANCELLATIONS' | 'CHECKED_IN' | 'CHECKED_OUT'
+  const [reservationFromDate, setReservationFromDate] = useState('');
+  const [reservationToDate, setReservationToDate] = useState('');
+  const [downloadingReservationPdf, setDownloadingReservationPdf] = useState(false);
 
   // Pagination States (Strict 10 items per page)
   const [bookingPage, setBookingPage] = useState(1);
@@ -138,6 +151,7 @@ const OwnerDashboard = () => {
   const [hotelPage, setHotelPage] = useState(1);
   const [modalBookingPage, setModalBookingPage] = useState(1);
   const [bookingsTotalCount, setBookingsTotalCount] = useState(0);
+  const [isBookingsPaginated, setIsBookingsPaginated] = useState(false);
   const [hotelsTotalCount, setHotelsTotalCount] = useState(0);
   const [reviewsTotalCount, setReviewsTotalCount] = useState(0);
 
@@ -158,6 +172,8 @@ const OwnerDashboard = () => {
   const [payoutAccount, setPayoutAccount] = useState(null);
   const [selectedStatement, setSelectedStatement] = useState(null);
   const [settlementFilter, setSettlementFilter] = useState('ALL');
+  const [settlementFromDate, setSettlementFromDate] = useState('');
+  const [settlementToDate, setSettlementToDate] = useState('');
   const [settlementSearch, setSettlementSearch] = useState('');
 
   const isFirstMountRef = useRef(true);
@@ -299,19 +315,19 @@ const OwnerDashboard = () => {
 
   useEffect(() => {
     if (subTab) {
-      const targetTab = SLUG_TO_TAB[subTab.toLowerCase()] || 'PROPERTIES';
+      const targetTab = SLUG_TO_TAB[subTab.toLowerCase()] || 'OVERVIEW';
       if (targetTab !== activeTab) {
         setActiveTab(targetTab);
       }
     } else {
       const tabParam = incomingState.tab || extractedUrlParams.tab;
       if (tabParam) {
-        const targetTab = SLUG_TO_TAB[tabParam.toLowerCase()] || 'PROPERTIES';
+        const targetTab = SLUG_TO_TAB[tabParam.toLowerCase()] || 'OVERVIEW';
         if (targetTab !== activeTab) {
           setActiveTab(targetTab);
         }
-      } else {
-        navigate('/owner/dashboard/properties', { replace: true });
+      } else if (activeTab !== 'OVERVIEW') {
+        setActiveTab('OVERVIEW');
       }
     }
   }, [subTab]);
@@ -408,14 +424,20 @@ const OwnerDashboard = () => {
     }
   };
 
+  useEffect(() => {
+    if (activeTab !== 'TASKS' && taskCreateTrigger !== 0) {
+      setTaskCreateTrigger(0);
+    }
+  }, [activeTab]);
+
   // Auto-reset pagination to page 1 on filter changes
   useEffect(() => {
     setBookingPage(1);
-  }, [selectedHotelFilter, reservationTabFilter]);
+  }, [selectedHotelFilter, reservationTabFilter, hotelBookingSearch, reservationFromDate, reservationToDate]);
 
   useEffect(() => {
     setSettlementPage(1);
-  }, [settlementFilter, settlementSearch]);
+  }, [settlementFilter, settlementSearch, settlementFromDate, settlementToDate]);
 
   useEffect(() => {
     setReviewPage(1);
@@ -425,15 +447,32 @@ const OwnerDashboard = () => {
     setModalBookingPage(1);
   }, [hotelBookingSearch, selectedHotelForBookings]);
 
+  const hasBookingPageMountedRef = useRef(false);
   useEffect(() => {
-    fetchOwnerBookings(bookingPage);
+    if (!hasBookingPageMountedRef.current) {
+      hasBookingPageMountedRef.current = true;
+      return;
+    }
+    if (isBookingsPaginated) {
+      fetchOwnerBookings(bookingPage);
+    }
   }, [bookingPage]);
 
+  const hasHotelPageMountedRef = useRef(false);
   useEffect(() => {
+    if (!hasHotelPageMountedRef.current) {
+      hasHotelPageMountedRef.current = true;
+      return;
+    }
     fetchHotelsAndRooms(hotelPage);
   }, [hotelPage]);
 
+  const hasReviewPageMountedRef = useRef(false);
   useEffect(() => {
+    if (!hasReviewPageMountedRef.current) {
+      hasReviewPageMountedRef.current = true;
+      return;
+    }
     fetchOwnerReviews(reviewPage);
   }, [reviewPage]);
   const [showPayoutModal, setShowPayoutModal] = useState(false);
@@ -474,6 +513,36 @@ const OwnerDashboard = () => {
   const isFetchingOwnerDataRef = useRef(false);
   const lastOwnerDataFetchRef = useRef(0);
 
+  const mergeBookingCancellationOverrides = (rawBookings) => {
+    const pendingMap = JSON.parse(localStorage.getItem('pending_cancellations') || '{}');
+    return rawBookings.map((b) => {
+      const p = pendingMap[String(b.id)] || pendingMap[String(b.booking_id)] || pendingMap[String(b.booking_id || '').replace(/^#/, '')];
+      if (!p) return b;
+      const bStatus = (b.booking_status || '').toUpperCase();
+      const pStatus = (b.payment_status || '').toUpperCase();
+      const rStatus = (b.refund_status || '').toUpperCase();
+      const isRefunded = bStatus === 'REFUNDED' || pStatus === 'REFUNDED' || rStatus === 'REFUNDED' || p.booking_status === 'REFUNDED';
+
+      return {
+        ...b,
+        booking_status: isRefunded ? 'REFUNDED' : (p.booking_status || (p.owner_approval_status === 'APPROVED' ? 'OWNER_APPROVED' : (p.owner_approval_status === 'REJECTED' ? 'OWNER_REJECTED' : 'CANCEL_REQUESTED'))),
+        cancellation_status: isRefunded ? 'REFUNDED' : (p.cancellation_status || (p.owner_approval_status === 'APPROVED' ? 'OWNER_APPROVED' : (p.owner_approval_status === 'REJECTED' ? 'OWNER_REJECTED' : 'CANCEL_REQUESTED'))),
+        payment_status: isRefunded ? 'REFUNDED' : (p.payment_status || b.payment_status || 'REFUND_PENDING'),
+        owner_approval_status: p.owner_approval_status || (p.booking_status === 'OWNER_APPROVED' ? 'APPROVED' : (p.booking_status === 'OWNER_REJECTED' ? 'REJECTED' : 'PENDING')),
+        refundable_amount: p.refundable_amount || b.refundable_amount,
+        cancellation_reason: p.cancellation_reason || b.cancellation_reason,
+        rejection_reason: p.rejection_reason || b.rejection_reason,
+        cancellation_breakdown: {
+          ...(b.cancellation_breakdown || {}),
+          owner_approval: {
+            status: p.owner_approval_status || (p.booking_status === 'OWNER_APPROVED' ? 'APPROVED' : (p.booking_status === 'OWNER_REJECTED' ? 'REJECTED' : 'PENDING')),
+            reason: p.rejection_reason || ''
+          }
+        }
+      };
+    });
+  };
+
   const fetchOwnerData = async (force = false) => {
     const now = Date.now();
     if (isFetchingOwnerDataRef.current) return;
@@ -485,7 +554,7 @@ const OwnerDashboard = () => {
     try {
       const [hotelsRes, bookingsRes] = await Promise.allSettled([
         ownerDashboardService.getOwnerHotels(),
-        ownerBookingService.getOwnerBookings()
+        ownerBookingService.getAllOwnerBookings()
       ]);
       if (hotelsRes.status === 'fulfilled') {
         const rawHotels = hotelsRes.value?.results || hotelsRes.value || [];
@@ -493,37 +562,11 @@ const OwnerDashboard = () => {
         loadedTabsRef.current.add('PROPERTIES');
       }
       if (bookingsRes.status === 'fulfilled') {
-        const rawBookings = bookingsRes.value?.results || bookingsRes.value || [];
-        const pendingMap = JSON.parse(localStorage.getItem('pending_cancellations') || '{}');
-        const mergedBookings = rawBookings.map((b) => {
-          const p = pendingMap[String(b.id)] || pendingMap[String(b.booking_id)] || pendingMap[String(b.booking_id || '').replace(/^#/, '')];
-          if (p) {
-            const bStatus = (b.booking_status || '').toUpperCase();
-            const pStatus = (b.payment_status || '').toUpperCase();
-            const rStatus = (b.refund_status || '').toUpperCase();
-            const isRefunded = bStatus === 'REFUNDED' || pStatus === 'REFUNDED' || rStatus === 'REFUNDED' || p.booking_status === 'REFUNDED';
-
-            return {
-              ...b,
-              booking_status: isRefunded ? 'REFUNDED' : (p.booking_status || (p.owner_approval_status === 'APPROVED' ? 'OWNER_APPROVED' : (p.owner_approval_status === 'REJECTED' ? 'OWNER_REJECTED' : 'CANCEL_REQUESTED'))),
-              cancellation_status: isRefunded ? 'REFUNDED' : (p.cancellation_status || (p.owner_approval_status === 'APPROVED' ? 'OWNER_APPROVED' : (p.owner_approval_status === 'REJECTED' ? 'OWNER_REJECTED' : 'CANCEL_REQUESTED'))),
-              payment_status: isRefunded ? 'REFUNDED' : (p.payment_status || b.payment_status || 'REFUND_PENDING'),
-              owner_approval_status: p.owner_approval_status || (p.booking_status === 'OWNER_APPROVED' ? 'APPROVED' : (p.booking_status === 'OWNER_REJECTED' ? 'REJECTED' : 'PENDING')),
-              refundable_amount: p.refundable_amount || b.refundable_amount,
-              cancellation_reason: p.cancellation_reason || b.cancellation_reason,
-              rejection_reason: p.rejection_reason || b.rejection_reason,
-              cancellation_breakdown: {
-                ...(b.cancellation_breakdown || {}),
-                owner_approval: {
-                  status: p.owner_approval_status || (p.booking_status === 'OWNER_APPROVED' ? 'APPROVED' : (p.booking_status === 'OWNER_REJECTED' ? 'REJECTED' : 'PENDING')),
-                  reason: p.rejection_reason || ''
-                }
-              }
-            };
-          }
-          return b;
-        });
-        setBookings(mergedBookings);
+        const payload = bookingsRes.value;
+        const rawBookings = payload?.results || (Array.isArray(payload) ? payload : []);
+        setBookings(mergeBookingCancellationOverrides(rawBookings));
+        setBookingsTotalCount(payload?.count ?? rawBookings.length);
+        setIsBookingsPaginated(false);
         loadedTabsRef.current.add('BOOKED_ROOMS');
       }
 
@@ -639,12 +682,13 @@ const OwnerDashboard = () => {
     }
   };
 
-  const fetchOwnerBookings = async (page = bookingPage) => {
+  const fetchOwnerBookings = async () => {
     try {
-      const res = await ownerBookingService.getOwnerBookings({ page: page || 1, page_size: 10 });
+      const res = await ownerBookingService.getAllOwnerBookings();
       const list = res?.results || (Array.isArray(res) ? res : []);
-      setBookings(list);
+      setBookings(mergeBookingCancellationOverrides(list));
       setBookingsTotalCount(res?.count ?? list.length);
+      setIsBookingsPaginated(false);
     } catch (err) {
       console.error('Failed to load guest reservations:', err);
     }
@@ -817,74 +861,200 @@ const OwnerDashboard = () => {
     }
   };
 
-  const handleDownloadStatementPdf = async (settlementId) => {
+  const isCancelledSettlementItem = (item) =>
+    item?.status === 'REVERSED' || item?.booking_status === 'CANCELLED' || item?.status === 'CANCELLED';
+
+  const filterSettlementItems = (items = [], { ignoreStatusAndSearch = false } = {}) => {
+    return items.filter((item) => {
+      if (!ignoreStatusAndSearch) {
+        if (settlementFilter === 'ON_HOLD' && (item.status !== 'ON_HOLD' || isCancelledSettlementItem(item))) return false;
+        if (settlementFilter === 'ELIGIBLE' && (item.status !== 'ELIGIBLE' || isCancelledSettlementItem(item))) return false;
+        if (settlementFilter === 'PAID' && item.status !== 'PAID') return false;
+        if (settlementFilter === 'DISPUTED' && !item.is_disputed && item.status !== 'DISPUTED') return false;
+        if (settlementFilter === 'CANCELLED' && !isCancelledSettlementItem(item)) return false;
+
+        if (settlementSearch.trim()) {
+          const q = settlementSearch.toLowerCase().trim();
+          const matchedSearch =
+            (item.booking_id && item.booking_id.toLowerCase().includes(q)) ||
+            (item.hotel_name && item.hotel_name.toLowerCase().includes(q)) ||
+            (item.guest_name && item.guest_name.toLowerCase().includes(q)) ||
+            (item.destination_summary && item.destination_summary.toLowerCase().includes(q));
+          if (!matchedSearch) return false;
+        }
+      }
+
+      if (settlementFromDate || settlementToDate) {
+        const refDate = (item.created_at || item.settled_at || item.check_in || '').slice(0, 10);
+        if (!refDate) return false;
+        if (settlementFromDate && refDate < settlementFromDate) return false;
+        if (settlementToDate && refDate > settlementToDate) return false;
+      }
+
+      return true;
+    });
+  };
+
+  const handleDownloadStatementPdf = async (settlementIdArg = null) => {
     if (downloadingStatement) return; // Prevent duplicate downloads
+    // Ignore React SyntheticEvent when attached directly to onClick
+    const cleanSettlementId =
+      settlementIdArg && (typeof settlementIdArg === 'string' || typeof settlementIdArg === 'number')
+        ? settlementIdArg
+        : null;
+
     setDownloadingStatement(true);
     try {
-      const res = await ownerEarningService.downloadStatementPdf(
-        settlementId ? { settlement_id: settlementId } : {}
-      );
+      const queryParams = cleanSettlementId ? { settlement_id: cleanSettlementId } : {};
 
-      const contentType = res.headers?.['content-type'] || res.data?.type || '';
+      // Request authoritative statement payload AND fresh settlements ledger in parallel
+      const [stmtRes, ledgerRes] = await Promise.allSettled([
+        ownerEarningService.downloadStatementPdf(queryParams),
+        ownerEarningService.getSettlements(cleanSettlementId ? {} : { skipDedupe: true }),
+      ]);
 
-      // Check if backend actually returned a real PDF binary
-      if (!contentType.includes('application/pdf')) {
-        let errorMsg = 'Official binary PDF statement export is pending backend development by the backend developer.';
-        try {
-          const text = await res.data.text();
-          const json = JSON.parse(text);
-          if (json.statement_id) {
-            errorMsg = `Statement ${json.statement_id} verified on ledger. Binary PDF renderer is pending backend development.`;
-          } else if (json.error || json.detail || json.message) {
-            errorMsg = json.error || json.detail || json.message;
+      // If backend returns an actual binary PDF directly, verify header & trigger download
+      if (stmtRes.status === 'fulfilled') {
+        const res = stmtRes.value;
+        const contentType = res.headers?.['content-type'] || res.data?.type || '';
+        if (contentType.includes('application/pdf') && res.data && res.data.size > 0) {
+          let filename = 'GoOnStay_Settlement_Statement.pdf';
+          const disposition = res.headers?.['content-disposition'] || '';
+          if (disposition && disposition.includes('filename=')) {
+            const match = disposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
+            if (match && match[1]) {
+              filename = match[1].replace(/['"]/g, '').trim();
+            }
           }
-        } catch (e) {
-          // not JSON text
-        }
-        showToast(errorMsg, 'info');
-        return;
-      }
-
-      if (!res.data || res.data.size === 0) {
-        showToast('Empty statement received from backend.', 'error');
-        return;
-      }
-
-      // Read filename from Content-Disposition header if provided by backend
-      let filename = `GoOnStay_Settlement_Statement_${new Date().toISOString().split('T')[0]}.pdf`;
-      const disposition = res.headers?.['content-disposition'] || '';
-      if (disposition && disposition.includes('filename=')) {
-        const match = disposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
-        if (match && match[1]) {
-          filename = match[1].replace(/['"]/g, '').trim();
+          triggerPdfBlobDownload(new Blob([res.data], { type: 'application/pdf' }), filename);
+          showToast('Settlement statement PDF downloaded successfully!', 'success');
+          return;
         }
       }
 
-      const blob = new Blob([res.data], { type: 'application/pdf' });
-      const downloadUrl = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = downloadUrl;
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.URL.revokeObjectURL(downloadUrl);
-      showToast('Settlement statement PDF downloaded successfully!', 'success');
+      // Parse structured JSON returned by /api/payments/settlement-statement/
+      let statementJson = {};
+      if (stmtRes.status === 'fulfilled' && stmtRes.value?.data) {
+        try {
+          if (stmtRes.value.data instanceof Blob) {
+            const text = await stmtRes.value.data.text();
+            if (text) statementJson = JSON.parse(text);
+          } else if (typeof stmtRes.value.data === 'object') {
+            statementJson = stmtRes.value.data;
+          }
+        } catch (parseErr) {
+          console.warn('Could not parse settlement-statement Blob JSON:', parseErr);
+        }
+      } else if (stmtRes.status === 'rejected' && ledgerRes.status === 'rejected') {
+        throw stmtRes.reason || ledgerRes.reason;
+      }
+
+      const freshLedger = ledgerRes.status === 'fulfilled' && ledgerRes.value
+        ? ledgerRes.value
+        : settlementData;
+      if (ledgerRes.status === 'fulfilled' && ledgerRes.value) {
+        setSettlementData(ledgerRes.value);
+      }
+
+      const ledgerResults = Array.isArray(freshLedger?.results) ? freshLedger.results : [];
+      const activeLedgerSubset = cleanSettlementId
+        ? ledgerResults
+        : filterSettlementItems(ledgerResults);
+
+      const filterLabelMap = {
+        ALL: 'All Settlements',
+        ON_HOLD: '7-Day Escrow Hold',
+        ELIGIBLE: 'Ready / Eligible Payout',
+        PAID: 'Disbursed Payouts',
+        DISPUTED: 'Disputed / Held',
+        CANCELLED: 'Cancelled / Reversed',
+      };
+      const activeFilterLabel = !cleanSettlementId && settlementSearch.trim()
+        ? `${filterLabelMap[settlementFilter] || settlementFilter} (Search: "${settlementSearch.trim()}")`
+        : (filterLabelMap[settlementFilter] || 'All Settlements');
+
+      await generateSettlementStatementPdf({
+        statementData: statementJson,
+        settlements: activeLedgerSubset,
+        summary: freshLedger?.summary || {},
+        hotels,
+        owner: user || profileForm,
+        payoutAccount,
+        filterLabel: cleanSettlementId ? `Single Settlement #${cleanSettlementId}` : activeFilterLabel,
+        fromDate: cleanSettlementId ? '' : settlementFromDate,
+        toDate: cleanSettlementId ? '' : settlementToDate,
+        settlementId: cleanSettlementId,
+        filename: 'GoOnStay_Settlement_Statement.pdf',
+      });
+
+      showToast('GoOnStay Settlement Statement PDF downloaded successfully!', 'success');
     } catch (err) {
       console.error('Failed to download settlement statement PDF:', err);
-      let errorMsg = 'Failed to download settlement statement PDF from backend.';
+      let errorMsg = 'Failed to generate settlement statement PDF.';
       if (err.response?.data instanceof Blob) {
         try {
           const text = await err.response.data.text();
           const json = JSON.parse(text);
           errorMsg = json.error || json.detail || json.message || errorMsg;
-        } catch (e) { }
-      } else if (err.response?.data?.error || err.response?.data?.detail) {
-        errorMsg = err.response.data.error || err.response.data.detail;
+        } catch (e) { /* ignore non-JSON error blob */ }
+      } else if (err.response?.data?.error || err.response?.data?.detail || err.message) {
+        errorMsg = err.response?.data?.error || err.response?.data?.detail || err.message;
       }
       showToast(errorMsg, 'error');
     } finally {
       setDownloadingStatement(false);
+    }
+  };
+
+  const handleDownloadReservationStatementPdf = async () => {
+    if (downloadingReservationPdf) return;
+    setDownloadingReservationPdf(true);
+    try {
+      // Fetch ALL matching paginated reservation records from the backend (never just the visible page slice)
+      const allRes = await ownerBookingService.getAllOwnerBookings();
+      const rawAll = allRes?.results || (Array.isArray(allRes) ? allRes : []);
+      const allBookings = mergeBookingCancellationOverrides(rawAll);
+      const matchingReservations = allBookings.filter(matchesReservationFilters);
+
+      const selectedHotelObj = selectedHotelFilter === 'ALL'
+        ? null
+        : hotels.find((h) => String(h.id) === String(selectedHotelFilter));
+      const hotelFilterLabel = selectedHotelObj?.name || 'All Properties';
+
+      const statusLabelMap = {
+        ALL: 'All Reservations',
+        CONFIRMED: 'Confirmed / Checked-In / Out',
+        PENDING: 'Pending Payment',
+        CANCELLATIONS: 'Cancellations & Refunds',
+      };
+
+      await generateReservationStatementPdf({
+        reservations: matchingReservations,
+        owner: user || profileForm,
+        hotelFilterLabel,
+        statusFilterLabel: statusLabelMap[reservationTabFilter] || reservationTabFilter || 'All Reservations',
+        searchQuery: hotelBookingSearch,
+        fromDate: reservationFromDate,
+        toDate: reservationToDate,
+        filename: 'GoOnStay_Reservation_Statement.pdf',
+      });
+
+      showToast(
+        matchingReservations.length > 0
+          ? `Reservation statement downloaded (${matchingReservations.length} record${matchingReservations.length === 1 ? '' : 's'}).`
+          : 'Empty reservation statement PDF downloaded for the selected filters.',
+        'success'
+      );
+    } catch (err) {
+      console.error('Failed to generate reservation statement PDF:', err);
+      const errorMsg =
+        err.response?.data?.error ||
+        err.response?.data?.detail ||
+        err.message ||
+        'Failed to generate reservation statement PDF.';
+      showToast(errorMsg, 'error');
+    } finally {
+      setDownloadingReservationPdf(false);
     }
   };
 
@@ -1068,7 +1238,7 @@ const OwnerDashboard = () => {
     ? backendEligible
     : Math.max(0, payableGrossRevenue - payablePlatformFee);
 
-  const filteredBookings = bookings.filter((b) => {
+  const matchesReservationFilters = (b) => {
     if (hotelBookingSearch && hotelBookingSearch.trim()) {
       const q = hotelBookingSearch.toLowerCase().trim();
       const matchSearch =
@@ -1085,6 +1255,12 @@ const OwnerDashboard = () => {
         b.hotel_id?.toString() === selectedHotelFilter.toString();
       if (!matchHotel) return false;
     }
+    if (reservationFromDate || reservationToDate) {
+      const refDate = (b.check_in || b.created_at || '').slice(0, 10);
+      if (!refDate) return false;
+      if (reservationFromDate && refDate < reservationFromDate) return false;
+      if (reservationToDate && refDate > reservationToDate) return false;
+    }
     if (reservationTabFilter === 'CANCELLATIONS') {
       return isCancellationBooking(b);
     }
@@ -1097,7 +1273,24 @@ const OwnerDashboard = () => {
       return bStatus === 'PENDING_PAYMENT' && !isCancellationBooking(b);
     }
     return true;
-  });
+  };
+
+  const filteredBookings = bookings.filter(matchesReservationFilters);
+  const hasReservationClientFilters = Boolean(
+    selectedHotelFilter !== 'ALL' ||
+    reservationTabFilter !== 'ALL' ||
+    (hotelBookingSearch && hotelBookingSearch.trim()) ||
+    reservationFromDate ||
+    reservationToDate
+  );
+  // Server pagination already returns <=10 rows per page; slice only when more than 10 rows are loaded in memory
+  const visibleReservations = filteredBookings.length > 10
+    ? filteredBookings.slice((bookingPage - 1) * 10, bookingPage * 10)
+    : filteredBookings;
+  const reservationsTotalForPagination =
+    !hasReservationClientFilters && isBookingsPaginated && bookingsTotalCount > filteredBookings.length
+      ? bookingsTotalCount
+      : filteredBookings.length;
 
   // Analytics Calculations
   const [analyticsTimeframe, setAnalyticsTimeframe] = useState('6M');
@@ -1293,6 +1486,13 @@ const OwnerDashboard = () => {
 
   const ownerMenuGroups = [
     {
+      id: 'dashboard_home',
+      title: '',
+      items: [
+        { id: 'OVERVIEW', label: 'Dashboard', icon: LayoutDashboard },
+      ]
+    },
+    {
       id: 'property_management',
       title: 'PROPERTY MANAGEMENT',
       icon: Building2,
@@ -1339,7 +1539,7 @@ const OwnerDashboard = () => {
     if (filter) {
       setSelectedHotelFilter(filter);
     }
-    const slug = TAB_TO_SLUG[tabId] || 'properties';
+    const slug = TAB_TO_SLUG[tabId] || 'overview';
     navigate(`/owner/dashboard/${slug}`);
   };
 
@@ -1361,13 +1561,14 @@ const OwnerDashboard = () => {
   };
 
   return (
-    <div className="hotel-owner-panel min-h-screen bg-gradient-to-b from-[#eaf3f9] via-[#f1f7fb] to-[#f8fafc] text-slate-900 flex font-sans">
+    <div className="hotel-owner-panel min-h-screen overflow-x-clip bg-gradient-to-b from-[#eaf3f9] via-[#f1f7fb] to-[#f8fafc] text-slate-900 flex font-sans">
 
       {/* Sidebar with Sub-Menus */}
       <Sidebar
         menuGroups={ownerMenuGroups}
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
+        onHeaderClick={() => handleSelectTab('OVERVIEW')}
         title="Partner Portal"
         subtitle="Hotel Owner Center"
         badgeText="HOTEL OWNER"
@@ -1377,94 +1578,202 @@ const OwnerDashboard = () => {
       />
 
       {/* Main Right Content Panel */}
-      <div className="flex-1 min-w-0 flex flex-col py-6 px-4 sm:px-6 lg:px-8 space-y-8">
+      <div className="flex-1 min-w-0 min-h-screen flex flex-col py-5 px-4 sm:px-6 lg:px-7 gap-5">
 
         {/* Header Title Bar with Pastel Blue / Light Sky Blue */}
-        <div className="bg-[#F0F9FF] border border-[#E0F2FE] p-6 rounded-3xl shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-[#E2E8F0] text-[#0284C7] text-xs font-bold uppercase tracking-wider mb-1.5 shadow-2xs">
-                <Building2 className="w-3.5 h-3.5 text-[#0284C7]" /> Hotel Partner Portal
+        {(() => {
+          const currentTabLabel =
+            activeTab === 'OVERVIEW' ? 'Hotel Owner Dashboard' :
+            activeTab === 'PROPERTIES' ? 'Hotel Properties' :
+            activeTab === 'ROOM_OCCUPANCY' ? 'Room Status' :
+            activeTab === 'TASKS' ? 'Task Management' :
+            activeTab === 'BOOKED_ROOMS' ? 'Reservations' :
+            activeTab === 'REVIEWS' ? 'Reviews' :
+            activeTab === 'TICKETS' ? 'Support Tickets' :
+            activeTab === 'SETTLEMENTS' ? 'Settlements & Escrow' :
+            activeTab === 'ANALYTICS' ? 'Revenue & Analytics' :
+            activeTab === 'SUBSCRIPTION' ? 'Subscription' :
+            (activeTab === 'SETTING_PROFILE' || activeTab === 'SETTINGS') ? 'My Profile' :
+            (activeTab === 'SETTING_PAYOUT' || activeTab === 'SETTING_RAZORPAY') ? 'Bank & Payouts' :
+            activeTab === 'SETTING_NOTIFICATIONS' ? 'Notifications' : 'Hotel Owner Dashboard';
+
+          return (
+            <div className="bg-[#F0F9FF] border border-[#E0F2FE] px-5 py-3.5 rounded-2xl shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div>
+                  <div className={`inline-flex items-center gap-2 px-3 py-0.5 rounded-full bg-white border border-[#E2E8F0] text-[#0284C7] text-[11px] font-bold uppercase tracking-wider shadow-2xs ${activeTab === 'OVERVIEW' ? 'mb-1' : ''}`}>
+                    <Building2 className="w-3.5 h-3.5 text-[#0284C7]" />
+                    <span>{activeTab === 'OVERVIEW' ? 'Hotel Partner Portal' : currentTabLabel}</span>
+                  </div>
+                  {activeTab === 'OVERVIEW' && (
+                    <h1 className="text-xl sm:text-2xl font-black text-[#0F172A] tracking-tight leading-tight">
+                      {currentTabLabel}
+                    </h1>
+                  )}
+                </div>
               </div>
-              <h1 className="text-2xl sm:text-3xl font-black text-[#0F172A] tracking-tight">Hotel Owner Dashboard</h1>
-              <p className="text-xs text-[#64748B] font-semibold"></p>
-            </div>
-          </div>
 
-          <div className="flex items-center gap-3">
-            <NotificationBell />
-            <Link
-              to="/owner/hotels/new"
-              style={{ color: '#ffffff' }}
-              className="bg-[#0284C7] hover:bg-[#0369A1] text-white !text-white font-black text-xs py-3 px-5 rounded-full shadow-[0_4px_12px_rgba(2,132,199,0.25)] inline-flex items-center justify-center gap-1.5 transition-all whitespace-nowrap shrink-0 leading-none"
-            >
-              <Plus className="w-4 h-4 stroke-[3] text-white shrink-0" />
-              <span className="text-white !text-white font-black" style={{ color: '#ffffff' }}>Add New Hotel</span>
-            </Link>
-          </div>
-        </div>
+              <div className="flex items-center gap-3">
+                <NotificationBell />
+                {['/owner/dashboard', '/owner/dashboard/overview', '/owner/dashboard/dashboard', '/owner/dashboard/home', '/owner/dashboard/properties'].includes(location.pathname.replace(/\/+$/, '').toLowerCase()) && (
+                  <Link
+                    to="/owner/hotels/new"
+                    style={{ color: '#ffffff' }}
+                    className="bg-[#0284C7] hover:bg-[#0369A1] text-white !text-white font-black text-xs py-2.5 px-4.5 rounded-full shadow-[0_4px_12px_rgba(2,132,199,0.25)] inline-flex items-center justify-center gap-1.5 transition-all whitespace-nowrap shrink-0 leading-none"
+                  >
+                    <Plus className="w-4 h-4 stroke-[3] text-white shrink-0" />
+                    <span className="text-white !text-white font-black" style={{ color: '#ffffff' }}>Add New Hotel</span>
+                  </Link>
+                )}
+                {activeTab === 'TASKS' && (
+                  <button
+                    type="button"
+                    onClick={() => setTaskCreateTrigger(prev => prev + 1)}
+                    style={{ color: '#ffffff' }}
+                    className="bg-[#0284C7] hover:bg-[#0369A1] text-white !text-white font-black text-xs py-2.5 px-4.5 rounded-full shadow-[0_4px_12px_rgba(2,132,199,0.25)] inline-flex items-center justify-center gap-1.5 transition-all whitespace-nowrap shrink-0 leading-none cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4 stroke-[3] text-white shrink-0" />
+                    <span className="text-white !text-white font-black" style={{ color: '#ffffff' }}>Add Task</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })()}
 
-        {/* Stats Overview Grid - Clickable to Navigate Tabs */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          <div
-            onClick={() => handleSelectTab('PROPERTIES')}
-            className={`card-white p-6 flex items-center gap-4 border shadow-xs cursor-pointer transition-all hover:scale-[1.01] hover:shadow-md ${activeTab === 'PROPERTIES' ? 'border-[#0284C7] ring-2 ring-[#0284C7]/20' : 'border-[#E2E8F0] hover:border-slate-300'
-              }`}
-          >
-            <div className="w-14 h-14 rounded-2xl bg-[#F0F9FF] border border-[#E0F2FE] flex items-center justify-center text-[#0284C7] shrink-0">
-              <Building2 className="w-7 h-7" />
-            </div>
-            <div>
-              <p className="text-xs font-extrabold uppercase tracking-wider text-[#64748B]">Listed Properties</p>
-              <h3 className="text-2xl font-black text-[#0F172A]">{hotels.length} Hotels</h3>
-            </div>
-          </div>
+        {/* Dashboard Home Overview — Four Summary Cards Displayed ONLY on Dashboard */}
+        {activeTab === 'OVERVIEW' && (
+          <div className="flex-1 flex flex-col gap-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              <div
+                onClick={() => handleSelectTab('PROPERTIES')}
+                className="card-white p-5 flex items-center gap-4 border border-[#E2E8F0] hover:border-slate-300 shadow-xs cursor-pointer transition-all hover:scale-[1.01] hover:shadow-md"
+              >
+                <div className="w-12 h-12 rounded-2xl bg-[#F0F9FF] border border-[#E0F2FE] flex items-center justify-center text-[#0284C7] shrink-0">
+                  <Building2 className="w-6 h-6" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#64748B] truncate">Listed Properties</p>
+                  <h3 className="text-xl font-black text-[#0F172A] whitespace-nowrap">{hotels.length} Hotels</h3>
+                </div>
+              </div>
 
-          <div
-            onClick={() => handleSelectTab('ROOM_OCCUPANCY')}
-            className={`card-white p-6 flex items-center gap-4 border shadow-xs cursor-pointer transition-all hover:scale-[1.01] hover:shadow-md ${activeTab === 'ROOM_OCCUPANCY' ? 'border-[#0284C7] ring-2 ring-[#0284C7]/20' : 'border-[#E2E8F0] hover:border-slate-300'
-              }`}
-          >
-            <div className="w-14 h-14 rounded-2xl bg-[#F0F9FF] border border-[#E0F2FE] flex items-center justify-center text-[#0284C7] shrink-0">
-              <BedDouble className="w-7 h-7" />
-            </div>
-            <div>
-              <p className="text-xs font-extrabold uppercase tracking-wider text-[#64748B]">Active Room Categories</p>
-              <h3 className="text-2xl font-black text-[#0F172A]">{totalRooms} Categories</h3>
-            </div>
-          </div>
+              <div
+                onClick={() => handleSelectTab('ROOM_OCCUPANCY')}
+                className="card-white p-5 flex items-center gap-4 border border-[#E2E8F0] hover:border-slate-300 shadow-xs cursor-pointer transition-all hover:scale-[1.01] hover:shadow-md"
+              >
+                <div className="w-12 h-12 rounded-2xl bg-[#F0F9FF] border border-[#E0F2FE] flex items-center justify-center text-[#0284C7] shrink-0">
+                  <BedDouble className="w-6 h-6" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#64748B] truncate">Room Categories</p>
+                  <h3 className="text-xl font-black text-[#0F172A] whitespace-nowrap">{totalRooms} Categories</h3>
+                </div>
+              </div>
 
-          <div
-            onClick={() => handleSelectTab('BOOKED_ROOMS')}
-            className={`card-white p-6 flex items-center gap-4 border shadow-xs cursor-pointer transition-all hover:scale-[1.01] hover:shadow-md ${activeTab === 'BOOKED_ROOMS' ? 'border-[#0284C7] ring-2 ring-[#0284C7]/20' : 'border-[#E2E8F0] hover:border-slate-300'
-              }`}
-          >
-            <div className="w-14 h-14 rounded-2xl bg-[#F0F9FF] border border-[#E0F2FE] flex items-center justify-center text-[#0284C7] shrink-0">
-              <CalendarCheck className="w-7 h-7" />
-            </div>
-            <div>
-              <p className="text-xs font-extrabold uppercase tracking-wider text-[#64748B]">Total Booked Reservations</p>
-              <h3 className="text-2xl font-black text-[#0284C7]">{bookings.length} {bookings.length === 1 ? 'Booked Room' : 'Booked Rooms'}</h3>
-              {confirmedBookings.length !== bookings.length && (
-                <p className="text-[10px] text-slate-500 font-bold mt-0.5">{confirmedBookings.length} Confirmed</p>
-              )}
-            </div>
-          </div>
+              <div
+                onClick={() => handleSelectTab('BOOKED_ROOMS')}
+                className="card-white p-5 flex items-center gap-4 border border-[#E2E8F0] hover:border-slate-300 shadow-xs cursor-pointer transition-all hover:scale-[1.01] hover:shadow-md"
+              >
+                <div className="w-12 h-12 rounded-2xl bg-[#F0F9FF] border border-[#E0F2FE] flex items-center justify-center text-[#0284C7] shrink-0">
+                  <CalendarCheck className="w-6 h-6" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#64748B] truncate">Total Reservations</p>
+                  <h3 className="text-xl font-black text-[#0284C7] whitespace-nowrap">{bookings.length} {bookings.length === 1 ? 'Booking' : 'Bookings'}</h3>
+                  {confirmedBookings.length !== bookings.length && (
+                    <p className="text-[10px] text-slate-500 font-bold leading-tight">{confirmedBookings.length} Confirmed</p>
+                  )}
+                </div>
+              </div>
 
-          <div
-            onClick={() => handleSelectTab('SETTLEMENTS')}
-            className={`card-white p-6 flex items-center gap-4 border shadow-xs cursor-pointer transition-all hover:scale-[1.01] hover:shadow-md ${activeTab === 'SETTLEMENTS' ? 'border-[#0284C7] ring-2 ring-[#0284C7]/20' : 'border-[#E2E8F0] hover:border-slate-300'
-              }`}
-          >
-            <div className="w-14 h-14 rounded-2xl bg-[#F0F9FF] border border-[#E0F2FE] flex items-center justify-center text-[#0284C7] shrink-0">
-              <Wallet className="w-7 h-7" />
+              <div
+                onClick={() => handleSelectTab('SETTLEMENTS')}
+                className="card-white p-5 flex items-center gap-4 border border-[#E2E8F0] hover:border-slate-300 shadow-xs cursor-pointer transition-all hover:scale-[1.01] hover:shadow-md"
+              >
+                <div className="w-12 h-12 rounded-2xl bg-[#F0F9FF] border border-[#E0F2FE] flex items-center justify-center text-[#0284C7] shrink-0">
+                  <Wallet className="w-6 h-6" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#64748B] truncate">Net Host Earnings</p>
+                  <h3 className="text-xl font-black text-[#0F172A] whitespace-nowrap">₹{netEarnings.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</h3>
+                </div>
+              </div>
             </div>
-            <div>
-              <p className="text-xs font-extrabold uppercase tracking-wider text-[#64748B]">Net Host Earnings</p>
-              <h3 className="text-2xl font-black text-[#0F172A]">₹{netEarnings.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</h3>
+
+            {/* Quick Snapshot Grid on Dashboard Home */}
+            <div className="flex-1 grid grid-cols-1 lg:grid-cols-2 gap-5">
+              <div className="card-white p-5 border border-[#E2E8F0] flex flex-col gap-3">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                  <h2 className="text-sm font-black text-slate-900 flex items-center gap-2">
+                    <Building2 className="w-4 h-4 text-[#0284C7]" /> Your Properties
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectTab('PROPERTIES')}
+                    className="text-xs font-bold text-[#0284C7] hover:underline cursor-pointer"
+                  >
+                    View All →
+                  </button>
+                </div>
+                {hotels.length === 0 ? (
+                  <p className="text-xs text-slate-500 py-4 text-center my-auto">No hotels listed yet.</p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {hotels.slice(0, 5).map((hotel) => (
+                      <div key={hotel.id} className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
+                        <div className="min-w-0 pr-3">
+                          <p className="text-sm font-bold text-slate-900 truncate">{hotel.name}</p>
+                          <p className="text-[11px] text-slate-500 truncate">{hotel.city}, {hotel.state}</p>
+                        </div>
+                        <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase shrink-0 ${
+                          hotel.is_approved || hotel.status === 'APPROVED'
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : 'bg-amber-50 text-amber-700 border border-amber-200'
+                        }`}>
+                          {hotel.is_approved || hotel.status === 'APPROVED' ? 'Approved' : 'Pending'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="card-white p-5 border border-[#E2E8F0] flex flex-col gap-3">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                  <h2 className="text-sm font-black text-slate-900 flex items-center gap-2">
+                    <CalendarCheck className="w-4 h-4 text-[#0284C7]" /> Recent Reservations
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectTab('BOOKED_ROOMS')}
+                    className="text-xs font-bold text-[#0284C7] hover:underline cursor-pointer"
+                  >
+                    View All →
+                  </button>
+                </div>
+                {bookings.length === 0 ? (
+                  <p className="text-xs text-slate-500 py-4 text-center my-auto">No reservations found yet.</p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {bookings.slice(0, 5).map((b) => (
+                      <div key={b.id} className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
+                        <div className="min-w-0 pr-3">
+                          <p className="text-sm font-bold text-slate-900 truncate">{b.guest_name || b.customer_name || 'Guest'}</p>
+                          <p className="text-[11px] text-slate-500 truncate">{b.hotel_details?.name || b.hotel_name} • #{b.booking_id || b.id}</p>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <p className="text-xs font-black text-slate-900">₹{b.total_amount}</p>
+                          <span className="text-[10px] font-bold text-[#0284C7] uppercase">{b.booking_status || b.status}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
-        </div>
+        )}
 
         {/* Tab Content 1: Hotel Properties */}
         {activeTab === 'PROPERTIES' && (
@@ -2093,26 +2402,8 @@ const OwnerDashboard = () => {
         {/* Tab Content: Host Settlement & Escrow Ledger */}
         {activeTab === 'SETTLEMENTS' && (() => {
           const rawItems = settlementData.results || [];
-          const isCancelledItem = (item) => item.status === 'REVERSED' || item.booking_status === 'CANCELLED' || item.status === 'CANCELLED';
-
-          const filteredItems = rawItems.filter((item) => {
-            if (settlementFilter === 'ON_HOLD' && (item.status !== 'ON_HOLD' || isCancelledItem(item))) return false;
-            if (settlementFilter === 'ELIGIBLE' && (item.status !== 'ELIGIBLE' || isCancelledItem(item))) return false;
-            if (settlementFilter === 'PAID' && item.status !== 'PAID') return false;
-            if (settlementFilter === 'DISPUTED' && !item.is_disputed && item.status !== 'DISPUTED') return false;
-            if (settlementFilter === 'CANCELLED' && !isCancelledItem(item)) return false;
-
-            if (settlementSearch.trim()) {
-              const q = settlementSearch.toLowerCase().trim();
-              return (
-                (item.booking_id && item.booking_id.toLowerCase().includes(q)) ||
-                (item.hotel_name && item.hotel_name.toLowerCase().includes(q)) ||
-                (item.guest_name && item.guest_name.toLowerCase().includes(q)) ||
-                (item.destination_summary && item.destination_summary.toLowerCase().includes(q))
-              );
-            }
-            return true;
-          });
+          const isCancelledItem = isCancelledSettlementItem;
+          const filteredItems = filterSettlementItems(rawItems);
 
           const onHoldCount = settlementData.summary?.on_hold_count !== undefined
             ? settlementData.summary.on_hold_count
@@ -2144,7 +2435,7 @@ const OwnerDashboard = () => {
                   <div className="flex flex-wrap items-center gap-2.5">
                     <button
                       type="button"
-                      onClick={handleDownloadStatementPdf}
+                      onClick={() => handleDownloadStatementPdf()}
                       disabled={downloadingStatement}
                       className="px-3.5 py-1.5 rounded-full bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-300 text-xs font-black flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
                       title="Download Official Settlement Statement PDF"
@@ -2278,15 +2569,49 @@ const OwnerDashboard = () => {
                   </button>
                 </div>
 
-                <div className="relative sm:w-72 shrink-0">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    placeholder="Search booking ID, hotel, guest..."
-                    value={settlementSearch}
-                    onChange={(e) => setSettlementSearch(e.target.value)}
-                    className="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 placeholder-slate-400 outline-none focus:border-sky-600 focus:bg-white"
-                  />
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1 text-[11px] font-bold text-slate-600">
+                    <CalendarIcon className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <input
+                      type="date"
+                      value={settlementFromDate}
+                      onChange={(e) => setSettlementFromDate(e.target.value)}
+                      title="Statement From Date"
+                      className="bg-transparent text-xs font-bold text-slate-700 outline-none cursor-pointer"
+                    />
+                    <span className="text-slate-400">to</span>
+                    <input
+                      type="date"
+                      value={settlementToDate}
+                      onChange={(e) => setSettlementToDate(e.target.value)}
+                      title="Statement To Date"
+                      className="bg-transparent text-xs font-bold text-slate-700 outline-none cursor-pointer"
+                    />
+                    {(settlementFromDate || settlementToDate) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSettlementFromDate('');
+                          setSettlementToDate('');
+                        }}
+                        className="text-rose-500 hover:text-rose-700 cursor-pointer ml-0.5"
+                        title="Clear date filter"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="relative sm:w-64 shrink-0">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      placeholder="Search booking ID, hotel, guest..."
+                      value={settlementSearch}
+                      onChange={(e) => setSettlementSearch(e.target.value)}
+                      className="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 placeholder-slate-400 outline-none focus:border-sky-600 focus:bg-white"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -2906,59 +3231,100 @@ const OwnerDashboard = () => {
 
         {/* Tab Content 2: Booked Rooms & Guest Reservations Table */}
         {activeTab === 'BOOKED_ROOMS' && (
-          <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div>
-                <h2 className="text-xl font-black text-slate-900">Booked Rooms & Guest Reservations</h2>
-                <p className="text-xs text-slate-500 font-semibold"></p>
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              <h2 className="text-xl font-black text-slate-900 whitespace-nowrap">Booked Rooms & Guest Reservations</h2>
+              <button
+                type="button"
+                onClick={handleDownloadReservationStatementPdf}
+                disabled={downloadingReservationPdf}
+                className="px-3.5 py-1.5 rounded-full bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-300 text-xs font-black flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer disabled:opacity-50 shrink-0 whitespace-nowrap"
+                title="Download PDF Statement for all matching reservations"
+              >
+                <Download className="w-3.5 h-3.5 text-sky-600" />
+                <span>{downloadingReservationPdf ? 'Generating PDF...' : 'Download Statement PDF'}</span>
+              </button>
+            </div>
+
+            {/* Single-line Status, Hotel & Date Filters */}
+            <div className="bg-white p-2.5 sm:px-3.5 rounded-2xl border border-slate-200 shadow-2xs flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5">
+              <div className="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-bold border border-slate-200 shrink-0 whitespace-nowrap">
+                <button
+                  type="button"
+                  onClick={() => setReservationTabFilter('ALL')}
+                  className={`px-2.5 py-1 rounded-lg transition-all whitespace-nowrap cursor-pointer ${reservationTabFilter === 'ALL' ? 'bg-white shadow-xs font-black text-slate-900' : 'text-slate-600 hover:text-slate-900'}`}
+                >
+                  All ({bookings.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReservationTabFilter('CONFIRMED')}
+                  className={`px-2.5 py-1 rounded-lg transition-all whitespace-nowrap cursor-pointer ${reservationTabFilter === 'CONFIRMED' ? 'bg-white shadow-xs font-black text-slate-900' : 'text-slate-600 hover:text-slate-900'}`}
+                >
+                  Confirmed ({bookings.filter(b => ['CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT'].includes((b.booking_status || b.status || '').toUpperCase()) && !isCancellationBooking(b)).length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReservationTabFilter('PENDING')}
+                  className={`px-2.5 py-1 rounded-lg transition-all whitespace-nowrap cursor-pointer ${reservationTabFilter === 'PENDING' ? 'bg-white shadow-xs font-black text-amber-800' : 'text-slate-600 hover:text-slate-900'}`}
+                >
+                  Pending ({bookings.filter(b => (b.booking_status || '').toUpperCase() === 'PENDING_PAYMENT' && !isCancellationBooking(b)).length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReservationTabFilter('CANCELLATIONS')}
+                  className={`px-2.5 py-1 rounded-lg transition-all flex items-center gap-1 whitespace-nowrap cursor-pointer ${reservationTabFilter === 'CANCELLATIONS' ? 'bg-rose-600 text-white shadow-xs font-black' : 'text-rose-700 hover:bg-rose-50'}`}
+                >
+                  <RotateCcw className="w-3 h-3 shrink-0" />
+                  <span>Cancellations ({bookings.filter(b => isCancellationBooking(b)).length})</span>
+                </button>
               </div>
 
-              {/* Status Filter Tabs & Hotel Filter */}
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-bold border border-slate-200">
-                  <button
-                    type="button"
-                    onClick={() => setReservationTabFilter('ALL')}
-                    className={`px-3 py-1 rounded-lg transition-all ${reservationTabFilter === 'ALL' ? 'bg-white shadow-xs font-black text-slate-900' : 'text-slate-600 hover:text-slate-900'}`}
-                  >
-                    All ({bookings.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setReservationTabFilter('CONFIRMED')}
-                    className={`px-3 py-1 rounded-lg transition-all ${reservationTabFilter === 'CONFIRMED' ? 'bg-white shadow-xs font-black text-slate-900' : 'text-slate-600 hover:text-slate-900'}`}
-                  >
-                    Confirmed ({bookings.filter(b => ['CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT'].includes((b.booking_status || b.status || '').toUpperCase()) && !isCancellationBooking(b)).length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setReservationTabFilter('PENDING')}
-                    className={`px-3 py-1 rounded-lg transition-all ${reservationTabFilter === 'PENDING' ? 'bg-white shadow-xs font-black text-amber-800' : 'text-slate-600 hover:text-slate-900'}`}
-                  >
-                    Pending ({bookings.filter(b => (b.booking_status || '').toUpperCase() === 'PENDING_PAYMENT' && !isCancellationBooking(b)).length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setReservationTabFilter('CANCELLATIONS')}
-                    className={`px-3 py-1 rounded-lg transition-all flex items-center gap-1.5 ${reservationTabFilter === 'CANCELLATIONS' ? 'bg-rose-600 text-white shadow-xs font-black' : 'text-rose-700 hover:bg-rose-50'}`}
-                  >
-                    <RotateCcw className="w-3 h-3" />
-                    <span>Cancellations ({bookings.filter(b => isCancellationBooking(b)).length})</span>
-                  </button>
-                </div>
-
-                <div className="flex items-center gap-2">
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+                <div className="flex items-center gap-1.5 shrink-0">
                   <span className="text-xs font-bold text-slate-500">Hotel:</span>
                   <select
                     value={selectedHotelFilter}
                     onChange={(e) => setSelectedHotelFilter(e.target.value)}
-                    className="px-3 py-1.5 bg-white border border-slate-300 rounded-xl text-xs font-extrabold text-slate-800 outline-none focus:border-teal-600"
+                    className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-extrabold text-slate-800 outline-none focus:border-teal-600 focus:bg-white cursor-pointer"
                   >
                     <option value="ALL">All Properties</option>
                     {hotels.map((h) => (
                       <option key={h.id} value={h.id}>{h.name}</option>
                     ))}
                   </select>
+                </div>
+
+                <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1 text-[11px] font-bold text-slate-600 shrink-0 whitespace-nowrap">
+                  <CalendarIcon className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <input
+                    type="date"
+                    value={reservationFromDate}
+                    onChange={(e) => setReservationFromDate(e.target.value)}
+                    title="Filter check-in / booking from date"
+                    className="bg-transparent text-xs font-bold text-slate-700 outline-none cursor-pointer"
+                  />
+                  <span className="text-slate-400">to</span>
+                  <input
+                    type="date"
+                    value={reservationToDate}
+                    onChange={(e) => setReservationToDate(e.target.value)}
+                    title="Filter check-in / booking to date"
+                    className="bg-transparent text-xs font-bold text-slate-700 outline-none cursor-pointer"
+                  />
+                  {(reservationFromDate || reservationToDate) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setReservationFromDate('');
+                        setReservationToDate('');
+                      }}
+                      className="text-rose-500 hover:text-rose-700 cursor-pointer ml-0.5"
+                      title="Clear date filter"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
@@ -3002,54 +3368,58 @@ const OwnerDashboard = () => {
                 {/* Desktop Table View */}
                 <div className="hidden lg:block overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-100 text-slate-700 font-extrabold uppercase tracking-wider border-b border-slate-200">
+                    <thead className="bg-slate-100 text-slate-700 font-extrabold uppercase tracking-wider border-b border-slate-200 text-[11px]">
                       <tr>
-                        <th className="p-4">Booking Code</th>
-                        <th className="p-4">Hotel Property</th>
-                        <th className="p-4">Room Category & Reserved Unit(s)</th>
-                        <th className="p-4">Guest Info</th>
-                        <th className="p-4 whitespace-nowrap">Stay Dates</th>
-                        <th className="p-4">Total Amount</th>
-                        <th className="p-4">Booking Status</th>
-                        <th className="p-4">Payment Status</th>
-                        <th className="p-4 text-right">Actions</th>
+                        <th className="px-3 py-3.5">Booking Code</th>
+                        <th className="px-3 py-3.5">Hotel Property</th>
+                        <th className="px-3 py-3.5">Room Category &amp; Unit(s)</th>
+                        <th className="px-3 py-3.5">Guest Info</th>
+                        <th className="px-3 py-3.5 whitespace-nowrap">Stay Dates</th>
+                        <th className="px-3 py-3.5 whitespace-nowrap">Total Amount</th>
+                        <th className="px-3 py-3.5">Booking Status</th>
+                        <th className="px-3 py-3.5">Payment Status</th>
+                        <th className="px-3 py-3.5 text-right">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 font-semibold">
-                      {filteredBookings.slice((bookingPage - 1) * 10, bookingPage * 10).map((b) => (
+                      {visibleReservations.map((b) => (
                         <tr key={b.id} className="hover:bg-slate-50 transition-colors">
 
                           {/* Booking Code */}
-                          <td className="p-4 font-mono font-bold text-slate-900 whitespace-nowrap">
+                          <td className="px-3 py-3.5 font-mono font-bold text-slate-900 whitespace-nowrap">
                             #{b.id}
                             <div className="text-[10px] text-slate-400 font-normal font-sans">{formatDisplayDate(b.created_at)}</div>
                           </td>
 
                           {/* Hotel Property */}
-                          <td className="p-4 font-extrabold text-slate-900">
-                            {b.hotel_details?.name || `Hotel #${b.hotel}`}
-                            <div className="text-[10px] text-slate-500 font-medium">{b.hotel_details?.city}</div>
+                          <td className="px-3 py-3.5 font-extrabold text-slate-900 max-w-[140px]">
+                            <div className="truncate" title={b.hotel_details?.name || `Hotel #${b.hotel}`}>
+                              {b.hotel_details?.name || `Hotel #${b.hotel}`}
+                            </div>
+                            <div className="text-[10px] text-slate-500 font-medium truncate">{b.hotel_details?.city}</div>
                           </td>
 
                           {/* Room Category & Reserved Room Numbers */}
-                          <td className="p-4">
-                            <div className="font-extrabold text-teal-800">{b.room_details?.title || `Room #${b.room}`}</div>
-                            <div className="mt-1 inline-flex items-center gap-1 bg-rose-50 border border-rose-200 text-rose-700 px-2 py-0.5 rounded text-[11px] font-mono font-bold">
-                              <DoorClosed className="w-3 h-3 text-rose-600" />
-                              <span>Reserved Units: {b.room_number || 'Room 101'}</span>
+                          <td className="px-3 py-3.5 max-w-[165px]">
+                            <div className="font-extrabold text-teal-800 truncate" title={b.room_details?.title || `Room #${b.room}`}>
+                              {b.room_details?.title || `Room #${b.room}`}
+                            </div>
+                            <div className="mt-1 inline-flex items-center gap-1 bg-rose-50 border border-rose-200 text-rose-700 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold max-w-full">
+                              <DoorClosed className="w-3 h-3 text-rose-600 shrink-0" />
+                              <span className="truncate">Units: {b.room_number || 'Room 101'}</span>
                             </div>
                           </td>
 
                           {/* Guest Info */}
-                          <td className="p-4">
-                            <div className="font-extrabold text-slate-900">{b.guest_name || b.customer_name || 'Guest'}</div>
-                            <div className="text-[10px] text-slate-500 font-mono">{b.guest_phone || 'No phone'}</div>
-                            <div className="text-[10px] text-slate-400 font-mono truncate max-w-[150px]">{b.guest_email}</div>
+                          <td className="px-3 py-3.5 max-w-[145px]">
+                            <div className="font-extrabold text-slate-900 truncate">{b.guest_name || b.customer_name || 'Guest'}</div>
+                            <div className="text-[10px] text-slate-500 font-mono truncate">{b.guest_phone || 'No phone'}</div>
+                            <div className="text-[10px] text-slate-400 font-mono truncate" title={b.guest_email}>{b.guest_email}</div>
                           </td>
 
                           {/* Stay Dates */}
-                          <td className="p-4 text-slate-700 whitespace-nowrap min-w-[170px]">
-                            <div className="font-bold text-slate-900 text-xs flex items-center gap-1.5">
+                          <td className="px-3 py-3.5 text-slate-700 whitespace-nowrap">
+                            <div className="font-bold text-slate-900 text-[11px] flex items-center gap-1">
                               <span>{formatDisplayDate(b.check_in)}</span>
                               <span className="text-slate-400 font-normal">→</span>
                               <span>{formatDisplayDate(b.check_out)}</span>
@@ -3058,12 +3428,12 @@ const OwnerDashboard = () => {
                           </td>
 
                           {/* Total Amount */}
-                          <td className="p-4">
-                            <div className="text-teal-600 font-black text-sm">₹{parseFloat(b.total_amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
+                          <td className="px-3 py-3.5 whitespace-nowrap">
+                            <div className="text-teal-600 font-black text-xs">₹{parseFloat(b.total_amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
                           </td>
 
                           {/* Booking Status */}
-                          <td className="p-4">
+                          <td className="px-3 py-3.5">
                             {(() => {
                               const isCancel = isCancellationBooking(b);
                               const isRefunded = (b.payment_status || '').toUpperCase() === 'REFUNDED' ||
@@ -3073,20 +3443,20 @@ const OwnerDashboard = () => {
 
                               if (isRefunded) {
                                 return (
-                                  <span className="px-2.5 py-1 rounded-md text-[10px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-800 border border-emerald-300 inline-flex items-center gap-1">
-                                    <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Cancelled (Refunded)
+                                  <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-800 border border-emerald-300 inline-flex items-center gap-1 whitespace-nowrap">
+                                    <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" /> Cancelled (Refunded)
                                   </span>
                                 );
                               }
                               if (isCancel) {
                                 return (
-                                  <span className="px-2.5 py-1 rounded-md text-[10px] font-black uppercase tracking-wider bg-rose-50 text-rose-800 border border-rose-300 inline-flex items-center gap-1">
-                                    <RotateCcw className="w-3 h-3 text-rose-600" /> Cancelled (Room Released)
+                                  <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-rose-50 text-rose-800 border border-rose-300 inline-flex items-center gap-1 whitespace-nowrap">
+                                    <RotateCcw className="w-3 h-3 text-rose-600 shrink-0" /> Cancelled (Released)
                                   </span>
                                 );
                               }
                               return (
-                                <span className={`px-2.5 py-1 rounded-md text-[10px] font-extrabold uppercase tracking-wider ${b.booking_status === 'CONFIRMED' ? 'bg-teal-50 text-teal-800 border border-teal-200' :
+                                <span className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider whitespace-nowrap ${b.booking_status === 'CONFIRMED' ? 'bg-teal-50 text-teal-800 border border-teal-200' :
                                   b.booking_status === 'CHECKED_IN' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' :
                                     b.booking_status === 'CHECKED_OUT' ? 'bg-slate-100 text-slate-700 border border-slate-200' :
                                       b.booking_status === 'CANCELLED' ? 'bg-rose-50 text-rose-700 border border-rose-200' :
@@ -3099,7 +3469,7 @@ const OwnerDashboard = () => {
                           </td>
 
                           {/* Payment Status */}
-                          <td className="p-4">
+                          <td className="px-3 py-3.5 whitespace-nowrap">
                             <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${b.payment_status === 'CONFIRMED' || b.payment_status === 'PAID' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' :
                               b.payment_status === 'REFUNDED' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200 font-black' :
                                 b.payment_status === 'REFUND_PENDING' ? 'bg-amber-100 text-amber-900 border border-amber-300 font-black' :
@@ -3111,46 +3481,8 @@ const OwnerDashboard = () => {
                           </td>
 
                           {/* Actions Column */}
-                          <td className="p-4 text-right whitespace-nowrap">
+                          <td className="px-3 py-3.5 text-right whitespace-nowrap">
                             <div className="inline-flex items-center gap-1.5 justify-end">
-                              {(() => {
-                                const isCancel = isCancellationBooking(b);
-                                const isRefunded = (b.payment_status || '').toUpperCase() === 'REFUNDED' ||
-                                  (b.refund_status || '').toUpperCase() === 'REFUNDED' ||
-                                  (b.booking_status || '').toUpperCase() === 'REFUNDED' ||
-                                  (b.status || '').toUpperCase() === 'REFUNDED';
-
-                                if (isRefunded) {
-                                  return (
-                                    <span className="px-2 py-1 rounded-md text-[10px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-800 border border-emerald-200 inline-flex items-center gap-1">
-                                      <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Refund Disbursed
-                                    </span>
-                                  );
-                                }
-
-                                if (isCancel) {
-                                  return (
-                                    <span className="px-2 py-1 rounded-md text-[10px] font-black uppercase tracking-wider bg-rose-50 text-rose-800 border border-rose-200">
-                                      Room Released
-                                    </span>
-                                  );
-                                }
-                                return null;
-                              })()}
-
-                              {['CONFIRMED', 'PENDING_PAYMENT'].includes((b.booking_status || '').toUpperCase()) && !isCancellationBooking(b) && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleMarkNoShow(b)}
-                                  disabled={markingNoShowId === b.id}
-                                  className="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-600 text-amber-800 hover:text-white border border-amber-300 text-xs font-black transition-all inline-flex items-center gap-1 cursor-pointer"
-                                  title="Mark Guest as No-Show"
-                                >
-                                  <UserX className="w-3.5 h-3.5" />
-                                  {markingNoShowId === b.id ? '...' : 'No-Show'}
-                                </button>
-                              )}
-
                               <button
                                 type="button"
                                 onClick={() => setSelectedBookingForDetails(b)}
@@ -3170,7 +3502,7 @@ const OwnerDashboard = () => {
 
                 {/* Mobile Cards View (Stacked Vertically without Horizontal Scrolling) */}
                 <div className="block lg:hidden divide-y divide-slate-100 p-3 sm:p-4 space-y-3">
-                  {filteredBookings.slice((bookingPage - 1) * 10, bookingPage * 10).map((b) => {
+                  {visibleReservations.map((b) => {
                     const isCancel = isCancellationBooking(b);
                     const isRefunded = (b.payment_status || '').toUpperCase() === 'REFUNDED' ||
                       (b.refund_status || '').toUpperCase() === 'REFUNDED' ||
@@ -3246,17 +3578,6 @@ const OwnerDashboard = () => {
 
                         {/* Actions */}
                         <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-                          {['CONFIRMED', 'PENDING_PAYMENT'].includes((b.booking_status || '').toUpperCase()) && !isCancellationBooking(b) && (
-                            <button
-                              type="button"
-                              onClick={() => handleMarkNoShow(b)}
-                              disabled={markingNoShowId === b.id}
-                              className="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-600 text-amber-800 hover:text-white border border-amber-300 text-xs font-bold transition-all inline-flex items-center gap-1 cursor-pointer"
-                            >
-                              <UserX className="w-3.5 h-3.5" />
-                              {markingNoShowId === b.id ? '...' : 'No-Show'}
-                            </button>
-                          )}
                           <button
                             type="button"
                             onClick={() => setSelectedBookingForDetails(b)}
@@ -3271,7 +3592,7 @@ const OwnerDashboard = () => {
                 </div>
                 <Pagination
                   currentPage={bookingPage}
-                  totalItems={filteredBookings.length}
+                  totalItems={reservationsTotalForPagination}
                   itemsPerPage={10}
                   onPageChange={setBookingPage}
                   color="teal"
@@ -3736,60 +4057,13 @@ const OwnerDashboard = () => {
         {/* Tab Content: Task Management for Hotel Owner */}
         {activeTab === 'TASKS' && (
           <div className="animate-fade-in">
-            <OwnerTaskManagement hotels={hotels} />
+            <OwnerTaskManagement hotels={hotels} createTrigger={taskCreateTrigger} />
           </div>
         )}
 
         {/* Tab Content 4: Settings Group with Sub-Items */}
         {(activeTab === 'SETTINGS' || activeTab.startsWith('SETTING_')) && (
           <div className="space-y-6 animate-fade-in">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
-              <div>
-                <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
-                  <Settings className="w-5 h-5 text-rose-600" /> Settings Portal
-                </h2>
-                <p className="text-xs text-slate-500 font-semibold mt-0.5">
-                  Configure host profile info, Razorpay merchant payment keys, bank payout details, and notifications.
-                </p>
-              </div>
-
-              {/* Sub-item Pills Filter Bar */}
-              <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-2xl border border-slate-200 overflow-x-auto max-w-full scrollbar-none [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] shrink-0">
-                <button
-                  type="button"
-                  onClick={() => handleSelectTab('SETTING_PROFILE')}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${activeTab === 'SETTING_PROFILE' || activeTab === 'SETTINGS'
-                    ? 'bg-white text-rose-700 shadow-xs font-black'
-                    : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                >
-                  <User className="w-3.5 h-3.5" /> {t('personal_profile')}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleSelectTab('SETTING_PAYOUT')}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${activeTab === 'SETTING_PAYOUT' || activeTab === 'SETTING_RAZORPAY'
-                    ? 'bg-white text-rose-700 shadow-xs font-black'
-                    : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                >
-                  <Lock className="w-3.5 h-3.5 text-rose-600" /> {t('bank_payout')}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleSelectTab('SETTING_NOTIFICATIONS')}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${activeTab === 'SETTING_NOTIFICATIONS'
-                    ? 'bg-white text-rose-700 shadow-xs font-black'
-                    : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                >
-                  <Bell className="w-3.5 h-3.5" /> {t('notification_alerts')}
-                </button>
-              </div>
-            </div>
-
             <form onSubmit={handleSaveSettings} className="space-y-6">
               {/* 1. Personal Host Information Sub-Section */}
               {(activeTab === 'SETTING_PROFILE' || activeTab === 'SETTINGS') && (
@@ -4886,20 +5160,7 @@ const OwnerDashboard = () => {
             )}
 
             {/* Modal Actions Footer */}
-            <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-              <div>
-                {['CONFIRMED', 'PENDING_PAYMENT'].includes((selectedBookingForDetails.booking_status || '').toUpperCase()) && !isCancellationBooking(selectedBookingForDetails) && (
-                  <button
-                    type="button"
-                    onClick={() => handleMarkNoShow(selectedBookingForDetails)}
-                    disabled={markingNoShowId === selectedBookingForDetails.id}
-                    className="px-4 py-2 rounded-xl bg-amber-50 hover:bg-amber-600 text-amber-800 hover:text-white border border-amber-300 text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs"
-                  >
-                    <UserX className="w-4 h-4" />
-                    {markingNoShowId === selectedBookingForDetails.id ? 'Marking...' : 'Mark Guest as No-Show'}
-                  </button>
-                )}
-              </div>
+            <div className="flex items-center justify-end pt-2 border-t border-slate-100">
               <button
                 type="button"
                 onClick={() => setSelectedBookingForDetails(null)}

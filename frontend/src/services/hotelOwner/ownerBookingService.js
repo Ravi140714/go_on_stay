@@ -8,9 +8,46 @@ import apiClient from '../apiClient';
 import { ENDPOINTS } from '../../config/apiEndpoints';
 
 export const ownerBookingService = {
-  getOwnerBookings: async (config = {}) => {
-    const response = await apiClient.get(ENDPOINTS.BOOKINGS.MY_BOOKINGS, config);
+  getOwnerBookings: async (params = {}, config = {}) => {
+    const response = await apiClient.get(ENDPOINTS.BOOKINGS.MY_BOOKINGS, {
+      ...config,
+      params: { page: 1, page_size: 10, ...(config.params || {}), ...params },
+    });
     return response.data;
+  },
+
+  /**
+   * Fetch all authorized reservation records for the authenticated Hotel Owner
+   * across every server-side page so exports never truncate to a single page.
+   */
+  getAllOwnerBookings: async (params = {}) => {
+    const allResults = [];
+    let page = 1;
+    let totalCount = 0;
+    const MAX_PAGES = 100;
+
+    while (page <= MAX_PAGES) {
+      const response = await apiClient.get(ENDPOINTS.BOOKINGS.MY_BOOKINGS, {
+        skipDedupe: true,
+        params: { ...params, page, page_size: 100 },
+      });
+      const data = response.data;
+
+      if (Array.isArray(data)) {
+        return { results: data, count: data.length };
+      }
+
+      const pageItems = Array.isArray(data?.results) ? data.results : [];
+      totalCount = typeof data?.count === 'number' ? data.count : allResults.length + pageItems.length;
+      allResults.push(...pageItems);
+
+      if (!data?.next || pageItems.length === 0 || allResults.length >= totalCount) {
+        break;
+      }
+      page += 1;
+    }
+
+    return { results: allResults, count: totalCount || allResults.length };
   },
 
   getBookingDetail: async (bookingId, config = {}) => {

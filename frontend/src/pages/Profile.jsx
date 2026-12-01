@@ -11,6 +11,7 @@ import { useLanguage } from '../context/LanguageContext';
 import api from '../services/api';
 import { authService, profileService } from '../services';
 import { parseApiError } from '../utils/errorHandler';
+import { uploadAvatarWithFallback } from '../utils/cloudinaryUpload';
 import FieldError from '../components/FieldError';
 
 const languagesList = [
@@ -107,32 +108,41 @@ const Profile = () => {
       return;
     }
 
-    if (file.size > 5 * 1024 * 1024) {
-      showToast('Image size must be less than 5MB.', 'error');
+    if (file.size > 10 * 1024 * 1024) {
+      showToast('Image size must be less than 10MB.', 'error');
       return;
     }
 
     // Local instant preview
     const previewUrl = URL.createObjectURL(file);
     setAvatarPreview(previewUrl);
-
-    // Prepare multipart/form-data payload with avatar file only
     setAvatarLoading(true);
-    const data = new FormData();
-    data.append('avatar', file);
 
-    const res = await updateProfile(data);
-    if (res.success) {
-      if (res.user?.avatar) {
-        setAvatarPreview(res.user.avatar);
+    try {
+      const uploadResult = await uploadAvatarWithFallback({
+        file,
+        role: user?.role,
+      });
+
+      const res = await updateProfile(uploadResult.payload);
+      if (res.success) {
+        const savedAvatar = res.user?.avatar || res.user?.avatar_url || uploadResult.secureUrl;
+        if (savedAvatar) {
+          setAvatarPreview(savedAvatar);
+        }
+      } else {
+        setAvatarPreview(user?.avatar || user?.avatar_url || null);
       }
-    } else {
-      // Revert preview on error
-      setAvatarPreview(user?.avatar || null);
-    }
-    setAvatarLoading(false);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
+    } catch (err) {
+      console.error('Avatar upload error:', err);
+      showToast(err?.message || 'Failed to upload profile photo.', 'error');
+      setAvatarPreview(user?.avatar || user?.avatar_url || null);
+    } finally {
+      URL.revokeObjectURL(previewUrl);
+      setAvatarLoading(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
     }
   };
 

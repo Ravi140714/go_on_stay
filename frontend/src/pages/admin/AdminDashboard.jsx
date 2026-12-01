@@ -148,6 +148,7 @@ const AdminDashboard = () => {
   const [refundFilterStatus, setRefundFilterStatus] = useState('ALL'); // 'ALL' | 'PENDING' | 'AWAITING_OWNER' | 'REFUNDED' | 'FAILED'
   const [refundModeFilter, setRefundModeFilter] = useState('ALL'); // 'ALL' | 'ORIGINAL_SOURCE' | 'BANK_TRANSFER' | 'UPI'
   const [adminRefundsApiList, setAdminRefundsApiList] = useState([]);
+  const [refundBookingsSource, setRefundBookingsSource] = useState(() => getCachedAdminData('bookings', []));
   const [syncingGatewayBookingId, setSyncingGatewayBookingId] = useState(null);
   const [retryingRefundBookingId, setRetryingRefundBookingId] = useState(null);
   const [fetchingBackendRefundDetails, setFetchingBackendRefundDetails] = useState(false);
@@ -215,12 +216,14 @@ const AdminDashboard = () => {
   const [isBackendUsersPaginated, setIsBackendUsersPaginated] = useState(false);
   const usersAbortControllerRef = useRef(null);
   const isInitialUsersMountRef = useRef(true);
+  const usersLoadedPageRef = useRef(1);
 
   const fetchAdminUsers = async (search = '', role = userRoleFilter, page = adminUsersPage) => {
     if (usersAbortControllerRef.current) {
       usersAbortControllerRef.current.abort();
     }
-    usersAbortControllerRef.current = new AbortController();
+    const controller = new AbortController();
+    usersAbortControllerRef.current = controller;
 
     setLoadingUsers(true);
     try {
@@ -237,7 +240,7 @@ const AdminDashboard = () => {
 
       const data = await adminUserService.getAllUsers({
         params,
-        signal: usersAbortControllerRef.current.signal,
+        signal: controller.signal,
       });
 
       const isPaginated = !Array.isArray(data) && Array.isArray(data?.results);
@@ -246,12 +249,15 @@ const AdminDashboard = () => {
       const raw = isPaginated ? data.results : (Array.isArray(data) ? data : []);
       setUsersList(raw);
       setUsersTotalCount(data?.count ?? raw.length);
+      usersLoadedPageRef.current = page || 1;
     } catch (err) {
       if (err.name !== 'CanceledError' && err.code !== 'ERR_CANCELED' && err.message !== 'canceled') {
         console.warn('Failed to fetch admin users:', err);
       }
     } finally {
-      setLoadingUsers(false);
+      if (usersAbortControllerRef.current === controller) {
+        setLoadingUsers(false);
+      }
     }
   };
 
@@ -274,7 +280,20 @@ const AdminDashboard = () => {
       }
     }
 
-    const delay = searchChanged ? 400 : 0;
+    if (
+      !searchChanged &&
+      !roleChanged &&
+      !searchQuery.trim() &&
+      userRoleFilter === 'ALL' &&
+      adminUsersPage === 1 &&
+      usersLoadedPageRef.current === 1 &&
+      usersList.length > 0 &&
+      Date.now() - lastAdminDataFetchTimeRef.current < 15000
+    ) {
+      return;
+    }
+
+    const delay = searchChanged ? 350 : 0;
     const timer = setTimeout(() => {
       fetchAdminUsers(searchQuery, userRoleFilter, adminUsersPage);
     }, delay);
@@ -283,81 +302,321 @@ const AdminDashboard = () => {
   }, [searchQuery, userRoleFilter, adminUsersPage, activeTab]);
 
   // Dedicated Search & Pagination Integration for Hotels
+  const hotelsAbortControllerRef = useRef(null);
+  const prevHotelsSearchRef = useRef(searchQuery);
+  const hotelsLoadedPageRef = useRef(1);
+
   const fetchAdminHotels = async (search = searchQuery, page = adminHotelsPage) => {
+    if (hotelsAbortControllerRef.current) {
+      hotelsAbortControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    hotelsAbortControllerRef.current = controller;
+
     try {
       const params = { page: page || 1, page_size: 10, sort_by: 'newest' };
       const cleanSearch = (search || '').trim();
       if (cleanSearch) params.search = cleanSearch;
-      const res = await adminHotelService.getAllHotels(params);
+      const res = await adminHotelService.getAllHotels(params, { signal: controller.signal });
       const raw = res?.results || res || [];
       setHotelsList(raw);
       if (res?.count !== undefined) setHotelsTotalCount(res.count);
+      hotelsLoadedPageRef.current = page || 1;
     } catch (err) {
-      console.warn('Failed to fetch admin hotels:', err);
+      if (err.name !== 'CanceledError' && err.code !== 'ERR_CANCELED' && err.message !== 'canceled') {
+        console.warn('Failed to fetch admin hotels:', err);
+      }
     }
   };
 
   useEffect(() => {
     if (activeTab !== 'HOTELS') return;
+    const searchChanged = prevHotelsSearchRef.current !== searchQuery;
+    prevHotelsSearchRef.current = searchQuery;
+
+    if (
+      !searchChanged &&
+      !searchQuery.trim() &&
+      adminHotelsPage === 1 &&
+      hotelsLoadedPageRef.current === 1 &&
+      hotelsList.length > 0 &&
+      Date.now() - lastAdminDataFetchTimeRef.current < 15000
+    ) {
+      return;
+    }
+
+    const delay = searchChanged ? 350 : 0;
     const timer = setTimeout(() => {
       fetchAdminHotels(searchQuery, adminHotelsPage);
-    }, 300);
+    }, delay);
     return () => clearTimeout(timer);
   }, [searchQuery, adminHotelsPage, activeTab]);
 
   // Dedicated Search & Pagination Integration for Bookings
+  const bookingsAbortControllerRef = useRef(null);
+  const prevBookingsSearchRef = useRef(searchQuery);
+  const bookingsLoadedPageRef = useRef(1);
+
   const fetchAdminBookings = async (search = searchQuery, page = adminBookingsPage) => {
+    if (bookingsAbortControllerRef.current) {
+      bookingsAbortControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    bookingsAbortControllerRef.current = controller;
+
     try {
       const params = { page: page || 1, page_size: 10 };
       const cleanSearch = (search || '').trim();
       if (cleanSearch) params.search = cleanSearch;
-      const res = await adminBookingService.getAllBookings(params);
+      const res = await adminBookingService.getAllBookings(params, { signal: controller.signal });
       const raw = res?.results || res || [];
       setBookingsList(raw);
       if (res?.count !== undefined) setBookingsTotalCount(res.count);
+      bookingsLoadedPageRef.current = page || 1;
     } catch (err) {
-      console.warn('Failed to fetch admin bookings:', err);
+      if (err.name !== 'CanceledError' && err.code !== 'ERR_CANCELED' && err.message !== 'canceled') {
+        console.warn('Failed to fetch admin bookings:', err);
+      }
     }
   };
 
   useEffect(() => {
     if (activeTab !== 'BOOKINGS') return;
+    const searchChanged = prevBookingsSearchRef.current !== searchQuery;
+    prevBookingsSearchRef.current = searchQuery;
+
+    if (
+      !searchChanged &&
+      !searchQuery.trim() &&
+      adminBookingsPage === 1 &&
+      bookingsLoadedPageRef.current === 1 &&
+      bookingsList.length > 0 &&
+      Date.now() - lastAdminDataFetchTimeRef.current < 15000
+    ) {
+      return;
+    }
+
+    const delay = searchChanged ? 350 : 0;
     const timer = setTimeout(() => {
       fetchAdminBookings(searchQuery, adminBookingsPage);
-    }, 300);
+    }, delay);
     return () => clearTimeout(timer);
   }, [searchQuery, adminBookingsPage, activeTab]);
 
+  // Shared full-dataset paginated fetcher (deduplicated & loop-safe)
+  const fetchAllPages = async (fetchPageFn, baseParams = {}, signal) => {
+    const items = [];
+    const seenKeys = new Set();
+    let page = 1;
+    const pageSize = 500;
+    while (page <= 50) {
+      const res = await fetchPageFn({ ...baseParams, page, page_size: pageSize }, { signal });
+      const chunk = Array.isArray(res) ? res : (res?.results || []);
+      let addedCount = 0;
+      chunk.forEach((item, idx) => {
+        const dedupeKey = item?.id !== undefined && item?.id !== null
+          ? `id:${item.id}`
+          : `idx:${page}:${idx}:${JSON.stringify(item)}`;
+        if (!seenKeys.has(dedupeKey)) {
+          seenKeys.add(dedupeKey);
+          items.push(item);
+          addedCount += 1;
+        }
+      });
+      if (
+        Array.isArray(res) ||
+        !res?.next ||
+        chunk.length === 0 ||
+        addedCount === 0 ||
+        (typeof res?.count === 'number' && items.length >= res.count)
+      ) {
+        break;
+      }
+      page += 1;
+    }
+    return items;
+  };
+
   // Dedicated Search & Pagination Integration for Payments
-  const fetchAdminPayments = async (search = searchQuery, page = adminPaymentsPage) => {
+  const paymentsAbortControllerRef = useRef(null);
+  const paymentsLoadedAllRef = useRef(false);
+
+  const fetchAdminPayments = async (search = searchQuery, forceRefresh = false) => {
+    if (paymentsLoadedAllRef.current && !forceRefresh && !search.trim()) {
+      return;
+    }
+    if (paymentsAbortControllerRef.current) {
+      paymentsAbortControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    paymentsAbortControllerRef.current = controller;
+
     try {
-      const params = { page: page || 1, page_size: 10 };
+      const baseParams = {};
       const cleanSearch = (search || '').trim();
-      if (cleanSearch) params.search = cleanSearch;
-      const res = await adminPaymentService.getAllPayments(params);
-      const raw = res?.results || res || [];
-      setPaymentsList(raw);
-      if (res?.count !== undefined) setPaymentsTotalCount(res.count);
+      if (cleanSearch) baseParams.search = cleanSearch;
+      const allPayments = await fetchAllPages(adminPaymentService.getAllPayments, baseParams, controller.signal);
+      setPaymentsList(allPayments);
+      setPaymentsTotalCount(allPayments.length);
+      if (!cleanSearch) paymentsLoadedAllRef.current = true;
     } catch (err) {
-      console.warn('Failed to fetch admin payments:', err);
+      if (err.name !== 'CanceledError' && err.code !== 'ERR_CANCELED' && err.message !== 'canceled') {
+        console.warn('Failed to fetch admin payments:', err);
+      }
     }
   };
 
   useEffect(() => {
     if (activeTab !== 'PAYMENTS') return;
+    const delay = searchQuery.trim() ? 350 : 0;
     const timer = setTimeout(() => {
-      fetchAdminPayments(searchQuery, adminPaymentsPage);
-    }, 300);
+      fetchAdminPayments(searchQuery, Boolean(searchQuery.trim()));
+    }, delay);
     return () => clearTimeout(timer);
-  }, [searchQuery, adminPaymentsPage, activeTab]);
+  }, [searchQuery, activeTab]);
+
+  // Fetch full settlements ledger across all pages while preserving summary & hotels_summary
+  const fetchFullSettlementsData = async (extraParams = {}) => {
+    const firstPage = await ownerEarningService.getSettlements({
+      skipDedupe: true,
+      params: { page: 1, page_size: 500, ...extraParams },
+    });
+    const allResults = [];
+    const seenIds = new Set();
+    const pushUnique = (chunk = []) => {
+      let added = 0;
+      chunk.forEach((item, idx) => {
+        const key = item?.id !== undefined && item?.id !== null ? `id:${item.id}` : `idx:${idx}:${item?.booking_id}`;
+        if (!seenIds.has(key)) {
+          seenIds.add(key);
+          allResults.push(item);
+          added += 1;
+        }
+      });
+      return added;
+    };
+
+    const initialChunk = Array.isArray(firstPage) ? firstPage : (firstPage?.results || []);
+    pushUnique(initialChunk);
+
+    let nextPage = 2;
+    const totalCount = typeof firstPage?.count === 'number' ? firstPage.count : initialChunk.length;
+    let hasMore = Boolean(firstPage?.next) || allResults.length < totalCount;
+
+    while (hasMore && allResults.length < totalCount && nextPage <= 50) {
+      const pageRes = await ownerEarningService.getSettlements({
+        skipDedupe: true,
+        params: { page: nextPage, page_size: 500, ...extraParams },
+      });
+      const chunk = Array.isArray(pageRes) ? pageRes : (pageRes?.results || []);
+      const added = pushUnique(chunk);
+      if (chunk.length === 0 || added === 0) break;
+      hasMore = Boolean(pageRes?.next) || allResults.length < totalCount;
+      nextPage += 1;
+    }
+
+    return {
+      ...(firstPage && !Array.isArray(firstPage) ? firstPage : {}),
+      results: allResults,
+    };
+  };
+
+  const mergeSettlementRows = (rows = []) => {
+    if (!rows || rows.length === 0) return;
+    setSettlementsList((prev) => {
+      const merged = [...prev];
+      const seen = new Set(merged.map((m) => String(m.id)));
+      rows.forEach((row) => {
+        if (!seen.has(String(row.id))) {
+          seen.add(String(row.id));
+          merged.push(row);
+        }
+      });
+      return merged;
+    });
+  };
+
+  const loadMissingSettlementsForHotel = (hotelId) => {
+    if (!hotelId || hotelId === 'ALL') return;
+    Promise.allSettled([
+      fetchFullSettlementsData({ hotel_id: hotelId }),
+      fetchFullSettlementsData({ hotel_id: hotelId, status: 'ON_HOLD' }),
+      fetchFullSettlementsData({ hotel_id: hotelId, status: 'ELIGIBLE' }),
+    ])
+      .then((responses) => {
+        const combined = [];
+        responses.forEach((res) => {
+          if (res.status === 'fulfilled' && Array.isArray(res.value?.results)) {
+            combined.push(...res.value.results);
+          }
+        });
+        mergeSettlementRows(combined);
+      })
+      .catch((err) => console.warn('Hotel-scoped settlement fetch notice:', err));
+  };
+
+  const handleSelectSettlementHotel = (hotelIdValue, initialFilter = 'ALL') => {
+    const val = String(hotelIdValue);
+    setSelectedHotelId(val);
+    setSettlementViewMode('HOTEL_WISE');
+    setSettlementFilter(initialFilter);
+    if (val !== 'ALL') {
+      loadMissingSettlementsForHotel(val);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab !== 'SETTLEMENTS') return;
+    if (!selectedHotelId || selectedHotelId === 'ALL') return;
+    const expectedTotal = Number(currentSelectedHotel?.total_bookings || 0);
+    if (expectedTotal > 0 && hotelScopedSettlements.length < expectedTotal) {
+      loadMissingSettlementsForHotel(selectedHotelId);
+    }
+  }, [activeTab, selectedHotelId, hotelsSummary.length]);
+
+  // Dedicated Full-Dataset Integration for Customer Refunds Tab (supports full multi-page filtering & client slicing)
+  const refundsAbortControllerRef = useRef(null);
+
+  const fetchAdminRefunds = async () => {
+    if (refundsAbortControllerRef.current) {
+      refundsAbortControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    refundsAbortControllerRef.current = controller;
+
+    try {
+      const [refundsRes, bookingsRes] = await Promise.allSettled([
+        fetchAllPages(adminRefundService.getRefunds, {}, controller.signal),
+        fetchAllPages(adminBookingService.getAllBookings, {}, controller.signal),
+      ]);
+      if (refundsRes.status === 'fulfilled') {
+        setAdminRefundsApiList(refundsRes.value);
+        setRefundsTotalCount(refundsRes.value.length);
+      }
+      if (bookingsRes.status === 'fulfilled') {
+        setRefundBookingsSource(mergePendingCancellations(bookingsRes.value));
+      }
+    } catch (err) {
+      if (err.name !== 'CanceledError' && err.code !== 'ERR_CANCELED' && err.message !== 'canceled') {
+        console.warn('Failed to load full refunds list:', err);
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab !== 'REFUNDS') return;
+    fetchAdminRefunds();
+  }, [activeTab]);
 
   // Dedicated Pagination Integration for Coupons
+  const couponsLoadedPageRef = useRef(1);
   const fetchAdminCoupons = async (page = adminCouponsPage) => {
     try {
       const res = await adminCouponService.getAllCoupons({ page: page || 1, page_size: 10 });
       const raw = res?.results || res || [];
       setCouponsList(raw);
       if (res?.count !== undefined) setCouponsTotalCount(res.count);
+      couponsLoadedPageRef.current = page || 1;
     } catch (err) {
       console.warn('Failed to fetch admin coupons:', err);
     }
@@ -365,6 +624,14 @@ const AdminDashboard = () => {
 
   useEffect(() => {
     if (activeTab !== 'COUPONS') return;
+    if (
+      adminCouponsPage === 1 &&
+      couponsLoadedPageRef.current === 1 &&
+      couponsList.length > 0 &&
+      Date.now() - lastAdminDataFetchTimeRef.current < 15000
+    ) {
+      return;
+    }
     fetchAdminCoupons(adminCouponsPage);
   }, [adminCouponsPage, activeTab]);
 
@@ -429,6 +696,43 @@ const AdminDashboard = () => {
     fetchAdminData();
   }, []);
 
+  const mergePendingCancellations = (list = []) => {
+    try {
+      const pendingMap = JSON.parse(localStorage.getItem('pending_cancellations') || '{}');
+      return list.map((b) => {
+        const p = pendingMap[String(b.id)] || pendingMap[String(b.booking_id)] || pendingMap[String(b.booking_id || '').replace(/^#/, '')];
+        if (!p) return b;
+        const bStatus = (b.booking_status || b.status || '').toUpperCase();
+        const pStatus = (b.payment_status || '').toUpperCase();
+        const rStatus = (b.refund_status || '').toUpperCase();
+        const isRefunded = bStatus === 'REFUNDED' || pStatus === 'REFUNDED' || rStatus === 'REFUNDED' || p.booking_status === 'REFUNDED';
+
+        return {
+          ...b,
+          status: isRefunded ? 'REFUNDED' : (p.booking_status || (p.owner_approval_status === 'APPROVED' ? 'OWNER_APPROVED' : (p.owner_approval_status === 'REJECTED' ? 'OWNER_REJECTED' : 'CANCEL_REQUESTED'))),
+          booking_status: isRefunded ? 'REFUNDED' : (p.booking_status || (p.owner_approval_status === 'APPROVED' ? 'OWNER_APPROVED' : (p.owner_approval_status === 'REJECTED' ? 'OWNER_REJECTED' : 'CANCEL_REQUESTED'))),
+          cancellation_status: isRefunded ? 'REFUNDED' : (p.cancellation_status || (p.owner_approval_status === 'APPROVED' ? 'OWNER_APPROVED' : (p.owner_approval_status === 'REJECTED' ? 'OWNER_REJECTED' : 'CANCEL_REQUESTED'))),
+          payment_status: isRefunded ? 'REFUNDED' : (p.payment_status || b.payment_status || 'REFUND_PENDING'),
+          owner_approval_status: p.owner_approval_status || (p.booking_status === 'OWNER_APPROVED' ? 'APPROVED' : (p.booking_status === 'OWNER_REJECTED' ? 'REJECTED' : 'PENDING')),
+          refund_amount: p.refundable_amount || b.refund_amount,
+          refundable_amount: p.refundable_amount || b.refundable_amount,
+          cancellation_reason: p.cancellation_reason || b.cancellation_reason,
+          rejection_reason: p.rejection_reason || b.rejection_reason,
+          cancellation_breakdown: {
+            ...(b.cancellation_breakdown || {}),
+            owner_approval: {
+              status: p.owner_approval_status || (p.booking_status === 'OWNER_APPROVED' ? 'APPROVED' : (p.booking_status === 'OWNER_REJECTED' ? 'REJECTED' : 'PENDING')),
+              reason: p.rejection_reason || ''
+            }
+          }
+        };
+      });
+    } catch (e) {
+      console.warn('LocalStorage admin merge notice:', e);
+      return list;
+    }
+  };
+
   const fetchAdminData = async (force = false) => {
     const now = Date.now();
     // Guard against duplicate execution: drop call if already in-flight or if triggered within 4s without manual force
@@ -456,7 +760,7 @@ const AdminDashboard = () => {
         adminBookingService.getAllBookings({ page: 1, page_size: 10 }),
         adminPaymentService.getAllPayments({ page: 1, page_size: 10 }),
         adminCouponService.getAllCoupons({ page: 1, page_size: 10 }),
-        ownerEarningService.getSettlements(),
+        fetchFullSettlementsData(),
         adminDashboardService.getProviderSetupStatus(),
         adminDashboardService.getPlatformSettings(),
         adminRefundService.getRefunds({ page: 1, page_size: 10, ...refundParams })
@@ -479,50 +783,23 @@ const AdminDashboard = () => {
       let rawBookings = bookingsRes.status === 'fulfilled' ? (bookingsRes.value?.results || bookingsRes.value || []) : [];
       let rawSettlements = settlementsRes.status === 'fulfilled' ? (settlementsRes.value?.results || []) : [];
 
-      try {
-        const pendingMap = JSON.parse(localStorage.getItem('pending_cancellations') || '{}');
-        rawBookings = rawBookings.map((b) => {
-          const p = pendingMap[String(b.id)] || pendingMap[String(b.booking_id)] || pendingMap[String(b.booking_id || '').replace(/^#/, '')];
-          if (p) {
-            const bStatus = (b.booking_status || b.status || '').toUpperCase();
-            const pStatus = (b.payment_status || '').toUpperCase();
-            const rStatus = (b.refund_status || '').toUpperCase();
-            const isRefunded = bStatus === 'REFUNDED' || pStatus === 'REFUNDED' || rStatus === 'REFUNDED' || p.booking_status === 'REFUNDED';
-
-            return {
-              ...b,
-              status: isRefunded ? 'REFUNDED' : (p.booking_status || (p.owner_approval_status === 'APPROVED' ? 'OWNER_APPROVED' : (p.owner_approval_status === 'REJECTED' ? 'OWNER_REJECTED' : 'CANCEL_REQUESTED'))),
-              booking_status: isRefunded ? 'REFUNDED' : (p.booking_status || (p.owner_approval_status === 'APPROVED' ? 'OWNER_APPROVED' : (p.owner_approval_status === 'REJECTED' ? 'OWNER_REJECTED' : 'CANCEL_REQUESTED'))),
-              cancellation_status: isRefunded ? 'REFUNDED' : (p.cancellation_status || (p.owner_approval_status === 'APPROVED' ? 'OWNER_APPROVED' : (p.owner_approval_status === 'REJECTED' ? 'OWNER_REJECTED' : 'CANCEL_REQUESTED'))),
-              payment_status: isRefunded ? 'REFUNDED' : (p.payment_status || b.payment_status || 'REFUND_PENDING'),
-              owner_approval_status: p.owner_approval_status || (p.booking_status === 'OWNER_APPROVED' ? 'APPROVED' : (p.booking_status === 'OWNER_REJECTED' ? 'REJECTED' : 'PENDING')),
-              refund_amount: p.refundable_amount || b.refund_amount,
-              refundable_amount: p.refundable_amount || b.refundable_amount,
-              cancellation_reason: p.cancellation_reason || b.cancellation_reason,
-              rejection_reason: p.rejection_reason || b.rejection_reason,
-              cancellation_breakdown: {
-                ...(b.cancellation_breakdown || {}),
-                owner_approval: {
-                  status: p.owner_approval_status || (p.booking_status === 'OWNER_APPROVED' ? 'APPROVED' : (p.booking_status === 'OWNER_REJECTED' ? 'REJECTED' : 'PENDING')),
-                  reason: p.rejection_reason || ''
-                }
-              }
-            };
-          }
-          return b;
-        });
-      } catch (e) {
-        console.warn('LocalStorage admin merge notice:', e);
-      }
+      rawBookings = mergePendingCancellations(rawBookings);
 
       setBookingsList(rawBookings);
+      setRefundBookingsSource((prev) => (prev && prev.length > rawBookings.length ? prev : rawBookings));
+      usersLoadedPageRef.current = 1;
+      hotelsLoadedPageRef.current = 1;
+      bookingsLoadedPageRef.current = 1;
+      couponsLoadedPageRef.current = 1;
       if (bookingsRes.value?.count !== undefined) setBookingsTotalCount(bookingsRes.value.count);
       try { sessionStorage.setItem('bmr_admin_bookings', JSON.stringify(rawBookings)); } catch {}
 
       if (paymentsRes.status === 'fulfilled') {
         const pData = paymentsRes.value?.results || paymentsRes.value || [];
-        setPaymentsList(pData);
-        if (paymentsRes.value?.count !== undefined) setPaymentsTotalCount(paymentsRes.value.count);
+        setPaymentsList((prev) => (paymentsLoadedAllRef.current && prev.length > pData.length ? prev : pData));
+        if (paymentsRes.value?.count !== undefined && !paymentsLoadedAllRef.current) {
+          setPaymentsTotalCount(paymentsRes.value.count);
+        }
         try { sessionStorage.setItem('bmr_admin_payments', JSON.stringify(pData)); } catch {}
       }
       if (couponsRes.status === 'fulfilled') {
@@ -564,7 +841,7 @@ const AdminDashboard = () => {
 
       if (refundsRes.status === 'fulfilled') {
         const rData = refundsRes.value?.results || (Array.isArray(refundsRes.value) ? refundsRes.value : []);
-        setAdminRefundsApiList(rData);
+        setAdminRefundsApiList((prev) => (prev && prev.length > rData.length ? prev : rData));
         try { sessionStorage.setItem('bmr_admin_refunds', JSON.stringify(rData)); } catch {}
       }
 
@@ -732,7 +1009,7 @@ const AdminDashboard = () => {
 
   const refreshSettlementsOnly = async () => {
     try {
-      const resData = await ownerEarningService.getSettlements();
+      const resData = await fetchFullSettlementsData();
       const rawSettlements = resData?.results || [];
       setSettlementsList(rawSettlements);
       if (resData?.summary) setSettlementSummary(resData.summary);
@@ -744,30 +1021,14 @@ const AdminDashboard = () => {
 
   const refreshRefundsAndBookings = async () => {
     try {
-      const refundParams = {};
-      if (refundFilterStatus && refundFilterStatus !== 'ALL') {
-        refundParams.status = refundFilterStatus;
-      }
-      if (refundModeFilter && refundModeFilter !== 'ALL') {
-        refundParams.refund_mode = refundModeFilter;
-      }
-      const [bookingsRes, refundsRes, paymentsRes] = await Promise.allSettled([
-        adminBookingService.getAllBookings(),
-        adminRefundService.getRefunds(refundParams),
-        adminPaymentService.getAllPayments()
+      const bookingsRes = await adminBookingService.getAllBookings({ page: adminBookingsPage || 1, page_size: 10 });
+      const rawBookings = bookingsRes?.results || bookingsRes || [];
+      setBookingsList(mergePendingCancellations(rawBookings));
+      paymentsLoadedAllRef.current = false;
+      await Promise.allSettled([
+        fetchAdminRefunds(),
+        fetchAdminPayments(searchQuery, true),
       ]);
-      if (bookingsRes.status === 'fulfilled') {
-        const rawBookings = bookingsRes.value?.results || bookingsRes.value || [];
-        setBookingsList(rawBookings);
-      }
-      if (refundsRes.status === 'fulfilled') {
-        const rData = refundsRes.value?.results || refundsRes.value || [];
-        setRefundsList(rData);
-      }
-      if (paymentsRes.status === 'fulfilled') {
-        const pData = paymentsRes.value?.results || paymentsRes.value || [];
-        setPaymentsList(pData);
-      }
     } catch (e) {
       console.warn('Targeted refund/booking refresh failed:', e);
     }
@@ -1531,16 +1792,16 @@ const AdminDashboard = () => {
   // API 7 Helper: Re-fetch refund records with status and refund_mode filters
   const fetchAdminRefundsApi = async (statusFilter = refundFilterStatus, modeFilter = refundModeFilter) => {
     try {
-      const refundQueryParams = new URLSearchParams();
+      const params = {};
       if (statusFilter && statusFilter !== 'ALL') {
-        refundQueryParams.append('status', statusFilter);
+        params.status = statusFilter;
       }
       if (modeFilter && modeFilter !== 'ALL') {
-        refundQueryParams.append('refund_mode', modeFilter);
+        params.refund_mode = modeFilter;
       }
-      const aRefundsRes = await api.get(`/payments/admin/refunds/?${refundQueryParams.toString()}`);
-      const rResults = aRefundsRes.data?.results || (Array.isArray(aRefundsRes.data) ? aRefundsRes.data : []);
+      const rResults = await fetchAllPages(adminRefundService.getRefunds, params);
       setAdminRefundsApiList(rResults);
+      setRefundsTotalCount(rResults.length);
     } catch (aRefErr) {
       console.warn('API 7 /payments/admin/refunds/ notice:', aRefErr);
     }
@@ -2180,7 +2441,17 @@ const AdminDashboard = () => {
 
   // Customer Refunds Computations - Merged with API 7 (/payments/admin/refunds/)
   const refundCandidates = (() => {
-    const list = [...bookingsList];
+    const rawSource = refundBookingsSource.length > 0 ? refundBookingsSource : bookingsList;
+    const list = [];
+    const seenBookingRefs = new Set();
+    rawSource.forEach((b) => {
+      const ref = String(b.booking_id || b.id || '').replace(/^#/, '').trim();
+      if (!ref || !seenBookingRefs.has(ref)) {
+        if (ref) seenBookingRefs.add(ref);
+        list.push(b);
+      }
+    });
+
     if (adminRefundsApiList && adminRefundsApiList.length > 0) {
       adminRefundsApiList.forEach(ar => {
         const arBookingId = String(ar.booking_id || ar.booking || ar.id || '');
@@ -2204,6 +2475,8 @@ const AdminDashboard = () => {
           list.push({
             id: arBookingId,
             booking_id: arBookingId,
+            check_in: ar.check_in || '',
+            check_out: ar.check_out || '',
             guest_name: ar.customer_name || ar.guest_name || 'Guest User',
             user_email: ar.customer_email || ar.user_email || '—',
             hotel_name: ar.hotel_name || 'Hotel Property',
@@ -2310,7 +2583,11 @@ const AdminDashboard = () => {
     );
   });
 
-  const totalRefundedSum = bookingsList.filter(b => {
+  const paginatedRefundBookings = refundFilteredBookings.slice((adminRefundsPage - 1) * 10, adminRefundsPage * 10);
+
+  const refundStatsSource = refundBookingsSource.length > 0 ? refundBookingsSource : bookingsList;
+
+  const totalRefundedSum = refundStatsSource.filter(b => {
     const s = (b.status || b.booking_status || '').toUpperCase();
     return s === 'REFUNDED' || (b.payment_status || '').toUpperCase() === 'REFUNDED';
   }).reduce((sum, b) => sum + parseFloat(b.refund_amount || b.cancellation_quote?.refund_amount || 0), 0);
@@ -2829,7 +3106,7 @@ const AdminDashboard = () => {
                         <td colSpan="7" className="p-8 text-center text-slate-900 font-black">No hotel properties match the search criteria.</td>
                       </tr>
                     ) : (
-                      filteredHotels.map((h) => (
+                      (filteredHotels.length > 10 ? filteredHotels.slice((adminHotelsPage - 1) * 10, adminHotelsPage * 10) : filteredHotels).map((h) => (
                         <tr key={h.id} className="hover:bg-slate-50/80 transition-colors">
                           <td className="p-4">
                             <div className="font-extrabold text-slate-900 text-sm">{h.name}</div>
@@ -3136,7 +3413,7 @@ const AdminDashboard = () => {
                         <td colSpan="7" className="p-8 text-center text-slate-900 font-black">No reservations found.</td>
                       </tr>
                     ) : (
-                      filteredBookings.map((b) => (
+                      (filteredBookings.length > 10 ? filteredBookings.slice((adminBookingsPage - 1) * 10, adminBookingsPage * 10) : filteredBookings).map((b) => (
                         <tr key={b.id} className="hover:bg-slate-50/80 transition-colors">
                           <td className="p-4 font-mono text-sm">
                             <div className="font-black text-slate-900 text-sm">#{b.id}</div>
@@ -3358,11 +3635,7 @@ const AdminDashboard = () => {
                   <div className="flex items-center gap-2">
                     <select
                       value={selectedHotelId}
-                      onChange={(e) => {
-                        setSelectedHotelId(e.target.value);
-                        setSettlementViewMode('HOTEL_WISE');
-                        setSettlementFilter('ALL');
-                      }}
+                      onChange={(e) => handleSelectSettlementHotel(e.target.value)}
                       className="py-2 px-3.5 rounded-xl text-xs font-extrabold bg-slate-50 border border-slate-300 text-slate-900 focus:outline-none focus:border-red-600 focus:bg-white shadow-2xs cursor-pointer min-w-[280px]"
                     >
                       <option value="ALL">🏨 All Hotel Properties ({activeHotelsSummary.length} Hotels)</option>
@@ -3385,16 +3658,10 @@ const AdminDashboard = () => {
                         key={h.hotel_id}
                         role="button"
                         tabIndex={0}
-                        onClick={() => {
-                          setSelectedHotelId(h.hotel_id.toString());
-                          setSettlementViewMode('HOTEL_WISE');
-                          setSettlementFilter('ALL');
-                        }}
+                        onClick={() => handleSelectSettlementHotel(h.hotel_id.toString())}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' || e.key === ' ') {
-                            setSelectedHotelId(h.hotel_id.toString());
-                            setSettlementViewMode('HOTEL_WISE');
-                            setSettlementFilter('ALL');
+                            handleSelectSettlementHotel(h.hotel_id.toString());
                           }
                         }}
                         className={`p-4 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-3 w-full min-w-0 overflow-hidden box-border shadow-xs ${isSelected
@@ -3430,9 +3697,7 @@ const AdminDashboard = () => {
                             tabIndex={0}
                             onClick={(e) => {
                               e.stopPropagation();
-                              setSelectedHotelId(h.hotel_id.toString());
-                              setSettlementViewMode('HOTEL_WISE');
-                              setSettlementFilter('ON_HOLD');
+                              handleSelectSettlementHotel(h.hotel_id.toString(), 'ON_HOLD');
                             }}
                             className="text-indigo-700 bg-indigo-50 hover:bg-indigo-100 hover:border-indigo-300 px-2 py-0.5 rounded-md border border-indigo-200/80 truncate cursor-pointer transition-colors"
                             title="Click to filter 7-Day Hold stays for this hotel"
@@ -3444,9 +3709,7 @@ const AdminDashboard = () => {
                             tabIndex={0}
                             onClick={(e) => {
                               e.stopPropagation();
-                              setSelectedHotelId(h.hotel_id.toString());
-                              setSettlementViewMode('HOTEL_WISE');
-                              setSettlementFilter('ELIGIBLE');
+                              handleSelectSettlementHotel(h.hotel_id.toString(), 'ELIGIBLE');
                             }}
                             className="text-emerald-700 bg-emerald-50 hover:bg-emerald-100 hover:border-emerald-300 px-2 py-0.5 rounded-md border border-emerald-200/80 truncate cursor-pointer transition-colors"
                             title="Click to filter Ready/Eligible stays for this hotel"
@@ -4220,7 +4483,7 @@ const AdminDashboard = () => {
                     </div>
                   </div>
                   <div className="text-2xl font-black text-slate-900">
-                    {bookingsList.filter(b => (b.status || b.booking_status || '').toUpperCase() === 'REFUNDED' || (b.payment_status || '').toUpperCase() === 'REFUNDED').length}
+                    {refundStatsSource.filter(b => (b.status || b.booking_status || '').toUpperCase() === 'REFUNDED' || (b.payment_status || '').toUpperCase() === 'REFUNDED').length}
                   </div>
                   <p className="text-xs text-emerald-700 font-semibold mt-1">
                     ₹{totalRefundedSum.toFixed(2)} refunded to guests
@@ -4235,7 +4498,7 @@ const AdminDashboard = () => {
                     </div>
                   </div>
                   <div className="text-2xl font-black text-slate-900">
-                    {bookingsList.filter(b => (b.status || b.booking_status || '').toUpperCase() === 'CANCELLATION_REQUESTED').length}
+                    {refundStatsSource.filter(b => (b.status || b.booking_status || '').toUpperCase() === 'CANCELLATION_REQUESTED').length}
                   </div>
                   <p className="text-xs text-blue-700 font-semibold mt-1">
                     Pending owner verification
@@ -4250,7 +4513,7 @@ const AdminDashboard = () => {
                     </div>
                   </div>
                   <div className="text-2xl font-black text-slate-900">
-                    {bookingsList.filter(b => (b.status || b.booking_status || '').toUpperCase() === 'REFUND_FAILED').length}
+                    {refundStatsSource.filter(b => (b.status || b.booking_status || '').toUpperCase() === 'REFUND_FAILED').length}
                   </div>
                   <p className="text-xs text-red-700 font-semibold mt-1">
                     Retryable without duplicates
@@ -4366,7 +4629,7 @@ const AdminDashboard = () => {
                           </td>
                         </tr>
                       ) : (
-                        refundFilteredBookings.map((b) => {
+                        paginatedRefundBookings.map((b, idx) => {
                           const s = (b.status || b.booking_status || '').toUpperCase();
                           const p = (b.payment_status || '').toUpperCase();
                           const r = (b.refund_status || '').toUpperCase();
@@ -4381,11 +4644,11 @@ const AdminDashboard = () => {
                           const canProcess = !isRefunded && !isProcessing;
 
                           return (
-                            <tr key={b.id} className="hover:bg-slate-50/80 transition-colors whitespace-nowrap">
+                            <tr key={`${b.id || b.booking_id || 'refund'}-${idx}`} className="hover:bg-slate-50/80 transition-colors whitespace-nowrap">
                               <td className="py-3.5 px-4 font-mono">
                                 <span className="font-bold text-slate-900">#{b.id}</span>
                                 <div className="text-[11px] text-slate-900 font-semibold font-sans mt-0.5">
-                                  {b.check_in} → {b.check_out}
+                                  {(b.check_in || b.check_out) ? `${b.check_in || '—'} → ${b.check_out || '—'}` : 'Date N/A'}
                                 </div>
                               </td>
 
@@ -4523,7 +4786,7 @@ const AdminDashboard = () => {
                 </div>
                 <Pagination
                   currentPage={adminRefundsPage}
-                  totalItems={refundsTotalCount || refundFilteredBookings.length}
+                  totalItems={refundFilteredBookings.length}
                   itemsPerPage={10}
                   onPageChange={setAdminRefundsPage}
                   color="gold"
@@ -4544,7 +4807,7 @@ const AdminDashboard = () => {
                     Primary Booking Summary (1 per booking)
                   </span>
                   <span className="text-xs font-black text-slate-900">
-                    Total: {filteredPayments.length} Bookings
+                    Total: {filteredPayments.length} Records
                   </span>
                 </div>
 
@@ -4586,14 +4849,14 @@ const AdminDashboard = () => {
                           <td colSpan="8" className="p-8 text-center text-slate-900 font-black">No payment records matching the selected filter.</td>
                         </tr>
                       ) : (
-                        filteredPayments.map((p) => {
+                        filteredPayments.slice((adminPaymentsPage - 1) * 10, adminPaymentsPage * 10).map((p, idx) => {
                           const isCaptured = p.status === 'CAPTURED';
                           const isFailed = p.status === 'FAILED';
                           const isRefunded = p.status === 'REFUNDED' || p.status === 'PARTIALLY_REFUNDED';
                           const isCreated = p.status === 'CREATED';
 
                           return (
-                            <tr key={p.id} className={`hover:bg-slate-50/80 transition-colors ${p.has_multiple_captured ? 'bg-amber-50/60' : ''}`}>
+                            <tr key={`${p.id || p.booking_id || 'pay'}-${idx}`} className={`hover:bg-slate-50/80 transition-colors ${p.has_multiple_captured ? 'bg-amber-50/60' : ''}`}>
                               <td className="p-4 font-mono font-black text-slate-900 text-sm">
                                 #{p.booking_id}
                                 {p.attempts_count > 1 && (
@@ -4663,7 +4926,7 @@ const AdminDashboard = () => {
                 </div>
                 <Pagination
                   currentPage={adminPaymentsPage}
-                  totalItems={paymentsTotalCount || filteredPayments.length}
+                  totalItems={filteredPayments.length}
                   itemsPerPage={10}
                   onPageChange={setAdminPaymentsPage}
                   color="gold"
@@ -4708,7 +4971,7 @@ const AdminDashboard = () => {
                           <td colSpan="7" className="p-8 text-center text-slate-900 font-black">No promotional coupons created yet. Click 'Create Promo Coupon' above.</td>
                         </tr>
                       ) : (
-                        filteredCoupons.map((c) => (
+                        (filteredCoupons.length > 10 ? filteredCoupons.slice((adminCouponsPage - 1) * 10, adminCouponsPage * 10) : filteredCoupons).map((c) => (
                           <tr key={c.id} className="hover:bg-slate-50/80 transition-colors">
                             <td className="p-4 font-mono font-black text-red-600 text-sm flex items-center gap-1.5">
                               <Tag className="w-4 h-4 text-red-600" /> {c.code}

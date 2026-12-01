@@ -5,6 +5,7 @@ import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { parseApiError } from '../../utils/errorHandler';
+import { uploadHotelImageWithFallback } from '../../utils/cloudinaryUpload';
 import FieldError from '../../components/FieldError';
 
 const AddEditHotel = () => {
@@ -152,23 +153,26 @@ const AddEditHotel = () => {
         showToast('Hotel submitted for Super Admin review & approval!');
       }
 
-      // Upload selected file objects as Multipart FormData
-      if (hotelId) {
+      // Upload selected file objects via Cloudinary direct upload (with Django multipart fallback)
+      if (hotelId && filePreviews.length > 0) {
         for (let i = 0; i < filePreviews.length; i++) {
           const item = filePreviews[i];
+          const isPrimary = existingImages.length === 0 && i === 0;
           if (item.file) {
-            const uploadData = new FormData();
-            uploadData.append('image', item.file);
-            uploadData.append('is_primary', (existingImages.length === 0 && i === 0) ? 'true' : 'false');
-            await api.post(`/hotels/${hotelId}/upload-image/`, uploadData, {
-              headers: { 'Content-Type': 'multipart/form-data' },
+            await uploadHotelImageWithFallback({
+              hotelId,
+              file: item.file,
+              isPrimary,
             });
           } else if (item.url) {
             await api.post(`/hotels/${hotelId}/upload-image/`, {
               image_url: item.url,
-              is_primary: (existingImages.length === 0 && i === 0) ? 'true' : 'false',
+              is_primary: isPrimary,
             });
           }
+        }
+        if (isEditMode) {
+          await fetchHotelDetails();
         }
       }
 

@@ -5,6 +5,7 @@ import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { parseApiError } from '../../utils/errorHandler';
+import { uploadHotelImageWithFallback, uploadRoomImageWithFallback } from '../../utils/cloudinaryUpload';
 import FieldError from '../../components/FieldError';
 
 const AddEditRoom = () => {
@@ -168,32 +169,30 @@ const AddEditRoom = () => {
         showToast('Room category added successfully!');
       }
 
-      // 1. Upload multiple Hotel Photos (if selected)
+      // 1. Upload multiple Hotel Photos via Cloudinary direct upload (with Django multipart fallback)
       if (hotelFiles.length > 0) {
         for (let i = 0; i < hotelFiles.length; i++) {
-          const uploadData = new FormData();
-          uploadData.append('image', hotelFiles[i]);
-          if (i === 0 && existingHotelImages.length === 0) {
-            uploadData.append('is_primary', 'true');
-          }
-          await api.post(`/hotels/${hotelId}/upload-image/`, uploadData, {
-            headers: { 'Content-Type': 'multipart/form-data' },
+          await uploadHotelImageWithFallback({
+            hotelId,
+            file: hotelFiles[i],
+            isPrimary: i === 0 && existingHotelImages.length === 0,
           });
         }
       }
 
-      // 2. Upload multiple Room Category Photos (if selected)
+      // 2. Upload multiple Room Category Photos via Cloudinary direct upload (with Django multipart fallback)
       if (roomFiles.length > 0) {
         for (let i = 0; i < roomFiles.length; i++) {
-          const uploadData = new FormData();
-          uploadData.append('image', roomFiles[i]);
-          if (i === 0 && existingRoomImages.length === 0) {
-            uploadData.append('is_primary', 'true');
-          }
-          await api.post(`/rooms/${targetRoomId}/upload-image/`, uploadData, {
-            headers: { 'Content-Type': 'multipart/form-data' },
+          await uploadRoomImageWithFallback({
+            roomId: targetRoomId,
+            file: roomFiles[i],
+            isPrimary: i === 0 && existingRoomImages.length === 0,
           });
         }
+      }
+
+      if ((hotelFiles.length > 0 || roomFiles.length > 0) && isEditMode) {
+        await fetchExistingData();
       }
 
       navigate(`/owner/hotels/${hotelId}/rooms`);

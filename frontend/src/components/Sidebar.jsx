@@ -69,7 +69,7 @@ const Sidebar = ({
   return (
     <aside
       className={`sticky top-0 z-40 h-screen flex flex-col shrink-0 font-sans select-none transition-all duration-300 ease-in-out ${
-        isCollapsed ? 'w-[58px]' : 'w-[280px] lg:w-[295px]'
+        isCollapsed ? 'w-[58px]' : 'w-[225px] lg:w-[240px]'
       } ${
         isLuxury
           ? 'bg-[#121316] border-r border-[#22242B] text-slate-200 shadow-2xl'
@@ -267,7 +267,7 @@ const Sidebar = ({
                               : 'text-[#475569] hover:text-[#0F172A] hover:bg-slate-100/80 font-bold'
                           }`}
                         >
-                          <div className="flex items-center gap-2.5 min-w-0 flex-1 pr-2">
+                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
                             <Icon className={`w-4 h-4 shrink-0 transition-colors ${
                               isActive
                                 ? isLuxury ? 'text-white' : 'text-white'

@@ -170,4 +170,10 @@ export const ENDPOINTS = {
     DETAIL: (id) => `/tasks/${id}/`,
     STATUS: (id) => `/tasks/${id}/status/`,
   },
+
+  // Cloudinary Direct Image Upload
+  CLOUDINARY: {
+    STATUS: '/cloudinary/status/',
+    SIGNATURE: '/cloudinary/signature/',
+  },
 };
