@@ -45,27 +45,27 @@ const Offers = () => {
   };
 
   return (
-    <div className="bg-slate-50 text-slate-900 min-h-screen pb-24 selection:bg-rose-600 selection:text-white">
+    <div className="bg-[#F8F9FB] text-slate-900 min-h-screen pb-24 selection:bg-[#8B63B5] selection:text-white">
       
       {/* HERO BANNER */}
-      <section className="relative py-16 bg-gradient-to-b from-rose-950 via-slate-950 to-slate-900 text-white overflow-hidden border-b border-white/10">
-        <div className="absolute top-0 right-1/4 w-[500px] h-[500px] rounded-full bg-rose-600/15 blur-3xl pointer-events-none"></div>
-        <div className="absolute bottom-0 left-1/4 w-[500px] h-[500px] rounded-full bg-amber-500/15 blur-3xl pointer-events-none"></div>
+      <section className="relative py-16 bg-gradient-to-br from-[#F4EFFA] via-white to-emerald-50/40 text-slate-900 overflow-hidden border-b border-slate-100">
+        <div className="absolute -top-24 right-1/4 w-[420px] h-[420px] rounded-full bg-[#8B63B5]/10 blur-3xl pointer-events-none"></div>
+        <div className="absolute -bottom-24 left-1/4 w-[420px] h-[420px] rounded-full bg-amber-400/10 blur-3xl pointer-events-none"></div>
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-black uppercase tracking-wider mb-6 backdrop-blur-md shadow-xs">
-            <Gift className="w-4 h-4 text-rose-400" />
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#F4EFFA] border border-[#E4D7F5] text-[#8B63B5] text-xs font-black uppercase tracking-wider mb-6 shadow-xs">
+            <Gift className="w-4 h-4 text-[#8B63B5]" />
             Special Deals & Promo Discounts
           </div>
 
-          <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-tight mb-6">
+          <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-tight mb-6 text-slate-900">
             Exclusive Hotel Offers & <br />
-            <span className="bg-gradient-to-r from-rose-400 via-rose-500 to-amber-300 bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-[#8E65B8] via-[#8B63B5] to-[#A47FD0] bg-clip-text text-transparent">
               Direct Booking Savings
             </span>
           </h1>
 
-          <p className="text-sm sm:text-lg text-slate-300 max-w-2xl mx-auto leading-relaxed mb-8 font-medium">
+          <p className="text-sm sm:text-lg text-slate-600 max-w-2xl mx-auto leading-relaxed mb-8 font-medium">
             Copy active promo codes, unlock instant discounts, and book verified boutique hotels at the lowest guaranteed rates in India.
           </p>
         </div>
@@ -113,7 +113,7 @@ const Offers = () => {
                 >
                   <div className="p-7 space-y-4">
                     <div className="flex items-center justify-between">
-                      <span className="px-3 py-1 rounded-full bg-rose-50 text-rose-700 text-[10px] font-black uppercase tracking-wider border border-rose-200">
+                      <span className="px-3 py-1 rounded-full bg-[#F4EFFA] text-[#764EA0] text-[10px] font-black uppercase tracking-wider border border-[#E4D7F5]">
                         {offer.campaign_badge || 'ACTIVE OFFER'}
                       </span>
                       <span className="text-xs text-slate-400 font-bold flex items-center gap-1">
@@ -125,7 +125,7 @@ const Offers = () => {
                       <h3 className="text-2xl font-black text-slate-900 tracking-tight">
                         {discountText}
                       </h3>
-                      <h4 className="text-sm font-extrabold text-rose-600 mt-0.5">
+                      <h4 className="text-sm font-extrabold text-[#8B63B5] mt-0.5">
                         {offer.title || offer.campaign_name || offer.code}
                       </h4>
                       {offer.description && (
@@ -142,7 +142,7 @@ const Offers = () => {
                   {/* Coupon Code Pill Bar */}
                   <div className="px-7 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-4">
                     <div className="flex items-center gap-2">
-                      <Tag className="w-4 h-4 text-rose-600" />
+                      <Tag className="w-4 h-4 text-[#8B63B5]" />
                       <span className="font-mono text-sm font-black text-slate-800 tracking-wider">
                         {offer.code}
                       </span>
@@ -151,7 +151,7 @@ const Offers = () => {
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => handleCopyCode(offer.code)}
-                        className="px-4 py-2 rounded-xl bg-white border border-slate-200 hover:border-rose-500 text-slate-700 hover:text-rose-600 text-xs font-bold transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
+                        className="px-4 py-2 rounded-xl bg-white border border-slate-200 hover:border-[#8B63B5] text-slate-700 hover:text-[#8B63B5] text-xs font-bold transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
                       >
                         {copiedCode === offer.code ? (
                           <>

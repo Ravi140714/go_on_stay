@@ -239,7 +239,7 @@ const OwnerSupportTickets = ({ hotels = [], bookings = [] }) => {
       case 'CLOSED':
         return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">CLOSED</span>;
       case 'IN_PROGRESS':
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-sky-50 text-sky-800 border border-sky-200 flex items-center gap-1"><Clock className="w-3 h-3 text-sky-600" /> IN PROGRESS</span>;
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#F4EFFA] text-[#764EA0] border border-[#E4D7F5] flex items-center gap-1"><Clock className="w-3 h-3 text-[#8B63B5]" /> IN PROGRESS</span>;
       case 'WAITING_FOR_USER':
         return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-50 text-purple-800 border border-purple-200">WAITING GUEST</span>;
       case 'OPEN':
@@ -255,7 +255,7 @@ const OwnerSupportTickets = ({ hotels = [], bookings = [] }) => {
       <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="p-2 rounded-xl bg-[#eaf3f9] text-sky-800">
+            <span className="p-2 rounded-xl bg-[#eaf3f9] text-[#764EA0]">
               <MessageSquare className="w-5 h-5" />
             </span>
             <h2 className="text-xl font-black text-slate-900 tracking-tight">Assigned Support Tickets</h2>
@@ -267,7 +267,7 @@ const OwnerSupportTickets = ({ hotels = [], bookings = [] }) => {
           onClick={fetchOwnerTickets}
           className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all cursor-pointer"
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-sky-600' : ''}`} />
+          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[#8B63B5]' : ''}`} />
           Refresh
         </button>
       </div>
@@ -350,7 +350,7 @@ const OwnerSupportTickets = ({ hotels = [], bookings = [] }) => {
                     }`}
                 >
                   <div className="flex items-center justify-between gap-2 mb-1.5">
-                    <span className="text-[10px] font-mono font-black text-sky-800">#{t.ticket_number}</span>
+                    <span className="text-[10px] font-mono font-black text-[#764EA0]">#{t.ticket_number}</span>
                     <div className="flex items-center gap-1.5">
                       {getPriorityBadge(t.priority)}
                       {getStatusBadge(t.status)}
@@ -383,7 +383,7 @@ const OwnerSupportTickets = ({ hotels = [], bookings = [] }) => {
                 {/* Header */}
                 <div className="border-b border-slate-100 pb-3 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-mono font-bold text-sky-600">
+                    <span className="text-xs font-mono font-bold text-[#8B63B5]">
                       Ticket #{selectedTicket.ticket_number}
                     </span>
                     <span className="text-xs text-slate-400">
@@ -464,7 +464,7 @@ const OwnerSupportTickets = ({ hotels = [], bookings = [] }) => {
                           <div
                             key={m.id}
                             className={`p-3 rounded-xl space-y-1 text-xs ${isOwner
-                                ? 'bg-[#eaf3f9] border border-sky-200 ml-6 text-teal-950'
+                                ? 'bg-[#eaf3f9] border border-[#E4D7F5] ml-6 text-slate-900'
                                 : isAdmin
                                   ? 'bg-purple-50 border border-purple-200 mr-6 text-purple-950'
                                   : 'bg-white border border-slate-200 mr-6 text-slate-800'
@@ -473,7 +473,7 @@ const OwnerSupportTickets = ({ hotels = [], bookings = [] }) => {
                             <div className="flex items-center justify-between text-[10px] font-bold border-b border-black/5 pb-1">
                               <span className="font-black flex items-center gap-1">
                                 {isAdmin && <ShieldCheck className="w-3 h-3 text-purple-600" />}
-                                {isOwner && <Building2 className="w-3 h-3 text-sky-600" />}
+                                {isOwner && <Building2 className="w-3 h-3 text-[#8B63B5]" />}
                                 <span>{m.sender_name || (isAdmin ? 'GoOnStay Admin' : isOwner ? 'You (Hotel Owner)' : 'Guest')}</span>
                                 <span className="opacity-60 font-normal">({isAdmin ? 'Admin' : isOwner ? 'Hotel Owner' : 'Guest'})</span>
                               </span>
@@ -487,7 +487,7 @@ const OwnerSupportTickets = ({ hotels = [], bookings = [] }) => {
                                 href={m.attachment_url}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 text-[10px] font-bold text-sky-800 hover:underline pt-1"
+                                className="inline-flex items-center gap-1 text-[10px] font-bold text-[#764EA0] hover:underline pt-1"
                               >
                                 <Paperclip className="w-2.5 h-2.5" /> Attachment <ExternalLink className="w-2 h-2" />
                               </a>
@@ -502,7 +502,7 @@ const OwnerSupportTickets = ({ hotels = [], bookings = [] }) => {
                 {/* Owner Reply Input */}
                 <form onSubmit={handleSendReply} className="space-y-2 pt-2 border-t border-slate-100">
                   <div className="text-xs font-black text-slate-800 flex items-center gap-1">
-                    <Send className="w-3.5 h-3.5 text-sky-600" />
+                    <Send className="w-3.5 h-3.5 text-[#8B63B5]" />
                     <span>Send Issue Update to Admin & Guest</span>
                   </div>
 

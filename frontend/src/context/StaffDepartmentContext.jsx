@@ -10,7 +10,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from './AuthContext';
-import { staffAuthService } from '../services';
+import { staffAuthService } from '../services/common/staffAuthService';
 import { normalizeDepartment, getDepartmentConfig, STAFF_DEPARTMENTS } from '../config/staffDepartments';
 
 const StaffDepartmentContext = createContext(null);

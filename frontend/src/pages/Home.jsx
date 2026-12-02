@@ -9,7 +9,8 @@ import {
   BedDouble, Building2, Check, Eye, Navigation
 } from 'lucide-react';
 import api from '../services/api';
-import { hotelService, wishlistService } from '../services';
+import { hotelService } from '../services/customer/hotelService';
+import { wishlistService } from '../services/customer/wishlistService';
 import { filterActiveHotels, isHotelActive, sanitizeRecentlyViewedStays } from '../utils/hotelFilter';
 import { calculateDistanceKm, getHotelCoordinates } from '../utils/geoUtils';
 import InteractiveSearchBar from '../components/InteractiveSearchBar';
@@ -683,16 +684,20 @@ const Home = () => {
   const getPhoto = (index) => (heroPhotos.length > 0 ? heroPhotos[index % heroPhotos.length] : null);
 
   return (
-    <div className="bg-[#eaf3f9] text-slate-900 min-h-screen overflow-x-clip">
+    <div className="bg-[#F8F9FB] text-slate-900 min-h-screen overflow-x-clip">
 
-      {/* HERO SECTION WITH STAYLURE-STYLE HEADLINE, CAPSULE SEARCH & REAL HOTEL PHOTO MOSAIC */}
-      <section className="relative z-30 pt-8 pb-14 sm:pt-12 sm:pb-16 bg-gradient-to-b from-[#d5e7f5] via-[#e2eef7] to-[#eaf3f9] border-b border-sky-100/70">
+      {/* HERO SECTION WITH MODERN PURPLE PASTEL SAAS GRADIENT, CAPSULE SEARCH & REAL HOTEL PHOTO MOSAIC */}
+      <section className="relative z-30 pt-8 pb-14 sm:pt-12 sm:pb-16 bg-gradient-to-br from-[#F4EFFA] via-white to-[#F8F9FB] border-b border-slate-100">
         <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
 
             {/* Left Column: Heading, Subtitle, Search Capsule, Recently Viewed */}
             <div className="lg:col-span-7 space-y-5 text-left">
-              <h1 className="text-4xl sm:text-5xl lg:text-[56px] font-black text-slate-900 tracking-tight leading-[1.12]">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#F4EFFA] border border-[#E4D7F5] text-[#8B63B5] text-[11px] font-black uppercase tracking-wider">
+                <Sparkles className="w-3.5 h-3.5 text-[#8B63B5]" />
+                <span>Verified Boutique & Luxury Stays</span>
+              </div>
+              <h1 className="text-4xl sm:text-5xl lg:text-[54px] font-black text-slate-900 tracking-tight leading-[1.12]">
                 {t('hero_title')}
               </h1>
               <p className="text-sm sm:text-base text-slate-600 font-medium max-w-lg leading-relaxed">
@@ -723,24 +728,24 @@ const Home = () => {
                       onMouseDown={(e) => {
                         e.stopPropagation();
                       }}
-                      className="px-4 py-2 rounded-full bg-white/95 hover:bg-white border border-slate-200/90 shadow-2xs hover:shadow-md text-xs font-extrabold text-slate-700 hover:text-[#207a72] flex items-center gap-2 transition-all cursor-pointer group"
+                      className="px-4 py-2 rounded-full bg-white hover:bg-[#F4EFFA] border border-slate-200 hover:border-[#E4D7F5] shadow-2xs hover:shadow-md text-xs font-extrabold text-slate-700 hover:text-[#8B63B5] flex items-center gap-2 transition-all cursor-pointer group"
                     >
-                      <Clock className="w-3.5 h-3.5 text-[#207a72] group-hover:rotate-12 transition-transform" />
+                      <Clock className="w-3.5 h-3.5 text-[#8B63B5] group-hover:rotate-12 transition-transform" />
                       <span>
                         {t('recently_viewed')} {recentlyViewed && recentlyViewed.length > 0 ? `(${recentlyViewed.length})` : ''}
                       </span>
-                      <ChevronDown className={`w-3.5 h-3.5 text-slate-400 group-hover:text-[#207a72] transition-transform duration-200 ${showRecentPopover ? 'rotate-180' : ''}`} />
+                      <ChevronDown className={`w-3.5 h-3.5 text-slate-400 group-hover:text-[#8B63B5] transition-transform duration-200 ${showRecentPopover ? 'rotate-180' : ''}`} />
                     </button>
 
                     {/* DROPDOWN POPOVER - CENTERED UNDER BUTTON */}
                     {showRecentPopover && (
                       <div
                         onMouseDown={(e) => e.stopPropagation()}
-                        className="absolute top-full mt-2 left-1/2 -translate-x-1/2 w-80 sm:w-96 rounded-3xl bg-white/98 backdrop-blur-xl border border-slate-200 shadow-2xl p-4 animate-in fade-in zoom-in-95 duration-200 z-50 text-left"
+                        className="absolute top-full mt-2 left-1/2 -translate-x-1/2 w-80 sm:w-96 rounded-3xl bg-white/98 backdrop-blur-xl border border-slate-100 shadow-2xl p-4 animate-in fade-in zoom-in-95 duration-200 z-50 text-left"
                       >
                         <div className="flex items-center justify-between pb-2.5 mb-2 border-b border-slate-100">
                           <div className="flex items-center gap-2">
-                            <div className="p-1.5 rounded-xl bg-teal-50 text-[#207a72]">
+                            <div className="p-1.5 rounded-xl bg-[#F4EFFA] text-[#8B63B5]">
                               <Clock className="w-4 h-4" />
                             </div>
                             <div>
@@ -761,7 +766,7 @@ const Home = () => {
                                   e.stopPropagation();
                                   handleClearAllRecent(e);
                                 }}
-                                className="text-xs font-black text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200/80 transition-all cursor-pointer px-2.5 py-1 rounded-lg active:scale-95 shadow-2xs shrink-0"
+                                className="text-xs font-black text-[#8B63B5] hover:text-[#764EA0] bg-[#F4EFFA] hover:bg-[#EAE0F6] border border-[#E4D7F5] transition-all cursor-pointer px-2.5 py-1 rounded-lg active:scale-95 shadow-2xs shrink-0"
                                 title="Clear all recent history"
                               >
                                 {t('clear_all')}
@@ -801,11 +806,11 @@ const Home = () => {
                                     className="w-10 h-10 rounded-xl object-cover shrink-0 border border-slate-200"
                                   />
                                   <div className="min-w-0">
-                                    <h5 className="text-xs font-black text-slate-800 group-hover:text-[#207a72] truncate transition-colors">
+                                    <h5 className="text-xs font-black text-slate-800 group-hover:text-[#8B63B5] truncate transition-colors">
                                       {item.name}
                                     </h5>
                                     <p className="text-[10px] font-bold text-slate-400 flex items-center gap-1">
-                                      <MapPin className="w-3 h-3 text-[#207a72] shrink-0" /> {item.city}
+                                      <MapPin className="w-3 h-3 text-[#8B63B5] shrink-0" /> {item.city}
                                     </p>
                                   </div>
                                 </div>
@@ -813,12 +818,12 @@ const Home = () => {
                                   <button
                                     type="button"
                                     onClick={(e) => handleRemoveRecent(e, item.id)}
-                                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-100/50 transition-colors cursor-pointer sm:opacity-0 sm:group-hover:opacity-100"
+                                    className="p-1.5 rounded-lg text-slate-400 hover:text-[#8B63B5] hover:bg-[#EAE0F6]/50 transition-colors cursor-pointer sm:opacity-0 sm:group-hover:opacity-100"
                                     title="Remove from history"
                                   >
                                     <X className="w-3.5 h-3.5" />
                                   </button>
-                                  <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-[#207a72] group-hover:translate-x-1 transition-all" />
+                                  <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-[#8B63B5] group-hover:translate-x-1 transition-all" />
                                 </div>
                               </div>
                             ))
@@ -931,7 +936,7 @@ const Home = () => {
               </div>
 
               {/* Bottom Gradient Fade */}
-              <div className="pointer-events-none absolute bottom-0 inset-x-0 h-28 bg-gradient-to-t from-[#eaf3f9] via-[#eaf3f9]/70 to-transparent z-10" />
+              <div className="pointer-events-none absolute bottom-0 inset-x-0 h-28 bg-gradient-to-t from-[#F8F9FB] via-[#F8F9FB]/70 to-transparent z-10" />
             </div>
           </div>
         </div>
@@ -939,14 +944,14 @@ const Home = () => {
 
       {/* POPULAR DESTINATIONS / TRIPS SLIDER - 1 SECOND AUTOMATIC STEPPING RECTANGLE CARDS */}
       {popularCities.length > 0 && (
-        <section id="trips" className="relative z-10 py-12 bg-[#eaf3f9]/80 border-b border-sky-100 scroll-mt-14">
+        <section id="trips" className="relative z-10 py-12 bg-[#F8F9FB]/80 border-b border-slate-100 scroll-mt-14">
 
           <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
             <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4">
               <div>
                 <h2 className="text-2xl sm:text-3xl font-black text-slate-900 flex items-center gap-2">
                   {t('popular_destinations')}
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#0284C7] animate-pulse"></span>
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#8B63B5] animate-pulse"></span>
                 </h2>
 
               </div>
@@ -998,7 +1003,7 @@ const Home = () => {
                   <div className="absolute bottom-3 left-3 right-3">
                     <div className="bg-black/60 px-3 py-2 rounded-lg flex flex-col gap-0.5 border border-white/20">
                       <div className="flex items-center gap-1.5">
-                        <MapPin className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                        <MapPin className="w-3.5 h-3.5 text-[#A47FD0] shrink-0" />
                         <h3 className="text-sm font-bold text-white tracking-tight truncate">
                           {city.name}
                         </h3>
@@ -1019,7 +1024,7 @@ const Home = () => {
       <section id="featured-hotels-section" ref={resultsSectionRef} className="py-14 max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8 scroll-mt-6">
 
         {/* TOP CATEGORY SWITCHER TABS: [Hotels] | [Villas & Homestays] */}
-        <div className="bg-[#eaf3f9] rounded-2xl border border-sky-200/80 shadow-xs px-4 pt-3 pb-1">
+        <div className="bg-[#F8F9FB] rounded-2xl border border-[#E4D7F5]/80 shadow-xs px-4 pt-3 pb-1">
           <CategoryTabs
             selectedCategory={selectedCategory}
             onSelectCategory={(cat) => {
@@ -1058,7 +1063,7 @@ const Home = () => {
                   key={cityName}
                   onClick={() => setSelectedCityFilter(cityName)}
                   className={`px-4 py-2 rounded-full text-xs font-black transition-all cursor-pointer whitespace-nowrap ${selectedCityFilter === cityName
-                    ? 'bg-rose-600 text-white shadow-md shadow-rose-600/25'
+                    ? 'bg-[#8B63B5] text-white shadow-md shadow-rose-600/25'
                     : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 hover:border-slate-300'
                     }`}
                 >
@@ -1081,8 +1086,8 @@ const Home = () => {
             ))}
           </div>
         ) : hotelError ? (
-          <div className="card-white p-12 text-center space-y-4 max-w-lg mx-auto border border-rose-200 shadow-sm">
-            <AlertTriangle className="w-12 h-12 text-rose-500 mx-auto" />
+          <div className="card-white p-12 text-center space-y-4 max-w-lg mx-auto border border-[#E4D7F5] shadow-sm">
+            <AlertTriangle className="w-12 h-12 text-[#8B63B5] mx-auto" />
             <h3 className="text-lg font-black text-slate-900">Unable to Connect to Server</h3>
             <p className="text-xs text-slate-500 font-medium leading-relaxed">
               We could not load featured stays from the backend database. Please ensure the backend server is running and try again.
@@ -1157,9 +1162,9 @@ const Home = () => {
                 <div className="flex items-center justify-between border-b border-slate-200 pb-3">
                   <h3 className="text-xl font-black text-slate-900 flex items-center gap-2">
                     {searchCriteria.isSearched && searchCriteria.nearMe ? (
-                      <Navigation className="w-5 h-5 text-[#0284C7] fill-sky-200" />
+                      <Navigation className="w-5 h-5 text-[#8B63B5] fill-sky-200" />
                     ) : (
-                      <MapPin className="w-5 h-5 text-rose-600" />
+                      <MapPin className="w-5 h-5 text-[#8B63B5]" />
                     )}
                     <span>
                       {searchCriteria.isSearched && searchCriteria.nearMe
@@ -1170,21 +1175,21 @@ const Home = () => {
                             ? `Hotels in ${selectedCityFilter}`
                             : 'All Matching Available Hotels'}
                     </span>
-                    <span className="text-xs font-black text-rose-600 bg-rose-50 border border-rose-200 px-2.5 py-0.5 rounded-full">
+                    <span className="text-xs font-black text-[#8B63B5] bg-[#F4EFFA] border border-[#E4D7F5] px-2.5 py-0.5 rounded-full">
                       {displayedHotels.length} {displayedHotels.length === 1 ? 'Hotel' : 'Hotels'}
                     </span>
                   </h3>
                   {searchCriteria.isSearched ? (
                     <button
                       onClick={handleClearSearch}
-                      className="text-xs font-bold text-rose-600 hover:underline flex items-center gap-1 cursor-pointer"
+                      className="text-xs font-bold text-[#8B63B5] hover:underline flex items-center gap-1 cursor-pointer"
                     >
                       Clear Search & View All
                     </button>
                   ) : (
                     <button
                       onClick={() => navigate('/search', { state: { city: selectedCityFilter } })}
-                      className="text-xs font-bold text-rose-600 hover:underline flex items-center gap-1 cursor-pointer"
+                      className="text-xs font-bold text-[#8B63B5] hover:underline flex items-center gap-1 cursor-pointer"
                     >
                       View All in {selectedCityFilter}
                     </button>
@@ -1193,9 +1198,9 @@ const Home = () => {
 
                 {/* Near Me Active Alert Banner */}
                 {searchCriteria.isSearched && searchCriteria.nearMe && (
-                  <div className="p-3.5 rounded-2xl bg-gradient-to-r from-sky-50 via-teal-50 to-white border border-sky-200 flex items-center justify-between shadow-xs">
+                  <div className="p-3.5 rounded-2xl bg-gradient-to-r from-sky-50 via-teal-50 to-white border border-[#E4D7F5] flex items-center justify-between shadow-xs">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-9 h-9 rounded-xl bg-[#0284C7] text-white flex items-center justify-center shadow-xs shrink-0">
+                      <div className="w-9 h-9 rounded-xl bg-[#8B63B5] text-white flex items-center justify-center shadow-xs shrink-0">
                         <Navigation className="w-4 h-4 fill-white" />
                       </div>
                       <div>
@@ -1210,7 +1215,7 @@ const Home = () => {
                     <button
                       type="button"
                       onClick={handleClearSearch}
-                      className="text-xs font-bold text-sky-700 hover:text-sky-900 px-3 py-1 rounded-xl bg-white border border-sky-200 hover:border-sky-300 transition-colors shadow-2xs cursor-pointer shrink-0"
+                      className="text-xs font-bold text-sky-700 hover:text-sky-900 px-3 py-1 rounded-xl bg-white border border-[#E4D7F5] hover:border-sky-300 transition-colors shadow-2xs cursor-pointer shrink-0"
                     >
                       Clear Near Me
                     </button>
@@ -1251,7 +1256,7 @@ const Home = () => {
                             )}
                           </div>
                           <div className="absolute bottom-2.5 left-2.5 bg-slate-900/80 px-2.5 py-1 rounded-md text-[11px] font-semibold text-white flex items-center gap-1 border border-white/20">
-                            <MapPin className="w-3 h-3 text-rose-400 shrink-0" />
+                            <MapPin className="w-3 h-3 text-[#A47FD0] shrink-0" />
                             <span>{t(hotel.city)}</span>
                             {hotel.distanceKm != null && (
                               <span className="text-sky-300 font-bold ml-1 flex items-center gap-0.5">
@@ -1266,8 +1271,8 @@ const Home = () => {
                             onClick={(e) => handleToggleWishlist(e, hotel)}
                             aria-label={userWishlist?.includes(hotel.id) ? `Remove ${hotel.name || 'hotel'} from Wishlist` : `Save ${hotel.name || 'hotel'} to Wishlist`}
                             className={`absolute top-2.5 left-2.5 p-2 rounded-full backdrop-blur-md shadow-md transition-all duration-300 z-10 cursor-pointer ${userWishlist?.includes(hotel.id)
-                              ? 'bg-rose-600 text-white hover:bg-rose-700 scale-105'
-                              : 'bg-slate-900/60 text-white hover:bg-rose-600 hover:text-white'
+                              ? 'bg-[#8B63B5] text-white hover:bg-[#764EA0] scale-105'
+                              : 'bg-slate-900/60 text-white hover:bg-[#8B63B5] hover:text-white'
                               }`}
                             title={userWishlist?.includes(hotel.id) ? 'Remove from Wishlist' : 'Save to Wishlist'}
                           >
@@ -1278,11 +1283,11 @@ const Home = () => {
                         {/* Details */}
                         <div className="p-3.5 flex-1 flex flex-col justify-between space-y-3">
                           <div>
-                            <h3 className="font-extrabold text-sm text-slate-900 group-hover:text-rose-600 transition-colors line-clamp-1">
+                            <h3 className="font-extrabold text-sm text-slate-900 group-hover:text-[#8B63B5] transition-colors line-clamp-1">
                               {t(hotel.name)}
                             </h3>
                             {hotel.distanceKm != null && (
-                              <div className="mt-1 flex items-center gap-1 text-[10px] font-black text-[#0284C7] bg-sky-50 px-2 py-0.5 rounded-full w-fit border border-sky-100">
+                              <div className="mt-1 flex items-center gap-1 text-[10px] font-black text-[#8B63B5] bg-[#F4EFFA] px-2 py-0.5 rounded-full w-fit border border-slate-100">
                                 <Navigation className="w-2.5 h-2.5 fill-current" />
                                 <span>{hotel.distanceKm} km away</span>
                               </div>
@@ -1294,7 +1299,7 @@ const Home = () => {
                           <div className="flex items-center justify-between pt-2.5 border-t border-slate-100">
                             <div>
                               <span className="text-[9px] text-slate-400 font-extrabold uppercase tracking-wider block">Price From</span>
-                              <span className="text-base font-black text-rose-600">₹{(hotel.starting_price || 2500).toLocaleString()}</span>
+                              <span className="text-base font-black text-slate-900">₹{(hotel.starting_price || 2500).toLocaleString()}</span>
                               <span className="text-[10px] text-slate-500"> / night</span>
                             </div>
                             <button
@@ -1318,7 +1323,7 @@ const Home = () => {
                   </div>
                 ) : (
                   <div className="card-white p-8 text-center space-y-3">
-                    <Hotel className="w-10 h-10 text-rose-600 mx-auto opacity-40" />
+                    <Hotel className="w-10 h-10 text-[#8B63B5] mx-auto opacity-40" />
                     <p className="text-xs font-bold text-slate-500">
                       {searchCriteria.isSearched && searchCriteria.destination
                         ? `No stays found matching "${searchCriteria.destination}".`
@@ -1347,13 +1352,13 @@ const Home = () => {
                     {/* Separate City Row Banner Header */}
                     <div className="flex items-center justify-between border-b border-slate-200 pb-3">
                       <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center font-black">
+                        <div className="w-8 h-8 rounded-xl bg-[#F4EFFA] text-[#8B63B5] flex items-center justify-center font-black">
                           <MapPin className="w-4 h-4" />
                         </div>
                         <div>
                           <h3 className="text-lg font-black text-slate-900 tracking-tight flex items-center gap-2">
                             <span>{t(cityName)} Stays</span>
-                            <span className="text-[10.5px] font-black text-rose-600 bg-rose-50 border border-rose-200 px-2.5 py-0.5 rounded-full">
+                            <span className="text-[10.5px] font-black text-[#8B63B5] bg-[#F4EFFA] border border-[#E4D7F5] px-2.5 py-0.5 rounded-full">
                               {cityHotels.length} {cityHotels.length === 1 ? 'Hotel' : 'Hotels'}
                             </span>
                           </h3>
@@ -1362,7 +1367,7 @@ const Home = () => {
 
                       <button
                         onClick={() => setSelectedCityFilter(cityName)}
-                        className="text-xs font-semibold text-rose-600 hover:text-rose-700 hover:underline flex items-center gap-1 cursor-pointer"
+                        className="text-xs font-semibold text-[#8B63B5] hover:text-[#764EA0] hover:underline flex items-center gap-1 cursor-pointer"
                       >
                         See All in {t(cityName)}
                       </button>
@@ -1401,7 +1406,7 @@ const Home = () => {
                               )}
                             </div>
                             <div className="absolute bottom-2.5 left-2.5 bg-slate-900/80 px-2.5 py-1 rounded-md text-[11px] font-semibold text-white flex items-center gap-1 border border-white/20">
-                              <MapPin className="w-3 h-3 text-rose-400 shrink-0" />
+                              <MapPin className="w-3 h-3 text-[#A47FD0] shrink-0" />
                               <span>{t(hotel.city)}</span>
                               {hotel.distanceKm != null && (
                                 <span className="text-sky-300 font-bold ml-1 flex items-center gap-0.5">
@@ -1416,8 +1421,8 @@ const Home = () => {
                               onClick={(e) => handleToggleWishlist(e, hotel)}
                               aria-label={userWishlist?.includes(hotel.id) ? `Remove ${hotel.name || 'hotel'} from Wishlist` : `Save ${hotel.name || 'hotel'} to Wishlist`}
                               className={`absolute top-2.5 left-2.5 p-2 rounded-full backdrop-blur-md shadow-md transition-all duration-300 z-10 cursor-pointer ${userWishlist?.includes(hotel.id)
-                                ? 'bg-rose-600 text-white hover:bg-rose-700 scale-105'
-                                : 'bg-slate-900/60 text-white hover:bg-rose-600 hover:text-white'
+                                ? 'bg-[#8B63B5] text-white hover:bg-[#764EA0] scale-105'
+                                : 'bg-slate-900/60 text-white hover:bg-[#8B63B5] hover:text-white'
                                 }`}
                               title={userWishlist?.includes(hotel.id) ? 'Remove from Wishlist' : 'Save to Wishlist'}
                             >
@@ -1428,11 +1433,11 @@ const Home = () => {
                           {/* Details */}
                           <div className="p-3.5 flex-1 flex flex-col justify-between space-y-3">
                             <div>
-                              <h3 className="font-extrabold text-sm text-slate-900 group-hover:text-rose-600 transition-colors line-clamp-1">
+                              <h3 className="font-extrabold text-sm text-slate-900 group-hover:text-[#8B63B5] transition-colors line-clamp-1">
                                 {t(hotel.name)}
                               </h3>
                               {hotel.distanceKm != null && (
-                                <div className="mt-1 flex items-center gap-1 text-[10px] font-black text-[#0284C7] bg-sky-50 px-2 py-0.5 rounded-full w-fit border border-sky-100">
+                                <div className="mt-1 flex items-center gap-1 text-[10px] font-black text-[#8B63B5] bg-[#F4EFFA] px-2 py-0.5 rounded-full w-fit border border-slate-100">
                                   <Navigation className="w-2.5 h-2.5 fill-current" />
                                   <span>{hotel.distanceKm} km away</span>
                                 </div>
@@ -1445,7 +1450,7 @@ const Home = () => {
                             <div className="flex items-center justify-between pt-2.5 border-t border-slate-100">
                               <div>
                                 <span className="text-[9px] text-slate-400 font-extrabold uppercase tracking-wider block">{t('price_from')}</span>
-                                <span className="text-base font-black text-rose-600">₹{(hotel.starting_price || 2500).toLocaleString()}</span>
+                                <span className="text-base font-black text-slate-900">₹{(hotel.starting_price || 2500).toLocaleString()}</span>
                                 <span className="text-[10px] text-slate-500"> / {t('night')}</span>
                               </div>
                               <button
@@ -1483,10 +1488,10 @@ const Home = () => {
               {/* Modal Header */}
               <div className="p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
                 <div className="flex items-center gap-2">
-                  <SlidersHorizontal className="w-5 h-5 text-rose-600" />
+                  <SlidersHorizontal className="w-5 h-5 text-[#8B63B5]" />
                   <h3 className="text-base font-black text-slate-900">{t('filters')}</h3>
                   {activeFiltersCount > 0 && (
-                    <span className="w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center">
+                    <span className="w-5 h-5 rounded-full bg-[#8B63B5] text-white text-[10px] font-black flex items-center justify-center">
                       {activeFiltersCount}
                     </span>
                   )}
@@ -1507,7 +1512,7 @@ const Home = () => {
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-xs font-black">
                     <span className="text-slate-800 uppercase tracking-wider text-xs">{t('price_range')}</span>
-                    <span className="text-rose-600 font-extrabold text-sm">₹{priceMax.toLocaleString()}</span>
+                    <span className="text-slate-900 font-extrabold text-sm">₹{priceMax.toLocaleString()}</span>
                   </div>
                   <input
                     type="range"
@@ -1536,7 +1541,7 @@ const Home = () => {
                         type="button"
                         onClick={() => handleStarToggle(star)}
                         className={`flex-1 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center justify-center gap-1 ${selectedStars.includes(star)
-                          ? 'bg-rose-50 border-rose-600 text-rose-600'
+                          ? 'bg-[#F4EFFA] border-rose-600 text-[#8B63B5]'
                           : 'border-slate-200 text-slate-600 hover:bg-slate-50'
                           }`}
                       >
@@ -1558,7 +1563,7 @@ const Home = () => {
                         type="checkbox"
                         checked={freeCancellation}
                         onChange={(e) => setFreeCancellation(e.target.checked)}
-                        className="w-4 h-4 text-rose-600 rounded border-slate-300 focus:ring-rose-500 accent-rose-600 cursor-pointer"
+                        className="w-4 h-4 text-[#8B63B5] rounded border-slate-300 focus:ring-[#8B63B5] accent-rose-600 cursor-pointer"
                       />
                       <span>Free Cancellation Available</span>
                     </label>
@@ -1567,7 +1572,7 @@ const Home = () => {
                         type="checkbox"
                         checked={breakfastIncluded}
                         onChange={(e) => setBreakfastIncluded(e.target.checked)}
-                        className="w-4 h-4 text-rose-600 rounded border-slate-300 focus:ring-rose-500 accent-rose-600 cursor-pointer"
+                        className="w-4 h-4 text-[#8B63B5] rounded border-slate-300 focus:ring-[#8B63B5] accent-rose-600 cursor-pointer"
                       />
                       <span>Breakfast Included</span>
                     </label>
@@ -1586,7 +1591,7 @@ const Home = () => {
                           type="checkbox"
                           checked={selectedAmenities.includes(amenity)}
                           onChange={() => handleAmenityToggle(amenity)}
-                          className="w-4 h-4 text-rose-600 rounded border-slate-300 focus:ring-rose-500 accent-rose-600 cursor-pointer"
+                          className="w-4 h-4 text-[#8B63B5] rounded border-slate-300 focus:ring-[#8B63B5] accent-rose-600 cursor-pointer"
                         />
                         <span>{amenity}</span>
                       </label>
@@ -1638,7 +1643,7 @@ const Home = () => {
                   <X className="w-4 h-4" />
                 </button>
                 <div className="absolute bottom-3 left-3 bg-slate-900/80 backdrop-blur-xs px-3 py-1 rounded-lg text-xs font-bold text-white flex items-center gap-1.5 border border-white/20">
-                  <MapPin className="w-3.5 h-3.5 text-rose-400" />
+                  <MapPin className="w-3.5 h-3.5 text-[#A47FD0]" />
                   <span>{t(selectedRoomDetail.hotel_name)} • {t(selectedRoomDetail.hotel_city)}</span>
                 </div>
               </div>
@@ -1647,10 +1652,10 @@ const Home = () => {
               <div className="p-5 overflow-y-auto space-y-4 flex-1">
                 <div>
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-black uppercase text-sky-700 bg-sky-50 px-2.5 py-0.5 rounded-full border border-sky-200">
+                    <span className="text-[11px] font-black uppercase text-sky-700 bg-[#F4EFFA] px-2.5 py-0.5 rounded-full border border-[#E4D7F5]">
                       {t(selectedRoomDetail.room_type || 'Standard')}
                     </span>
-                    <span className="text-base font-black text-rose-600">
+                    <span className="text-base font-black text-[#8B63B5]">
                       ₹{Number(selectedRoomDetail.price_per_night || 2500).toLocaleString()} <span className="text-xs text-slate-400 font-medium">/ night</span>
                     </span>
                   </div>
@@ -1734,13 +1739,13 @@ const Home = () => {
               {/* Modal Header */}
               <div className="p-5 border-b border-slate-100 flex items-center justify-between gap-4 bg-slate-50/70">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl bg-sky-100 text-[#0284C7] flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-2xl bg-[#F4EFFA] text-[#8B63B5] flex items-center justify-center shrink-0">
                     <BedDouble className="w-5 h-5" />
                   </div>
                   <div>
                     <h3 className="font-black text-slate-900 text-base line-clamp-1">{selectedHotelForRooms.name}</h3>
                     <p className="text-xs text-slate-500 flex items-center gap-1 font-medium mt-0.5">
-                      <MapPin className="w-3 h-3 text-rose-500" />
+                      <MapPin className="w-3 h-3 text-[#8B63B5]" />
                       <span>{selectedHotelForRooms.city || selectedHotelForRooms.address}</span>
                     </p>
                   </div>
@@ -1756,7 +1761,7 @@ const Home = () => {
               </div>
 
               {/* Selected Dates & Guest Info Banner */}
-              <div className="bg-sky-50 px-5 py-2.5 border-b border-sky-100 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-sky-900">
+              <div className="bg-[#F4EFFA] px-5 py-2.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-sky-900">
                 <span className="flex items-center gap-1.5">
                   <Calendar className="w-3.5 h-3.5 text-sky-600" />
                   <span>Stay: {searchCriteria.checkIn || getTodayStr()} → {searchCriteria.checkOut || getTomorrowStr(searchCriteria.checkIn || getTodayStr(), 1)}</span>
@@ -1824,7 +1829,7 @@ const Home = () => {
 
                           <div className="flex sm:flex-col items-center sm:items-end justify-between w-full sm:w-auto gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
                             <div>
-                              <span className="text-base font-black text-rose-600">₹{Number(room.price_per_night || 2500).toLocaleString()}</span>
+                              <span className="text-base font-black text-slate-900">₹{Number(room.price_per_night || 2500).toLocaleString()}</span>
                               <span className="text-[10px] text-slate-400"> / night</span>
                             </div>
                             <button
@@ -1866,7 +1871,7 @@ const Home = () => {
                       state: { checkIn: checkInVal, checkOut: checkOutVal, rooms: searchCriteria.rooms || 1, guests: searchCriteria.guests || 2 }
                     });
                   }}
-                  className="text-xs font-black text-[#0284C7] hover:underline flex items-center gap-1 cursor-pointer"
+                  className="text-xs font-black text-[#8B63B5] hover:underline flex items-center gap-1 cursor-pointer"
                 >
                   <span>View Full Property Details</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -1897,7 +1902,7 @@ const Home = () => {
                   <X className="w-4 h-4" />
                 </button>
                 <div className="absolute bottom-3 left-3 bg-slate-900/80 backdrop-blur-xs px-3 py-1 rounded-lg text-xs font-bold text-white flex items-center gap-1.5 border border-white/20">
-                  <MapPin className="w-3.5 h-3.5 text-rose-400" />
+                  <MapPin className="w-3.5 h-3.5 text-[#A47FD0]" />
                   <span>{t(selectedRoomDetail.hotel_name)} • {t(selectedRoomDetail.hotel_city)}</span>
                 </div>
               </div>
@@ -1906,10 +1911,10 @@ const Home = () => {
               <div className="p-5 overflow-y-auto space-y-4 flex-1">
                 <div>
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-black uppercase text-sky-700 bg-sky-50 px-2.5 py-0.5 rounded-full border border-sky-200">
+                    <span className="text-[11px] font-black uppercase text-sky-700 bg-[#F4EFFA] px-2.5 py-0.5 rounded-full border border-[#E4D7F5]">
                       {t(selectedRoomDetail.room_type || 'Standard')}
                     </span>
-                    <span className="text-base font-black text-rose-600">
+                    <span className="text-base font-black text-[#8B63B5]">
                       ₹{Number(selectedRoomDetail.price_per_night || 2500).toLocaleString()} <span className="text-xs text-slate-400 font-medium">/ night</span>
                     </span>
                   </div>

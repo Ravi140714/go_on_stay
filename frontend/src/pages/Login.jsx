@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { KeyRound, Mail, User, Eye, EyeOff, Hotel, Sparkles, Star, CheckCircle2, ArrowRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import FieldError from '../components/FieldError';
+import { isAdminPortalAllowed } from '../config/roleConfig';
 
 const Login = () => {
   const { login, logout, user, showToast } = useAuth();
@@ -58,7 +59,7 @@ const Login = () => {
     if (result.success) {
       const userRole = (result.user?.role || '').toUpperCase();
       
-      if (userRole === 'ADMIN' || userRole === 'SUPER_ADMIN' || result.user?.is_superuser || result.user?.is_staff) {
+      if (isAdminPortalAllowed() && (userRole === 'ADMIN' || userRole === 'SUPER_ADMIN' || result.user?.is_superuser || result.user?.is_staff)) {
         navigate('/admin/dashboard', { replace: true });
         return;
       }
@@ -90,7 +91,7 @@ const Login = () => {
     <div className="min-h-[88vh] flex items-center justify-center py-8 px-4 sm:px-6 lg:px-8 bg-slate-100/70 text-slate-900 relative overflow-hidden">
       
       {/* Background Ambient Glows */}
-      <div className="absolute -top-32 -left-32 w-96 h-96 bg-rose-500/10 rounded-full blur-3xl pointer-events-none"></div>
+      <div className="absolute -top-32 -left-32 w-96 h-96 bg-[#8B63B5]/10 rounded-full blur-3xl pointer-events-none"></div>
       <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-red-600/10 rounded-full blur-3xl pointer-events-none"></div>
 
       {/* Two-Column Split Auth Box */}
@@ -103,13 +104,13 @@ const Login = () => {
             {/* Logo Badge */}
             <Link to="/" className="flex items-center gap-1.5 mb-6 group">
               <img
-                src="/logo.png"
+                src="/home-logo.png"
                 alt="BMR Logo"
                 className="h-10 w-auto object-contain rounded-xl group-hover:scale-105 transition-transform duration-300"
               />
               <div>
-                <span className="text-base font-black text-slate-900 tracking-tight block leading-none">Go<span className="text-rose-600">On</span>Stay</span>
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-rose-600">GoOnStay Portal</span>
+                <span className="text-base font-black text-slate-900 tracking-tight block leading-none">Go<span className="text-[#8B63B5]">On</span>Stay</span>
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#8B63B5]">GoOnStay Portal</span>
               </div>
             </Link>
 
@@ -150,8 +151,8 @@ const Login = () => {
                   placeholder={t('username_email')}
                   className={`w-full pl-10 pr-4 py-3 bg-slate-50 border rounded-xl text-xs font-bold text-slate-900 placeholder-slate-400 focus:bg-white transition-all outline-none ${
                     fieldErrors.username
-                      ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/10 focus:border-rose-600'
-                      : 'border-slate-300 focus:border-rose-600 focus:ring-2 focus:ring-rose-500/20'
+                      ? 'border-[#8B63B5] ring-2 ring-[#8B63B5]/20 bg-[#F4EFFA]/10 focus:border-rose-600'
+                      : 'border-slate-300 focus:border-rose-600 focus:ring-2 focus:ring-[#8B63B5]/20'
                   }`}
                 />
               </div>
@@ -163,7 +164,7 @@ const Login = () => {
                 <label className="block text-xs font-black uppercase tracking-wider text-slate-700">
                   {t('password')}
                 </label>
-                <Link to="/forgot-password" className="text-xs text-rose-600 font-extrabold hover:underline">
+                <Link to="/forgot-password" className="text-xs text-[#8B63B5] font-extrabold hover:underline">
                   {t('forgot_password')}
                 </Link>
               </div>
@@ -185,8 +186,8 @@ const Login = () => {
                   placeholder="••••••••••••"
                   className={`w-full pl-10 pr-10 py-3 bg-slate-50 border rounded-xl text-xs font-bold text-slate-900 placeholder-slate-400 focus:bg-white transition-all outline-none ${
                     fieldErrors.password
-                      ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/10 focus:border-rose-600'
-                      : 'border-slate-300 focus:border-rose-600 focus:ring-2 focus:ring-rose-500/20'
+                      ? 'border-[#8B63B5] ring-2 ring-[#8B63B5]/20 bg-[#F4EFFA]/10 focus:border-rose-600'
+                      : 'border-slate-300 focus:border-rose-600 focus:ring-2 focus:ring-[#8B63B5]/20'
                   }`}
                 />
                 <button
@@ -221,7 +222,7 @@ const Login = () => {
           <div className="pt-2 border-t border-slate-100 text-center">
             <div className="text-xs text-slate-500 font-semibold">
               {t('dont_have_account')}{' '}
-              <Link to="/register" className="text-rose-600 font-black hover:underline">
+              <Link to="/register" className="text-[#8B63B5] font-black hover:underline">
                 {t('create_account')}
               </Link>
             </div>
@@ -254,7 +255,7 @@ const Login = () => {
           {/* Poster Middle Copy */}
           <div className="relative z-10 space-y-4 my-auto py-6">
             <div className="space-y-2">
-              <span className="text-xs font-black uppercase tracking-widest text-rose-400 block">World-Class Stays</span>
+              <span className="text-xs font-black uppercase tracking-widest text-[#A47FD0] block">World-Class Stays</span>
               <h3 className="text-2xl sm:text-3xl font-black text-white leading-tight tracking-tight">
                 Experience Premium Hospitality & Seamless Bookings
               </h3>
@@ -266,15 +267,15 @@ const Login = () => {
             {/* Feature Highlights Grid */}
             <div className="grid grid-cols-1 gap-2.5 pt-2">
               <div className="flex items-center gap-2.5 text-xs font-extrabold text-white/90 bg-slate-950/40 backdrop-blur-xs p-2.5 rounded-xl border border-white/10">
-                <CheckCircle2 className="w-4 h-4 text-rose-400 shrink-0" />
+                <CheckCircle2 className="w-4 h-4 text-[#A47FD0] shrink-0" />
                 <span>100% Verified Properties & Instant Confirmations</span>
               </div>
               <div className="flex items-center gap-2.5 text-xs font-extrabold text-white/90 bg-slate-950/40 backdrop-blur-xs p-2.5 rounded-xl border border-white/10">
-                <CheckCircle2 className="w-4 h-4 text-rose-400 shrink-0" />
+                <CheckCircle2 className="w-4 h-4 text-[#A47FD0] shrink-0" />
                 <span>Direct Owner Communication & Zero Hidden Fees</span>
               </div>
               <div className="flex items-center gap-2.5 text-xs font-extrabold text-white/90 bg-slate-950/40 backdrop-blur-xs p-2.5 rounded-xl border border-white/10">
-                <CheckCircle2 className="w-4 h-4 text-rose-400 shrink-0" />
+                <CheckCircle2 className="w-4 h-4 text-[#A47FD0] shrink-0" />
                 <span>24/7 VIP Concierge & Guest Support Assistance</span>
               </div>
             </div>
@@ -290,7 +291,7 @@ const Login = () => {
               </div>
               <span className="text-[11px] font-bold text-white/80">Joined by 50,000+ Happy Guests</span>
             </div>
-            <div className="text-[11px] font-black text-rose-400 tracking-wider uppercase">★ 4.9 / 5.0</div>
+            <div className="text-[11px] font-black text-[#A47FD0] tracking-wider uppercase">★ 4.9 / 5.0</div>
           </div>
 
         </div>

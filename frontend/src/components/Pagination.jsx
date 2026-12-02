@@ -39,13 +39,13 @@ const Pagination = ({
 
   const activeColorClasses = {
     gold: 'bg-gradient-to-r from-[#BF8E36] via-[#D8A74B] to-[#BF8E36] text-white font-black shadow-sm border-none rounded-full',
-    teal: 'bg-[#0284C7] text-white shadow-[0_4px_12px_rgba(2,132,199,0.25)] rounded-full',
-    rose: 'bg-[#0284C7] text-white shadow-[0_4px_12px_rgba(2,132,199,0.25)] rounded-full',
-    sky: 'bg-[#0284C7] text-white shadow-[0_4px_12px_rgba(2,132,199,0.25)] rounded-full',
-    emerald: 'bg-[#0284C7] text-white shadow-[0_4px_12px_rgba(2,132,199,0.25)] rounded-full',
-    amber: 'bg-[#0284C7] text-white shadow-[0_4px_12px_rgba(2,132,199,0.25)] rounded-full',
-    indigo: 'bg-[#0284C7] text-white shadow-[0_4px_12px_rgba(2,132,199,0.25)] rounded-full',
-  }[color] || (isLuxury ? 'bg-gradient-to-r from-[#BF8E36] via-[#D8A74B] to-[#BF8E36] text-white font-black' : 'bg-[#0284C7] text-white shadow-[0_4px_12px_rgba(2,132,199,0.25)] rounded-full');
+    teal: 'bg-[#8B63B5] text-white shadow-[0_4px_12px_rgba(139,99,181,0.25)] rounded-full',
+    rose: 'bg-[#8B63B5] text-white shadow-[0_4px_12px_rgba(139,99,181,0.25)] rounded-full',
+    sky: 'bg-[#8B63B5] text-white shadow-[0_4px_12px_rgba(139,99,181,0.25)] rounded-full',
+    emerald: 'bg-[#8B63B5] text-white shadow-[0_4px_12px_rgba(139,99,181,0.25)] rounded-full',
+    amber: 'bg-[#8B63B5] text-white shadow-[0_4px_12px_rgba(139,99,181,0.25)] rounded-full',
+    indigo: 'bg-[#8B63B5] text-white shadow-[0_4px_12px_rgba(139,99,181,0.25)] rounded-full',
+  }[color] || (isLuxury ? 'bg-gradient-to-r from-[#BF8E36] via-[#D8A74B] to-[#BF8E36] text-white font-black' : 'bg-[#8B63B5] text-white shadow-[0_4px_12px_rgba(139,99,181,0.25)] rounded-full');
 
   return (
     <nav

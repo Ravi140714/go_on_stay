@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useCallback } from 'react';
+﻿import React, { useEffect, useRef, useCallback } from 'react';
 import L from '../utils/leafletPatch';
 import 'leaflet/dist/leaflet.css';
 import { Compass, RotateCcw, MapPin, ZoomIn, ZoomOut, ShieldCheck, Sparkles } from 'lucide-react';
@@ -66,7 +66,7 @@ const getCityIconSvg = (cityName) => {
   // Spiritual & Northern
   if (lower.includes('amritsar') || lower.includes('kathmandu') || lower.includes('rishikesh')) {
     return `
-      <svg class="w-4 h-4 text-rose-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <svg class="w-4 h-4 text-[#8B63B5]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <circle cx="12" cy="12" r="3"/>
         <path d="M12 2v3"/>
         <path d="M12 19v3"/>
@@ -107,8 +107,8 @@ const getCityBgColor = (cityName) => {
   const lower = (cityName || '').toLowerCase();
   if (lower.includes('goa') || lower.includes('kochi') || lower.includes('chennai')) return 'bg-emerald-50 border-emerald-200';
   if (lower.includes('jaipur') || lower.includes('udaipur') || lower.includes('agra')) return 'bg-amber-50 border-amber-200';
-  if (lower.includes('amritsar') || lower.includes('kathmandu')) return 'bg-rose-50 border-rose-200';
-  if (lower.includes('bengaluru') || lower.includes('bangalore') || lower.includes('pune')) return 'bg-sky-50 border-sky-200';
+  if (lower.includes('amritsar') || lower.includes('kathmandu')) return 'bg-[#F4EFFA] border-[#E4D7F5]';
+  if (lower.includes('bengaluru') || lower.includes('bangalore') || lower.includes('pune')) return 'bg-[#F4EFFA] border-[#E4D7F5]';
   return 'bg-slate-50 border-slate-200';
 };
 
@@ -227,7 +227,7 @@ const TripMapView = ({
       // Custom HTML Marker matching the screenshot
       const markerHtml = `
         <div class="trip-map-marker-container ${isSelected ? 'is-selected' : ''}" id="trip-city-${cityKey}">
-          <div class="trip-pin-card shadow-md ${isSelected ? 'ring-2 ring-[#0284C7] shadow-xl scale-110' : ''}">
+          <div class="trip-pin-card shadow-md ${isSelected ? 'ring-2 ring-[#8B63B5] shadow-xl scale-110' : ''}">
             <div class="trip-pin-icon-box ${bgClass}">
               ${iconSvg}
             </div>
@@ -315,9 +315,9 @@ const TripMapView = ({
           type="button"
           onClick={handleResetToIndia}
           title="Reset to All India View"
-          className="px-3 py-2 bg-white/95 hover:bg-white text-slate-800 hover:text-[#0284C7] rounded-xl shadow-md border border-slate-200/80 text-xs font-black flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer backdrop-blur-xs"
+          className="px-3 py-2 bg-white/95 hover:bg-white text-slate-800 hover:text-[#8B63B5] rounded-xl shadow-md border border-slate-200/80 text-xs font-black flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer backdrop-blur-xs"
         >
-          <RotateCcw className="w-3.5 h-3.5 text-[#0284C7]" />
+          <RotateCcw className="w-3.5 h-3.5 text-[#8B63B5]" />
           <span className="hidden sm:inline">All India</span>
         </button>
 
@@ -326,7 +326,7 @@ const TripMapView = ({
             type="button"
             onClick={handleZoomIn}
             title="Zoom In"
-            className="p-2 text-slate-700 hover:text-[#0284C7] hover:bg-sky-50 transition-colors border-b border-slate-100 flex items-center justify-center cursor-pointer"
+            className="p-2 text-slate-700 hover:text-[#8B63B5] hover:bg-[#F4EFFA] transition-colors border-b border-slate-100 flex items-center justify-center cursor-pointer"
           >
             <ZoomIn className="w-4 h-4" />
           </button>
@@ -334,7 +334,7 @@ const TripMapView = ({
             type="button"
             onClick={handleZoomOut}
             title="Zoom Out"
-            className="p-2 text-slate-700 hover:text-[#0284C7] hover:bg-sky-50 transition-colors flex items-center justify-center cursor-pointer"
+            className="p-2 text-slate-700 hover:text-[#8B63B5] hover:bg-[#F4EFFA] transition-colors flex items-center justify-center cursor-pointer"
           >
             <ZoomOut className="w-4 h-4" />
           </button>
@@ -395,7 +395,7 @@ const TripMapView = ({
           position: absolute;
           top: -6px;
           right: -6px;
-          background: #0284C7;
+          background: #8B63B5;
           color: #ffffff;
           font-size: 9px;
           font-weight: 900;
@@ -414,7 +414,7 @@ const TripMapView = ({
           margin-top: -1px;
         }
         .trip-pin-pointer.pointer-selected {
-          border-top-color: #0284C7;
+          border-top-color: #8B63B5;
         }
         .trip-pin-label {
           margin-top: 2px;
@@ -432,16 +432,16 @@ const TripMapView = ({
           transition: all 0.2s ease;
         }
         .trip-map-marker-container:hover .trip-pin-label {
-          color: #0284C7;
+          color: #8B63B5;
           font-weight: 900;
           background: #ffffff;
           box-shadow: 0 4px 10px rgba(2, 132, 199, 0.2);
         }
         .trip-pin-label.label-selected {
-          background: #0284C7 !important;
+          background: #8B63B5 !important;
           color: #ffffff !important;
           font-weight: 900 !important;
-          border-color: #0284C7 !important;
+          border-color: #8B63B5 !important;
           box-shadow: 0 4px 12px rgba(2, 132, 199, 0.35) !important;
         }
       `}</style>

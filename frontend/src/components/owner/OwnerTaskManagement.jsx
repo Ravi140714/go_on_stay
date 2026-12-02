@@ -331,7 +331,7 @@ const OwnerTaskManagement = ({ hotels = [], createTrigger = 0 }) => {
     const found = TASK_CATEGORIES.find(c => c.id === category) || TASK_CATEGORIES[4];
     return (
       <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-slate-100 text-slate-700 border border-slate-200 inline-flex items-center gap-1">
-        <Tag className="w-2.5 h-2.5 text-[#0284C7]" />
+        <Tag className="w-2.5 h-2.5 text-[#8B63B5]" />
         {found.label}
       </span>
     );
@@ -348,8 +348,8 @@ const OwnerTaskManagement = ({ hotels = [], createTrigger = 0 }) => {
         );
       case 'IN_PROGRESS':
         return (
-          <span className="px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-[#F0F9FF] text-[#0284C7] border border-[#BAE6FD] inline-flex items-center gap-1.5 shadow-2xs">
-            <span className="w-2 h-2 rounded-full bg-[#0284C7] animate-pulse" />
+          <span className="px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-[#F4EFFA] text-[#8B63B5] border border-[#E4D7F5] inline-flex items-center gap-1.5 shadow-2xs">
+            <span className="w-2 h-2 rounded-full bg-[#8B63B5] animate-pulse" />
             Stage 2: In Progress
           </span>
         );
@@ -384,12 +384,12 @@ const OwnerTaskManagement = ({ hotels = [], createTrigger = 0 }) => {
     <div className="space-y-6 font-sans">
       {/* Backend Integration Transparency Notice (Requirement 7) */}
       {!isBackendConnected && (
-        <div className="bg-sky-50/70 border border-sky-200/80 px-4 py-3 rounded-2xl flex items-start gap-3 text-xs text-sky-900 shadow-2xs">
-          <HelpCircle className="w-4 h-4 text-[#0284C7] shrink-0 mt-0.5" />
+        <div className="bg-[#F4EFFA]/70 border border-[#E4D7F5]/80 px-4 py-3 rounded-2xl flex items-start gap-3 text-xs text-sky-900 shadow-2xs">
+          <HelpCircle className="w-4 h-4 text-[#8B63B5] shrink-0 mt-0.5" />
           <div className="space-y-0.5">
-            <span className="font-black text-[#0369A1]">Architecture Status: Backend Integration Ready</span>
-            <p className="text-[11px] text-sky-800 font-medium leading-relaxed">
-              The frontend is wired to <code className="bg-white/80 px-1 py-0.5 rounded border border-sky-200 font-mono text-[10px]">/api/tasks/</code>. Since the backend tasks model is pending release from the backend developer, active session storage is enabled so you can create, update, start, verify, and test the full 3-stage workflow right now without disruption.
+            <span className="font-black text-[#764EA0]">Architecture Status: Backend Integration Ready</span>
+            <p className="text-[11px] text-[#764EA0] font-medium leading-relaxed">
+              The frontend is wired to <code className="bg-white/80 px-1 py-0.5 rounded border border-[#E4D7F5] font-mono text-[10px]">/api/tasks/</code>. Since the backend tasks model is pending release from the backend developer, active session storage is enabled so you can create, update, start, verify, and test the full 3-stage workflow right now without disruption.
             </p>
           </div>
         </div>
@@ -402,11 +402,11 @@ const OwnerTaskManagement = ({ hotels = [], createTrigger = 0 }) => {
         <div
           onClick={() => setStatusFilter('ALL')}
           className={`card-white p-5 rounded-2xl border transition-all cursor-pointer hover:shadow-md ${
-            statusFilter === 'ALL' ? 'border-[#0284C7] ring-2 ring-[#0284C7]/15 bg-sky-50/30' : 'border-slate-200'
+            statusFilter === 'ALL' ? 'border-[#8B63B5] ring-2 ring-[#8B63B5]/15 bg-[#F4EFFA]/30' : 'border-slate-200'
           }`}
         >
           <div className="flex items-center justify-between">
-            <div className="w-12 h-12 rounded-xl bg-[#F0F9FF] border border-[#E0F2FE] flex items-center justify-center text-[#0284C7]">
+            <div className="w-12 h-12 rounded-xl bg-[#F4EFFA] border border-[#F4EFFA] flex items-center justify-center text-[#8B63B5]">
               <ClipboardList className="w-6 h-6" />
             </div>
             <span className="text-2xl font-black text-slate-900">{stats.total}</span>
@@ -440,18 +440,18 @@ const OwnerTaskManagement = ({ hotels = [], createTrigger = 0 }) => {
         <div
           onClick={() => setStatusFilter('IN_PROGRESS')}
           className={`card-white p-5 rounded-2xl border transition-all cursor-pointer hover:shadow-md ${
-            statusFilter === 'IN_PROGRESS' ? 'border-[#0284C7] ring-2 ring-[#0284C7]/15 bg-sky-50/30' : 'border-slate-200'
+            statusFilter === 'IN_PROGRESS' ? 'border-[#8B63B5] ring-2 ring-[#8B63B5]/15 bg-[#F4EFFA]/30' : 'border-slate-200'
           }`}
         >
           <div className="flex items-center justify-between">
-            <div className="w-12 h-12 rounded-xl bg-sky-50 border border-sky-200 flex items-center justify-center text-[#0284C7]">
+            <div className="w-12 h-12 rounded-xl bg-[#F4EFFA] border border-[#E4D7F5] flex items-center justify-center text-[#8B63B5]">
               <Play className="w-6 h-6 fill-current" />
             </div>
-            <span className="text-2xl font-black text-[#0284C7]">{stats.inProgress}</span>
+            <span className="text-2xl font-black text-[#8B63B5]">{stats.inProgress}</span>
           </div>
           <div className="mt-3">
             <span className="text-xs font-black text-sky-900 uppercase tracking-wider">In Progress</span>
-            <p className="text-[11px] text-sky-700/80 font-medium">Work actively ongoing</p>
+            <p className="text-[11px] text-[#8B63B5]/80 font-medium">Work actively ongoing</p>
           </div>
         </div>
 
@@ -496,7 +496,7 @@ const OwnerTaskManagement = ({ hotels = [], createTrigger = 0 }) => {
                 onClick={() => setStatusFilter(status.id)}
                 className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap cursor-pointer flex items-center gap-2 ${
                   isActive
-                    ? 'bg-[#0284C7] text-white shadow-xs'
+                    ? 'bg-[#8B63B5] text-white shadow-xs'
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70 hover:text-slate-900'
                 }`}
               >
@@ -522,7 +522,7 @@ const OwnerTaskManagement = ({ hotels = [], createTrigger = 0 }) => {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search by title, room number, or notes..."
-              className="w-full pl-9 pr-8 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#0284C7]/20 focus:border-[#0284C7] bg-slate-50/50"
+              className="w-full pl-9 pr-8 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#8B63B5]/20 focus:border-[#8B63B5] bg-slate-50/50"
             />
             {searchQuery && (
               <button
@@ -540,7 +540,7 @@ const OwnerTaskManagement = ({ hotels = [], createTrigger = 0 }) => {
             <select
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 bg-slate-50/50 focus:outline-none focus:border-[#0284C7]"
+              className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 bg-slate-50/50 focus:outline-none focus:border-[#8B63B5]"
             >
               <option value="ALL">All Categories</option>
               {TASK_CATEGORIES.map(cat => (
@@ -554,7 +554,7 @@ const OwnerTaskManagement = ({ hotels = [], createTrigger = 0 }) => {
             <select
               value={priorityFilter}
               onChange={(e) => setPriorityFilter(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 bg-slate-50/50 focus:outline-none focus:border-[#0284C7]"
+              className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 bg-slate-50/50 focus:outline-none focus:border-[#8B63B5]"
             >
               <option value="ALL">All Priorities</option>
               {TASK_PRIORITIES.map(pri => (
@@ -568,7 +568,7 @@ const OwnerTaskManagement = ({ hotels = [], createTrigger = 0 }) => {
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 bg-slate-50/50 focus:outline-none focus:border-[#0284C7]"
+              className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 bg-slate-50/50 focus:outline-none focus:border-[#8B63B5]"
             >
               <option value="NEWEST">Newest First</option>
               <option value="OLDEST">Oldest First</option>
@@ -585,13 +585,13 @@ const OwnerTaskManagement = ({ hotels = [], createTrigger = 0 }) => {
       <div className="space-y-4">
         {loading ? (
           <div className="card-white p-12 rounded-3xl border border-slate-200 text-center space-y-3">
-            <RefreshCw className="w-8 h-8 text-[#0284C7] animate-spin mx-auto" />
+            <RefreshCw className="w-8 h-8 text-[#8B63B5] animate-spin mx-auto" />
             <p className="text-xs font-bold text-slate-500">Loading hotel operational tasks...</p>
           </div>
         ) : filteredTasks.length === 0 ? (
           /* Empty State */
           <div className="card-white p-12 rounded-3xl border border-slate-200 text-center space-y-4">
-            <div className="w-16 h-16 rounded-2xl bg-[#F0F9FF] border border-[#E0F2FE] flex items-center justify-center mx-auto text-[#0284C7]">
+            <div className="w-16 h-16 rounded-2xl bg-[#F4EFFA] border border-[#F4EFFA] flex items-center justify-center mx-auto text-[#8B63B5]">
               <ListTodo className="w-8 h-8" />
             </div>
             <div className="space-y-1">
@@ -624,7 +624,7 @@ const OwnerTaskManagement = ({ hotels = [], createTrigger = 0 }) => {
               return (
                 <div
                   key={task.id}
-                  className="card-white p-5 rounded-2xl border border-slate-200 hover:border-[#0284C7]/50 hover:shadow-md transition-all flex flex-col justify-between space-y-4 group"
+                  className="card-white p-5 rounded-2xl border border-slate-200 hover:border-[#8B63B5]/50 hover:shadow-md transition-all flex flex-col justify-between space-y-4 group"
                 >
                   {/* Top Badges & Priority */}
                   <div className="space-y-3">
@@ -635,7 +635,7 @@ const OwnerTaskManagement = ({ hotels = [], createTrigger = 0 }) => {
 
                     {/* Title & Description */}
                     <div>
-                      <h4 className="text-base font-black text-slate-900 group-hover:text-[#0284C7] transition-colors line-clamp-1">
+                      <h4 className="text-base font-black text-slate-900 group-hover:text-[#8B63B5] transition-colors line-clamp-1">
                         {task.title}
                       </h4>
                       <p className="text-xs text-slate-600 line-clamp-2 mt-1 leading-relaxed">
@@ -649,7 +649,7 @@ const OwnerTaskManagement = ({ hotels = [], createTrigger = 0 }) => {
 
                       {task.room_number && (
                         <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-slate-100 text-slate-700 border border-slate-200 inline-flex items-center gap-1">
-                          <DoorClosed className="w-2.5 h-2.5 text-[#0284C7]" />
+                          <DoorClosed className="w-2.5 h-2.5 text-[#8B63B5]" />
                           Room {task.room_number}
                         </span>
                       )}
@@ -667,12 +667,12 @@ const OwnerTaskManagement = ({ hotels = [], createTrigger = 0 }) => {
                   <div className="space-y-1.5 pt-2 border-t border-slate-100">
                     <div className="flex items-center justify-between text-[10px] font-bold text-slate-500 uppercase tracking-wider">
                       <span className={isPending ? 'text-amber-700 font-black' : ''}>1. Pending</span>
-                      <span className={isInProgress ? 'text-[#0284C7] font-black' : ''}>2. In Progress</span>
+                      <span className={isInProgress ? 'text-[#8B63B5] font-black' : ''}>2. In Progress</span>
                       <span className={isCompleted ? 'text-emerald-700 font-black' : ''}>3. Verified</span>
                     </div>
                     <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden flex">
                       <div className={`h-full ${isPending || isInProgress || isCompleted ? 'bg-amber-500 w-1/3' : 'bg-transparent'}`} />
-                      <div className={`h-full ${isInProgress || isCompleted ? 'bg-[#0284C7] w-1/3' : 'bg-transparent'}`} />
+                      <div className={`h-full ${isInProgress || isCompleted ? 'bg-[#8B63B5] w-1/3' : 'bg-transparent'}`} />
                       <div className={`h-full ${isCompleted ? 'bg-emerald-500 w-1/3' : 'bg-transparent'}`} />
                     </div>
                   </div>
@@ -698,7 +698,7 @@ const OwnerTaskManagement = ({ hotels = [], createTrigger = 0 }) => {
                         <button
                           type="button"
                           onClick={() => handleOpenEditModal(task)}
-                          className="p-2 rounded-lg text-slate-500 hover:text-[#0284C7] hover:bg-sky-50 transition-colors cursor-pointer"
+                          className="p-2 rounded-lg text-slate-500 hover:text-[#8B63B5] hover:bg-[#F4EFFA] transition-colors cursor-pointer"
                           title="Edit Task"
                         >
                           <Edit className="w-4 h-4" />
@@ -725,7 +725,7 @@ const OwnerTaskManagement = ({ hotels = [], createTrigger = 0 }) => {
                         <button
                           type="button"
                           onClick={() => handleStartTask(task)}
-                          className="bg-[#0284C7] hover:bg-[#0369A1] text-white !text-white text-xs font-black py-2 px-3.5 rounded-xl shadow-xs inline-flex items-center gap-1.5 transition-all cursor-pointer leading-none"
+                          className="bg-[#8B63B5] hover:bg-[#764EA0] text-white !text-white text-xs font-black py-2 px-3.5 rounded-xl shadow-xs inline-flex items-center gap-1.5 transition-all cursor-pointer leading-none"
                         >
                           <Play className="w-3.5 h-3.5 fill-current text-white shrink-0" />
                           <span className="text-white !text-white">Start Task</span>
@@ -769,7 +769,7 @@ const OwnerTaskManagement = ({ hotels = [], createTrigger = 0 }) => {
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-slate-100 pb-4">
               <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-xl bg-[#F0F9FF] border border-[#E0F2FE] flex items-center justify-center text-[#0284C7]">
+                <div className="w-10 h-10 rounded-xl bg-[#F4EFFA] border border-[#F4EFFA] flex items-center justify-center text-[#8B63B5]">
                   <ClipboardList className="w-5 h-5" />
                 </div>
                 <div>
@@ -792,7 +792,7 @@ const OwnerTaskManagement = ({ hotels = [], createTrigger = 0 }) => {
 
             {/* Offline Staff Notice */}
             <div className="bg-slate-50 border border-slate-200 p-3 rounded-2xl flex items-start gap-2.5 text-xs text-slate-600">
-              <ShieldCheck className="w-4 h-4 text-[#0284C7] shrink-0 mt-0.5" />
+              <ShieldCheck className="w-4 h-4 text-[#8B63B5] shrink-0 mt-0.5" />
               <p className="text-[11px] leading-relaxed">
                 <strong>Manager Workflow Note:</strong> Staff allocation is managed directly by you offline. Staff will perform the physical work and notify you directly for inspection.
               </p>
@@ -811,8 +811,8 @@ const OwnerTaskManagement = ({ hotels = [], createTrigger = 0 }) => {
                   value={formData.title}
                   onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                   placeholder="e.g. Deep clean bathroom & change bed linen"
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#0284C7]/20 ${
-                    formErrors.title ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200 focus:border-[#0284C7]'
+                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#8B63B5]/20 ${
+                    formErrors.title ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200 focus:border-[#8B63B5]'
                   }`}
                 />
                 {formErrors.title && (
@@ -830,7 +830,7 @@ const OwnerTaskManagement = ({ hotels = [], createTrigger = 0 }) => {
                     <select
                       value={formData.hotel_id}
                       onChange={(e) => setFormData({ ...formData, hotel_id: e.target.value })}
-                      className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-[#0284C7] bg-white"
+                      className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-[#8B63B5] bg-white"
                     >
                       {hotels.map(h => (
                         <option key={h.id} value={h.id}>{h.name}</option>
@@ -848,7 +848,7 @@ const OwnerTaskManagement = ({ hotels = [], createTrigger = 0 }) => {
                     value={formData.room_number}
                     onChange={(e) => setFormData({ ...formData, room_number: e.target.value })}
                     placeholder="e.g. 101, Suite 3, Pool"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-[#0284C7]"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-[#8B63B5]"
                   />
                 </div>
               </div>
@@ -862,7 +862,7 @@ const OwnerTaskManagement = ({ hotels = [], createTrigger = 0 }) => {
                   <select
                     value={formData.category}
                     onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-[#0284C7] bg-white"
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-[#8B63B5] bg-white"
                   >
                     {TASK_CATEGORIES.map(cat => (
                       <option key={cat.id} value={cat.id}>{cat.label}</option>
@@ -877,7 +877,7 @@ const OwnerTaskManagement = ({ hotels = [], createTrigger = 0 }) => {
                   <select
                     value={formData.priority}
                     onChange={(e) => setFormData({ ...formData, priority: e.target.value })}
-                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-[#0284C7] bg-white"
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-[#8B63B5] bg-white"
                   >
                     {TASK_PRIORITIES.map(pri => (
                       <option key={pri.id} value={pri.id}>{pri.label}</option>
@@ -895,7 +895,7 @@ const OwnerTaskManagement = ({ hotels = [], createTrigger = 0 }) => {
                   type="date"
                   value={formData.due_date}
                   onChange={(e) => setFormData({ ...formData, due_date: e.target.value })}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-[#0284C7] bg-white"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-[#8B63B5] bg-white"
                 />
               </div>
 
@@ -909,8 +909,8 @@ const OwnerTaskManagement = ({ hotels = [], createTrigger = 0 }) => {
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                   placeholder="Detail the work required (e.g. check air conditioner cooling, vacuum carpets, inspect toiletries)..."
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#0284C7]/20 ${
-                    formErrors.description ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200 focus:border-[#0284C7]'
+                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#8B63B5]/20 ${
+                    formErrors.description ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200 focus:border-[#8B63B5]'
                   }`}
                 />
                 {formErrors.description && (
@@ -928,7 +928,7 @@ const OwnerTaskManagement = ({ hotels = [], createTrigger = 0 }) => {
                   value={formData.additional_notes}
                   onChange={(e) => setFormData({ ...formData, additional_notes: e.target.value })}
                   placeholder="Special instructions, gate pass, guest arrival time, or materials needed..."
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-[#0284C7]"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-[#8B63B5]"
                 />
               </div>
 
@@ -993,7 +993,7 @@ const OwnerTaskManagement = ({ hotels = [], createTrigger = 0 }) => {
               )}
               <div className="flex items-center justify-between">
                 <span className="text-slate-500 font-bold uppercase text-[10px]">Inspector:</span>
-                <span className="font-bold text-[#0284C7]">{user?.first_name ? `${user.first_name} ${user.last_name || ''}` : 'Hotel Manager'}</span>
+                <span className="font-bold text-[#8B63B5]">{user?.first_name ? `${user.first_name} ${user.last_name || ''}` : 'Hotel Manager'}</span>
               </div>
             </div>
 

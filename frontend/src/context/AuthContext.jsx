@@ -1,8 +1,11 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import api from '../services/api';
-import { authService, profileService, staffAuthService } from '../services';
+import { authService } from '../services/common/authService';
+import { profileService } from '../services/common/profileService';
+import { staffAuthService } from '../services/common/staffAuthService';
 import { parseApiError } from '../utils/errorHandler';
 import { parseRegistrationErrors } from '../utils/registrationErrors';
+import { isAdminAccount, isAdminPortalAllowed } from '../config/roleConfig';
 
 const getStoredUser = () => {
   try {
@@ -102,6 +105,15 @@ export const AuthProvider = ({ children }) => {
                 console.warn('Staff me lookup error in boot:', sErr);
               }
             }
+            if (isAdminAccount(finalUser) && !isAdminPortalAllowed()) {
+              setUser(null);
+              setAccessToken(null);
+              localStorage.removeItem('user');
+              localStorage.removeItem('accessToken');
+              localStorage.removeItem('refreshToken');
+              sessionStorage.clear();
+              return;
+            }
             setUser(finalUser);
             localStorage.setItem('user', JSON.stringify(finalUser));
           }
@@ -147,6 +159,12 @@ export const AuthProvider = ({ children }) => {
     try {
       const data = await authService.login({ username, password });
       const { user: userData, access, refresh, message } = data;
+
+      if (isAdminAccount(userData) && !isAdminPortalAllowed()) {
+        const msg = 'Admin accounts cannot log in on the user portal (port 5173). Please use the Admin Portal (port 5174).';
+        showToast(msg, 'error');
+        return { success: false, error: msg };
+      }
       
       setUser(userData);
       setAccessToken(access);
@@ -325,11 +343,13 @@ export const AuthProvider = ({ children }) => {
       }
 
       const updatedUser = await profileService.updateProfile(payload);
+      const updatedProfile = updatedUser?.user || updatedUser;
+      const mergedUser = { ...storedUser, ...updatedProfile };
 
-      setUser(updatedUser);
-      localStorage.setItem('user', JSON.stringify(updatedUser));
+      setUser(mergedUser);
+      localStorage.setItem('user', JSON.stringify(mergedUser));
       showToast('Profile updated successfully!');
-      return { success: true, user: updatedUser };
+      return { success: true, user: mergedUser };
     } catch (err) {
       const errorParsed = parseApiError(err, 'Failed to update profile.');
       showToast(errorParsed.message, 'error');

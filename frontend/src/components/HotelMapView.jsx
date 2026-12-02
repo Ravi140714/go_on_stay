@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+﻿import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import L from '../utils/leafletPatch';
 import 'leaflet/dist/leaflet.css';
@@ -341,7 +341,7 @@ const HotelMapView = ({
           <button
             type="button"
             onClick={handleManualSearchThisArea}
-            className="bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs font-black px-4 py-2 rounded-full shadow-lg flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer animate-in fade-in zoom-in-95 duration-150"
+            className="bg-[#8B63B5] hover:bg-[#764EA0] text-white text-xs font-black px-4 py-2 rounded-full shadow-lg flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer animate-in fade-in zoom-in-95 duration-150"
           >
             <Compass className="w-3.5 h-3.5 animate-spin" />
             <span>Search this area</span>
@@ -353,7 +353,7 @@ const HotelMapView = ({
             type="checkbox"
             checked={autoSearchOnMove}
             onChange={(e) => setAutoSearchOnMove(e.target.checked)}
-            className="rounded text-[#0284C7] focus:ring-[#0284C7] w-3.5 h-3.5 cursor-pointer accent-[#0284C7]"
+            className="rounded text-[#8B63B5] focus:ring-[#8B63B5] w-3.5 h-3.5 cursor-pointer accent-[#8B63B5]"
           />
           <span>Search as I move the map</span>
         </label>
@@ -399,8 +399,8 @@ const HotelMapView = ({
                   onClick={(e) => onToggleWishlist(e, selectedHotel)}
                   className={`absolute top-2 left-2 p-1.5 rounded-full backdrop-blur-md shadow-md transition-all z-10 cursor-pointer ${
                     userWishlist.includes(selectedHotel.id)
-                      ? 'bg-rose-600 text-white hover:bg-rose-700 scale-105'
-                      : 'bg-slate-900/60 text-white hover:bg-rose-600'
+                      ? 'bg-[#8B63B5] text-white hover:bg-[#764EA0] scale-105'
+                      : 'bg-slate-900/60 text-white hover:bg-[#8B63B5]'
                   }`}
                   title={userWishlist.includes(selectedHotel.id) ? 'Remove from Wishlist' : 'Save to Wishlist'}
                 >
@@ -413,7 +413,7 @@ const HotelMapView = ({
             <div className="p-3.5 flex-1 flex flex-col justify-between space-y-2">
               <div>
                 <div className="flex items-start justify-between gap-1">
-                  <h4 className="text-xs font-black text-slate-900 line-clamp-1 hover:text-rose-600 transition-colors">
+                  <h4 className="text-xs font-black text-slate-900 line-clamp-1 hover:text-[#8B63B5] transition-colors">
                     {t(selectedHotel.name)}
                   </h4>
                   {selectedHotel.guest_rating ? (
@@ -424,7 +424,7 @@ const HotelMapView = ({
                 </div>
 
                 <p className="text-[10.5px] font-bold text-slate-500 flex items-center gap-1 mt-0.5 line-clamp-1">
-                  <MapPin className="w-3 h-3 text-rose-500 shrink-0" />
+                  <MapPin className="w-3 h-3 text-[#8B63B5] shrink-0" />
                   {selectedHotel.city ? t(selectedHotel.city) : 'Prime Location'}
                 </p>
               </div>
@@ -432,7 +432,7 @@ const HotelMapView = ({
               <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
                 <div>
                   <div className="flex items-baseline gap-1">
-                    <span className="text-sm font-black text-rose-600">
+                    <span className="text-sm font-black text-[#8B63B5]">
                       ₹{Number(selectedHotel.starting_price || 2499).toLocaleString('en-IN')}
                     </span>
                     <span className="text-[9.5px] text-slate-500 font-bold">/ night</span>
@@ -523,7 +523,7 @@ const HotelMapView = ({
         }
         .leaflet-control-zoom a:hover {
           background: #f8fafc !important;
-          color: #0284C7 !important;
+          color: #8B63B5 !important;
         }
         @keyframes slideUp {
           from {

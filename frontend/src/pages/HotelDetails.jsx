@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { useParams, useLocation, useNavigate } from 'react-router-dom';
+﻿import React, { useState, useEffect } from 'react';
+import { useParams, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { cleanTemporaryUrlParams } from '../utils/urlManager';
 import {
   MapPin, Star, Calendar, Users, BedDouble, Utensils, CheckCircle2,
@@ -27,6 +27,7 @@ const HotelDetails = () => {
   const { id } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { showToast, user } = useAuth();
   const { t } = useLanguage();
 
@@ -406,8 +407,8 @@ const HotelDetails = () => {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#eaf3f9] text-slate-900 p-6">
         <div className="card-white p-8 max-w-md text-center">
-          <div className="w-12 h-12 bg-rose-50 text-rose-500 rounded-2xl flex items-center justify-center mx-auto mb-4 border border-rose-100">
-            <Building2 className="w-6 h-6 text-rose-500" />
+          <div className="w-12 h-12 bg-[#F4EFFA] text-[#8B63B5] rounded-2xl flex items-center justify-center mx-auto mb-4 border border-[#E4D7F5]">
+            <Building2 className="w-6 h-6 text-[#8B63B5]" />
           </div>
           <h2 className="text-xl font-black text-slate-900">Property No Longer Available</h2>
           <p className="text-xs text-slate-500 mt-2 mb-6">
@@ -462,11 +463,11 @@ const HotelDetails = () => {
               type="button"
               onClick={handleToggleWishlist}
               className={`px-3 sm:px-3.5 py-1.5 rounded-full border text-xs font-black flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer shrink-0 ${isSavedWishlist
-                ? 'bg-rose-50 border-rose-200 text-rose-600 font-black'
-                : 'bg-white border-slate-200 text-slate-700 hover:text-rose-600 hover:border-rose-200'
+                ? 'bg-[#F4EFFA] border-[#E4D7F5] text-[#8B63B5] font-black'
+                : 'bg-white border-slate-200 text-slate-700 hover:text-[#8B63B5] hover:border-[#E4D7F5]'
                 }`}
             >
-              <Heart className={`w-3.5 h-3.5 ${isSavedWishlist ? 'fill-rose-600 text-rose-600' : ''}`} />
+              <Heart className={`w-3.5 h-3.5 ${isSavedWishlist ? 'fill-rose-600 text-[#8B63B5]' : ''}`} />
               <span className="hidden sm:inline">{isSavedWishlist ? t('saved_in_wishlist') : t('save_to_wishlist')}</span>
               <span className="sm:hidden">{isSavedWishlist ? 'Saved' : 'Save'}</span>
             </button>
@@ -760,7 +761,7 @@ const HotelDetails = () => {
                                   ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                                   : room.available_units_count > 0
                                   ? 'bg-amber-50 text-amber-800 border-amber-200'
-                                  : 'bg-rose-50 text-rose-800 border-rose-200'
+                                  : 'bg-[#F4EFFA] text-rose-800 border-[#E4D7F5]'
                               }`}
                             >
                               {room.is_available ? (
@@ -775,7 +776,7 @@ const HotelDetails = () => {
                                 </>
                               ) : (
                                 <>
-                                  <X className="w-3 h-3 text-rose-600" />
+                                  <X className="w-3 h-3 text-[#8B63B5]" />
                                   <span>Fully Booked for Selected Dates</span>
                                 </>
                               )}

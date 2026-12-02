@@ -7,6 +7,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { parseApiError } from '../../utils/errorHandler';
 import { uploadHotelImageWithFallback } from '../../utils/cloudinaryUpload';
 import FieldError from '../../components/FieldError';
+import OwnerPageShell from '../../components/owner/OwnerPageShell';
 
 const AddEditHotel = () => {
   const { id } = useParams();
@@ -187,31 +188,22 @@ const AddEditHotel = () => {
     }
   };
 
-  return (
-    <div className="hotel-owner-panel min-h-screen py-10 px-4 sm:px-6 lg:px-8 bg-gradient-to-b from-[#eaf3f9] via-[#f1f7fb] to-[#f8fafc] text-slate-900">
-      <div className="max-w-4xl mx-auto space-y-8">
-        
-        {/* Navigation back */}
-        <div className="flex items-center gap-4">
-          <button
-            onClick={() => navigate('/owner/dashboard')}
-            className="p-2 rounded-xl bg-white border border-slate-200 text-slate-700 hover:text-teal-600 transition-colors"
-          >
-            <ArrowLeft className="w-5 h-5 text-teal-600" />
-          </button>
-          <div>
-            <h1 className="text-2xl font-black text-slate-900">
-              {isEditMode
-                ? `Edit ${formData.property_type === 'VILLA' ? 'Villa' : formData.property_type === 'HOMESTAY' ? 'Homestay' : 'Hotel'} Property`
-                : `List New ${formData.property_type === 'VILLA' ? 'Villa' : formData.property_type === 'HOMESTAY' ? 'Homestay' : 'Hotel'} Property`}
-            </h1>
-            <p className="text-xs text-slate-500 font-semibold">
-              Upload {formData.property_type === 'VILLA' ? 'villa' : formData.property_type === 'HOMESTAY' ? 'homestay' : 'hotel'} photos and define property features
-            </p>
-          </div>
-        </div>
+  const propertyLabel = formData.property_type === 'VILLA' ? 'Villa' : formData.property_type === 'HOMESTAY' ? 'Homestay' : 'Hotel';
 
-        <form onSubmit={handleSubmit} className="card-white p-8 space-y-6 shadow-md border border-slate-200">
+  return (
+    <OwnerPageShell
+      title={isEditMode ? `Edit ${propertyLabel} Property` : `List New ${propertyLabel} Property`}
+      subtitle={`Upload ${propertyLabel.toLowerCase()} photos and define property features`}
+      activeTab="PROPERTIES"
+      backTo="/owner/dashboard/properties"
+      breadcrumb={[
+        { label: 'Dashboard', to: '/owner/dashboard/overview' },
+        { label: 'My Hotels', to: '/owner/dashboard/properties' },
+        { label: isEditMode ? 'Edit Property' : 'New Property' },
+      ]}
+    >
+      <div className="max-w-4xl mx-auto space-y-6">
+        <form onSubmit={handleSubmit} className="card-white p-6 sm:p-8 space-y-6">
           
           {/* Property Category / Type, Name & Rating */}
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
@@ -220,13 +212,13 @@ const AddEditHotel = () => {
             <div className="sm:col-span-4">
               <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-1.5 flex items-center justify-between">
                 <span>Property Category</span>
-                <span className="text-[10px] text-teal-600 font-black">Hotel / Villa</span>
+                <span className="text-[10px] text-[#8B63B5] font-black">Hotel / Villa</span>
               </label>
               <select
                 name="property_type"
                 value={formData.property_type || 'HOTEL'}
                 onChange={handleChange}
-                className="w-full px-4 py-2.5 bg-teal-50/40 border border-teal-300 rounded-xl text-sm font-bold text-slate-900 focus:border-teal-600 focus:bg-white outline-none focus:ring-2 focus:ring-teal-500/20 cursor-pointer shadow-2xs"
+                className="w-full px-4 py-2.5 bg-[#F4EFFA]/40 border border-[#E4D7F5] rounded-xl text-sm font-bold text-slate-900 focus:border-[#8B63B5] focus:bg-white outline-none focus:ring-2 focus:ring-sky-500/20 cursor-pointer shadow-2xs"
               >
                 <option value="HOTEL">🏨 Hotel</option>
                 <option value="VILLA">🏡 Private Villa (Luxury / Pool)</option>
@@ -267,7 +259,7 @@ const AddEditHotel = () => {
                 className={`w-full px-4 py-2.5 bg-slate-50 border rounded-xl text-sm font-semibold focus:bg-white outline-none ${
                   fieldErrors.name
                     ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/10 focus:border-rose-600'
-                    : 'border-slate-300 focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20'
+                    : 'border-slate-300 focus:border-[#8B63B5] focus:ring-2 focus:ring-sky-500/20'
                 }`}
               />
               <FieldError error={fieldErrors.name} />
@@ -282,7 +274,7 @@ const AddEditHotel = () => {
                 name="star_rating"
                 value={formData.star_rating}
                 onChange={handleChange}
-                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold text-slate-900 focus:border-teal-600 outline-none"
+                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold text-slate-900 focus:border-[#8B63B5] outline-none"
               >
                 <option value={3}>3 Star Standard</option>
                 <option value={4}>4 Star Luxury</option>
@@ -303,7 +295,7 @@ const AddEditHotel = () => {
               value={formData.description}
               onChange={handleChange}
               placeholder="Describe your hotel rooms, ambience, dining, location highlights..."
-              className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:border-teal-600 focus:bg-white resize-none outline-none focus:ring-2 focus:ring-teal-500/20"
+              className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:border-[#8B63B5] focus:bg-white resize-none outline-none focus:ring-2 focus:ring-sky-500/20"
             />
           </div>
 
@@ -320,7 +312,7 @@ const AddEditHotel = () => {
                 value={formData.address}
                 onChange={handleChange}
                 placeholder="CG Road, Navrangpura"
-                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:border-teal-600 focus:bg-white outline-none focus:ring-2 focus:ring-teal-500/20"
+                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:border-[#8B63B5] focus:bg-white outline-none focus:ring-2 focus:ring-sky-500/20"
               />
             </div>
 
@@ -335,7 +327,7 @@ const AddEditHotel = () => {
                 value={formData.city}
                 onChange={handleChange}
                 placeholder="Ahmedabad"
-                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:border-teal-600 focus:bg-white outline-none focus:ring-2 focus:ring-teal-500/20"
+                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:border-[#8B63B5] focus:bg-white outline-none focus:ring-2 focus:ring-sky-500/20"
               />
             </div>
           </div>
@@ -352,7 +344,7 @@ const AddEditHotel = () => {
                 value={formData.state}
                 onChange={handleChange}
                 placeholder="Gujarat"
-                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:border-teal-600 focus:bg-white outline-none focus:ring-2 focus:ring-teal-500/20"
+                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:border-[#8B63B5] focus:bg-white outline-none focus:ring-2 focus:ring-sky-500/20"
               />
             </div>
 
@@ -366,7 +358,7 @@ const AddEditHotel = () => {
                 value={formData.zip_code}
                 onChange={handleChange}
                 placeholder="380009"
-                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:border-teal-600 focus:bg-white outline-none focus:ring-2 focus:ring-teal-500/20"
+                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:border-[#8B63B5] focus:bg-white outline-none focus:ring-2 focus:ring-sky-500/20"
               />
             </div>
           </div>
@@ -383,7 +375,7 @@ const AddEditHotel = () => {
                 value={formData.check_in_time}
                 onChange={handleChange}
                 placeholder="12:00 PM"
-                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:border-teal-600 outline-none"
+                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:border-[#8B63B5] outline-none"
               />
             </div>
 
@@ -397,7 +389,7 @@ const AddEditHotel = () => {
                 value={formData.check_out_time}
                 onChange={handleChange}
                 placeholder="11:00 AM"
-                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:border-teal-600 outline-none"
+                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:border-[#8B63B5] outline-none"
               />
             </div>
           </div>
@@ -417,11 +409,11 @@ const AddEditHotel = () => {
                     onClick={() => handleAmenityToggle(a.id)}
                     className={`flex items-center gap-2 p-3 rounded-xl border text-xs font-bold text-left transition-all ${
                       isSelected
-                        ? 'bg-teal-50 border-teal-600 text-teal-800 shadow-2xs'
+                        ? 'bg-[#F4EFFA] border-[#8B63B5] text-[#764EA0] shadow-2xs'
                         : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300'
                     }`}
                   >
-                    <div className={`w-4 h-4 rounded-md border flex items-center justify-center ${isSelected ? 'bg-teal-600 border-teal-600 text-white' : 'border-slate-300'}`}>
+                    <div className={`w-4 h-4 rounded-md border flex items-center justify-center ${isSelected ? 'bg-[#8B63B5] border-[#8B63B5] text-white' : 'border-slate-300'}`}>
                       {isSelected && <span className="text-[10px] font-black">✓</span>}
                     </div>
                     <span>{a.name}</span>
@@ -438,7 +430,7 @@ const AddEditHotel = () => {
             </label>
 
             {/* Dropzone File Picker */}
-            <div className="border-2 border-dashed border-teal-600/40 hover:border-teal-600 bg-teal-50/40 rounded-xl p-6 text-center transition-colors">
+            <div className="border-2 border-dashed border-[#8B63B5]/40 hover:border-[#8B63B5] bg-[#F4EFFA]/40 rounded-xl p-6 text-center transition-colors">
               <input
                 type="file"
                 accept="image/*"
@@ -448,7 +440,7 @@ const AddEditHotel = () => {
                 className="hidden"
               />
               <label htmlFor="hotel-photo-upload" className="cursor-pointer space-y-2 block">
-                <div className="w-12 h-12 rounded-full bg-teal-100 text-teal-600 flex items-center justify-center mx-auto shadow-sm">
+                <div className="w-12 h-12 rounded-full bg-sky-100 text-[#8B63B5] flex items-center justify-center mx-auto shadow-sm">
                   <Upload className="w-6 h-6 stroke-[2.5]" />
                 </div>
                 <div>
@@ -497,7 +489,7 @@ const AddEditHotel = () => {
             {/* Optional URL Input Fallback */}
             <div className="pt-2">
               <details className="text-xs text-slate-500 font-semibold cursor-pointer">
-                <summary className="hover:text-teal-600">Or add photo via web image URL link</summary>
+                <summary className="hover:text-[#8B63B5]">Or add photo via web image URL link</summary>
                 <div className="mt-2 flex gap-2">
                   <input
                     type="url"
@@ -509,7 +501,7 @@ const AddEditHotel = () => {
                   <button
                     type="button"
                     onClick={handleAddUrl}
-                    className="btn-dark py-2 px-4 text-xs font-bold"
+                    className="px-4 py-2 rounded-full bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-xs shadow-2xs transition-all py-2 px-4 text-xs font-bold"
                   >
                     Add URL
                   </button>
@@ -523,7 +515,7 @@ const AddEditHotel = () => {
             <button
               type="button"
               onClick={() => navigate('/owner/dashboard')}
-              className="btn-dark py-3 px-6 text-xs uppercase tracking-wider"
+              className="px-4 py-2 rounded-full bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-xs shadow-2xs transition-all py-3 px-6 text-xs uppercase tracking-wider"
             >
               {t('cancel', 'Cancel')}
             </button>
@@ -531,7 +523,7 @@ const AddEditHotel = () => {
             <button
               type="submit"
               disabled={loading}
-              className="btn-teal py-3 px-8 text-xs uppercase tracking-wider font-extrabold shadow-lg shadow-teal-600/30"
+              className="bg-gradient-to-r from-[#8E65B8] to-[#A47FD0] hover:brightness-105 text-white font-bold rounded-full shadow-md shadow-[#8E65B8]/25 transition-all py-3 px-8 text-xs uppercase tracking-wider font-extrabold shadow-lg shadow-teal-600/30"
             >
               {loading ? t('loading', 'Uploading & Saving Property...') : isEditMode ? t('edit_hotel', 'Update Hotel') : t('add_hotel', 'Save & Publish Hotel')}
             </button>
@@ -539,7 +531,7 @@ const AddEditHotel = () => {
 
         </form>
       </div>
-    </div>
+    </OwnerPageShell>
   );
 };
 

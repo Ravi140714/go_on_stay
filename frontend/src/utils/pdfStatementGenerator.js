@@ -47,7 +47,7 @@ const loadPdfAssets = async () => {
 
   if (cachedLogoDataUrl === null) {
     try {
-      const logoRes = await fetch('/logo.png');
+      const logoRes = await fetch('/home-logo.png');
       if (logoRes.ok) {
         const blob = await logoRes.blob();
         cachedLogoDataUrl = await new Promise((resolve) => {
@@ -242,22 +242,7 @@ const addPageFooters = (doc, fontFamily, generatedAt) => {
   const pageHeight = doc.internal.pageSize.getHeight();
   const stamp = formatDateTime(generatedAt);
 
-  for (let i = 1; i <= totalPages; i += 1) {
-    doc.setPage(i);
-    doc.setDrawColor(226, 232, 240);
-    doc.line(10, pageHeight - 12, pageWidth - 10, pageHeight - 12);
-
-    doc.setFont(fontFamily, 'normal');
-    doc.setFontSize(8);
-    doc.setTextColor(100, 116, 139);
-    doc.text(
-      `GoOnStay Hotel Partner Portal  •  Authorized Financial Statement  •  Generated ${stamp}`,
-      10,
-      pageHeight - 7
-    );
-    doc.setFont(fontFamily, 'bold');
-    doc.text(`Page ${i} of ${totalPages}`, pageWidth - 10, pageHeight - 7, { align: 'right' });
-  }
+  // Footer removed per user request
 };
 
 /**
@@ -444,15 +429,6 @@ export const generateSettlementStatementPdf = async ({
     ]
   );
 
-  y = drawKpiCardsRow(doc, fontFamily, y, [
-    { label: 'Total Booking Amount', value: formatCurrency(totalGross, hasRupee) },
-    { label: 'Platform Commission', value: `- ${formatCurrency(totalFee, hasRupee)}`, valueColor: [180, 83, 9], bg: [255, 251, 235], border: [253, 230, 138] },
-    { label: 'Net Host Earnings', value: formatCurrency(totalNet, hasRupee), valueColor: [15, 23, 42] },
-    { label: 'Pending Settlements', value: formatCurrency(pendingSettlements, hasRupee), valueColor: [2, 132, 199] },
-    { label: 'Completed Payouts', value: formatCurrency(fundsPaid, hasRupee), valueColor: [5, 150, 105], bg: [236, 253, 245], border: [167, 243, 208] },
-    { label: 'Escrow Balance', value: formatCurrency(escrowBalance, hasRupee), valueColor: [67, 56, 202], bg: [238, 242, 255], border: [199, 210, 254] },
-  ]);
-
   // Section 1: Settlement Transactions Table
   doc.setFont(fontFamily, 'bold');
   doc.setFontSize(10);
@@ -488,7 +464,7 @@ export const generateSettlementStatementPdf = async ({
         [
           {
             content: 'No settlement transactions found for the selected statement criteria.',
-            colSpan: 11,
+            colSpan: 12,
             styles: { halign: 'center', fontStyle: 'italic', textColor: [100, 116, 139], cellPadding: 8 },
           },
         ],
@@ -716,21 +692,14 @@ export const generateReservationStatementPdf = async ({
     ]
   );
 
-  y = drawKpiCardsRow(doc, fontFamily, y, [
-    { label: 'Total Reservations', value: `${totalBookings}` },
-    { label: 'Confirmed / Completed', value: `${confirmedCount}`, valueColor: [5, 150, 105], bg: [236, 253, 245], border: [167, 243, 208] },
-    { label: 'Cancelled / Refunded', value: `${cancelledCount}`, valueColor: [190, 18, 60], bg: [255, 241, 242], border: [254, 205, 211] },
-    { label: 'Total Guests', value: `${totalGuests}` },
-    { label: 'Total Booking Amount', value: formatCurrency(totalAmount, hasRupee), valueColor: [2, 132, 199] },
-  ]);
-
   doc.setFont(fontFamily, 'bold');
   doc.setFontSize(10);
   doc.setTextColor(15, 23, 42);
   doc.text('Reservation Records', 10, y + 1);
 
   const tableBody = reservations.length > 0
-    ? reservations.map((b) => [
+    ? reservations.map((b, idx) => [
+        String(idx + 1),
         b.booking_id ? `#${String(b.booking_id).replace(/^#/, '')}` : `#${b.id}`,
         b.guest_name || b.customer_name || 'Guest',
         b.hotel_details?.name || b.hotel_name || `Hotel #${b.hotel || ''}`,
@@ -747,7 +716,7 @@ export const generateReservationStatementPdf = async ({
         [
           {
             content: 'No reservations found matching the selected filters and date range.',
-            colSpan: 11,
+            colSpan: 12,
             styles: { halign: 'center', fontStyle: 'italic', textColor: [100, 116, 139], cellPadding: 8 },
           },
         ],
@@ -755,6 +724,7 @@ export const generateReservationStatementPdf = async ({
 
   const tableFoot = reservations.length > 0
     ? [[
+        '',
         'TOTAL',
         `${totalBookings} Booking(s)`,
         '',
@@ -776,6 +746,7 @@ export const generateReservationStatementPdf = async ({
     showHead: 'everyPage',
     showFoot: 'lastPage',
     head: [[
+      'No.',
       'Booking ID',
       'Customer Name',
       'Hotel Name',
@@ -814,17 +785,18 @@ export const generateReservationStatementPdf = async ({
       fillColor: [248, 250, 252],
     },
     columnStyles: {
-      0: { cellWidth: 27, fontStyle: 'bold' },
-      1: { cellWidth: 27 },
-      2: { cellWidth: 37 },
+      0: { cellWidth: 10, halign: 'center', fontStyle: 'bold' },
+      1: { cellWidth: 27, fontStyle: 'bold' },
+      2: { cellWidth: 27 },
       3: { cellWidth: 32 },
-      4: { cellWidth: 22 },
+      4: { cellWidth: 27 },
       5: { cellWidth: 22 },
-      6: { cellWidth: 13, halign: 'center' },
-      7: { cellWidth: 25, halign: 'right', fontStyle: 'bold' },
-      8: { cellWidth: 24, halign: 'center' },
-      9: { cellWidth: 25, halign: 'center', fontStyle: 'bold' },
-      10: { cellWidth: 23 },
+      6: { cellWidth: 22 },
+      7: { cellWidth: 13, halign: 'center' },
+      8: { cellWidth: 25, halign: 'right', fontStyle: 'bold' },
+      9: { cellWidth: 24, halign: 'center' },
+      10: { cellWidth: 25, halign: 'center', fontStyle: 'bold' },
+      11: { cellWidth: 23 },
     },
   });
 

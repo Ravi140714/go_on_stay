@@ -5,10 +5,15 @@
  */
 
 import React from 'react';
+import { Navigate } from 'react-router-dom';
 import ProtectedRoute from '../components/ProtectedRoute';
-import { ROLES } from '../config/roleConfig';
+import { ROLES, isAdminPortalAllowed } from '../config/roleConfig';
 
 export const AdminRoute = ({ children }) => {
+  if (!isAdminPortalAllowed()) {
+    return <Navigate to="/" replace />;
+  }
+
   return (
     <ProtectedRoute allowedRoles={[ROLES.ADMIN, ROLES.SUPER_ADMIN]}>
       {children}

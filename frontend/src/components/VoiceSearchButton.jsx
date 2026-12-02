@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+﻿import React, { useState, useEffect, useRef } from 'react';
 import { Mic, MicOff, Volume2, Sparkles } from 'lucide-react';
 
 const VoiceSearchButton = ({ onTranscript, onSearch, className = '' }) => {
@@ -118,8 +118,8 @@ const VoiceSearchButton = ({ onTranscript, onSearch, className = '' }) => {
         onClick={toggleListening}
         className={`relative p-2 rounded-full transition-all cursor-pointer flex items-center justify-center ${
           isListening
-            ? 'bg-[#0284C7] text-white ring-4 ring-[#0284C7]/30 scale-105'
-            : 'text-slate-400 hover:text-[#0284C7] hover:bg-sky-50'
+            ? 'bg-[#8B63B5] text-white ring-4 ring-[#8B63B5]/30 scale-105'
+            : 'text-slate-400 hover:text-[#8B63B5] hover:bg-[#F4EFFA]'
         } ${className}`}
         title={isListening ? 'Listening... Click to stop' : 'Search by Voice'}
         aria-label="Search by voice"
@@ -137,7 +137,7 @@ const VoiceSearchButton = ({ onTranscript, onSearch, className = '' }) => {
       {/* Floating Listening Feedback Bubble */}
       {isListening && (
         <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 whitespace-nowrap bg-slate-900/95 backdrop-blur-md text-white text-[11px] font-bold px-3 py-1.5 rounded-xl shadow-xl border border-slate-700/80 z-50 flex items-center gap-2 animate-in fade-in zoom-in-95 duration-200">
-          <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
+          <span className="w-2 h-2 rounded-full bg-[#F4EFFA]0 animate-pulse"></span>
           <span>{transcriptText ? `"${transcriptText}"` : 'Listening... Speak city or hotel'}</span>
         </div>
       )}

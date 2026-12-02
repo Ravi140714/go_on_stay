@@ -87,7 +87,7 @@ const Sidebar = ({
           <button
             type="button"
             onClick={() => setIsCollapsed(false)}
-            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 cursor-pointer transition-transform hover:scale-105 overflow-hidden ${
+            className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 cursor-pointer transition-transform hover:scale-105 overflow-hidden ${
               isLuxury
                 ? 'bg-[#18191E] border border-[#2D3039]'
                 : 'bg-transparent border-0'
@@ -95,7 +95,11 @@ const Sidebar = ({
             title="Open Sidebar"
             aria-label="Open Sidebar"
           >
-            <img src="/logo.png" alt="GoOnStay Logo" className="w-6 h-6 object-contain" />
+            <img
+              src="/home-logo.png"
+              alt="GoOnStay Logo"
+              className={`w-9 h-9 object-contain ${isLuxury ? 'brightness-0 invert' : ''}`}
+            />
           </button>
         </div>
       ) : (
@@ -118,13 +122,17 @@ const Sidebar = ({
             title="Go to Executive Overview"
           >
             <div
-              className={`w-8.5 h-8.5 rounded-xl flex items-center justify-center shrink-0 transition-all overflow-hidden ${
+              className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 transition-all overflow-hidden ${
                 isLuxury
                   ? 'bg-[#18191E] border border-[#2D3039] group-hover:scale-105'
                   : 'bg-transparent border-0 group-hover:scale-105'
               }`}
             >
-              <img src="/logo.png" alt="GoOnStay Logo" className="w-7 h-7 object-contain" />
+              <img
+                src="/home-logo.png"
+                alt="GoOnStay Logo"
+                className={`w-10 h-10 object-contain ${isLuxury ? 'brightness-0 invert' : ''}`}
+              />
             </div>
             <div className="min-w-0 flex-1">
               <h2

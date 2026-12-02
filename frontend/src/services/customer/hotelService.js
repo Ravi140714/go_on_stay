@@ -37,15 +37,43 @@ export const hotelService = {
     return hotel;
   },
 
-  getCities: async (config = {}) => {
-    const response = await apiClient.get(ENDPOINTS.HOTELS.CITIES, config);
-    return response.data;
-  },
+  getCities: (() => {
+    let citiesPromise = null;
+    let citiesCache = null;
+    return async (config = {}) => {
+      if (citiesCache) return citiesCache;
+      if (citiesPromise) return citiesPromise;
+      citiesPromise = apiClient
+        .get(ENDPOINTS.HOTELS.CITIES, config)
+        .then((response) => {
+          citiesCache = response.data;
+          return response.data;
+        })
+        .finally(() => {
+          citiesPromise = null;
+        });
+      return citiesPromise;
+    };
+  })(),
 
-  getAmenities: async (config = {}) => {
-    const response = await apiClient.get(ENDPOINTS.HOTELS.AMENITIES, config);
-    return response.data;
-  },
+  getAmenities: (() => {
+    let amenitiesPromise = null;
+    let amenitiesCache = null;
+    return async (config = {}) => {
+      if (amenitiesCache) return amenitiesCache;
+      if (amenitiesPromise) return amenitiesPromise;
+      amenitiesPromise = apiClient
+        .get(ENDPOINTS.HOTELS.AMENITIES, config)
+        .then((response) => {
+          amenitiesCache = response.data;
+          return response.data;
+        })
+        .finally(() => {
+          amenitiesPromise = null;
+        });
+      return amenitiesPromise;
+    };
+  })(),
 
   searchHotels: async (params = {}, config = {}) => {
     // Both /hotels/ and /hotels/search/ are supported by Django backend

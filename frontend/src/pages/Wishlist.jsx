@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+﻿import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Heart, MapPin, Star } from 'lucide-react';
 import { wishlistService } from '../services';
@@ -97,7 +97,7 @@ const Wishlist = () => {
                     </div>
                     <button
                       onClick={() => handleRemove(h.id, h.name)}
-                      className="absolute top-3 right-3 p-2 rounded-full bg-white/90 backdrop-blur-md text-rose-600 shadow-md hover:bg-rose-600 hover:text-white transition-colors"
+                      className="absolute top-3 right-3 p-2 rounded-full bg-white/90 backdrop-blur-md text-[#8B63B5] shadow-md hover:bg-[#8B63B5] hover:text-white transition-colors"
                       title="Remove from Wishlist"
                     >
                       <Heart className="w-4 h-4 fill-current" />

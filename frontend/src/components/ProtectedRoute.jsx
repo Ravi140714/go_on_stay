@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import GoOnStayLoader from './GoOnStayLoader';
@@ -19,7 +19,7 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
     return (
       <div className="min-h-[70vh] flex items-center justify-center bg-slate-50 text-slate-900 p-6">
         <div className="card-white p-8 rounded-3xl max-w-md text-center border border-slate-200 shadow-xl space-y-4">
-          <div className="w-14 h-14 bg-rose-50 border border-rose-200 text-rose-600 rounded-2xl flex items-center justify-center mx-auto">
+          <div className="w-14 h-14 bg-[#F4EFFA] border border-[#E4D7F5] text-[#8B63B5] rounded-2xl flex items-center justify-center mx-auto">
             <span className="text-2xl font-black">!</span>
           </div>
           <h2 className="text-2xl font-extrabold text-slate-900">Access Restricted</h2>

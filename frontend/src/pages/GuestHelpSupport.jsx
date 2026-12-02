@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import {
   HelpCircle,
   Phone,
@@ -37,7 +37,7 @@ const GuestHelpSupport = () => {
     {
       title: 'General Questions about GoOnStay',
       icon: Sparkles,
-      color: 'text-rose-600 bg-rose-50',
+      color: 'text-[#8B63B5] bg-[#F4EFFA]',
       items: [
         {
           id: 'gen-1',
@@ -254,7 +254,7 @@ const GuestHelpSupport = () => {
       <div className="bg-gradient-to-b from-sky-50 via-teal-50/40 to-[#f8fafc] border-b border-sky-100/80 pt-10 pb-10 px-4 sm:px-6 lg:px-8">
         <div className="max-w-5xl mx-auto text-center space-y-4">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white shadow-2xs border border-sky-200/80 text-sky-700 text-xs font-black uppercase tracking-wider">
-            <Sparkles className="w-4 h-4 text-rose-500" />
+            <Sparkles className="w-4 h-4 text-[#8B63B5]" />
             <span>GoOnStay Guest Help & Information Desk</span>
           </div>
 
@@ -280,13 +280,13 @@ const GuestHelpSupport = () => {
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') handleSelectSection('faq'); }}
             className={`w-full p-6 rounded-3xl border transition-all text-left flex flex-col justify-between cursor-pointer group bg-white shadow-xs hover:shadow-md ${
               activeSection === 'faq'
-                ? 'border-[#0284C7] ring-4 ring-sky-100 shadow-lg -translate-y-1'
+                ? 'border-[#8B63B5] ring-4 ring-sky-100 shadow-lg -translate-y-1'
                 : 'hover:border-slate-300 border-slate-200'
             }`}
           >
             <div>
               <div className={`w-12 h-12 rounded-2xl flex items-center justify-center mb-4 transition-transform group-hover:scale-105 ${
-                activeSection === 'faq' ? 'bg-[#0284C7] text-white shadow-md' : 'bg-sky-50 text-[#0284C7]'
+                activeSection === 'faq' ? 'bg-[#8B63B5] text-white shadow-md' : 'bg-sky-50 text-[#8B63B5]'
               }`}>
                 <HelpCircle className="w-6 h-6 stroke-[2.2]" />
               </div>
@@ -297,7 +297,7 @@ const GuestHelpSupport = () => {
                 Find answers to common questions about searching stays, transparent pricing, room booking, and website guidance.
               </p>
             </div>
-            <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs font-black text-[#0284C7]">
+            <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs font-black text-[#8B63B5]">
               <span>View FAQs</span>
               <ChevronRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
             </div>
@@ -376,7 +376,7 @@ const GuestHelpSupport = () => {
           <div className="space-y-8 animate-in fade-in duration-200">
             <div className="pb-4 border-b border-slate-200">
               <h2 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-                <HelpCircle className="w-6 h-6 text-[#0284C7]" />
+                <HelpCircle className="w-6 h-6 text-[#8B63B5]" />
                 <span>Frequently Asked Questions (FAQs)</span>
               </h2>
               <p className="text-xs text-slate-500 font-semibold mt-1">
@@ -413,7 +413,7 @@ const GuestHelpSupport = () => {
                               <span className="text-xs sm:text-sm font-extrabold text-slate-800">
                                 {item.q}
                               </span>
-                              <ChevronDown className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180 text-[#0284C7]' : ''}`} />
+                              <ChevronDown className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180 text-[#8B63B5]' : ''}`} />
                             </button>
                             {isOpen && (
                               <div className="px-4 sm:px-5 pb-5 text-xs text-slate-600 font-medium leading-relaxed animate-in fade-in duration-150 border-t border-slate-50 bg-slate-50/30">
@@ -437,7 +437,7 @@ const GuestHelpSupport = () => {
               <button
                 type="button"
                 onClick={() => handleSelectSection('contact')}
-                className="bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs font-black px-4 py-2.5 rounded-xl shadow-xs transition-all cursor-pointer shrink-0"
+                className="bg-[#8B63B5] hover:bg-[#764EA0] text-white text-xs font-black px-4 py-2.5 rounded-xl shadow-xs transition-all cursor-pointer shrink-0"
               >
                 Contact Support
               </button>
@@ -547,7 +547,7 @@ const GuestHelpSupport = () => {
               <h5 className="font-black text-slate-900 uppercase tracking-wider text-[11px]">Helpful Calling Tips:</h5>
               <ul className="list-disc list-inside space-y-1 text-slate-600 font-medium">
                 <li>Have your preferred destination city and travel dates ready when calling.</li>
-                <li>For general questions about how to search or select rooms, see the <button type="button" onClick={() => handleSelectSection('faq')} className="text-[#0284C7] font-bold underline cursor-pointer">FAQs</button> above.</li>
+                <li>For general questions about how to search or select rooms, see the <button type="button" onClick={() => handleSelectSection('faq')} className="text-[#8B63B5] font-bold underline cursor-pointer">FAQs</button> above.</li>
                 <li>We do not ask for card CVVs, OTPs, or net banking passwords over the phone.</li>
               </ul>
             </div>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+﻿import React, { useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { cleanTemporaryUrlParams } from '../utils/urlManager';
 import {
@@ -265,7 +265,7 @@ const Profile = () => {
                 type="button"
                 disabled={avatarLoading}
                 onClick={() => fileInputRef.current?.click()}
-                className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-[#0284C7] hover:bg-[#0369A1] text-white flex items-center justify-center shadow-lg border-2 border-white transition-transform duration-200 group-hover:scale-110 cursor-pointer"
+                className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-[#8B63B5] hover:bg-[#764EA0] text-white flex items-center justify-center shadow-lg border-2 border-white transition-transform duration-200 group-hover:scale-110 cursor-pointer"
               >
                 {avatarLoading ? (
                   <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
@@ -293,7 +293,7 @@ const Profile = () => {
               <p className="text-sm text-slate-500 font-mono">@{user?.username} • {user?.email}</p>
               <button
                 onClick={() => fileInputRef.current?.click()}
-                className="text-xs text-[#0284C7] font-bold hover:underline flex items-center justify-center sm:justify-start gap-1 mt-1 cursor-pointer"
+                className="text-xs text-[#8B63B5] font-bold hover:underline flex items-center justify-center sm:justify-start gap-1 mt-1 cursor-pointer"
               >
                 <Upload className="w-3.5 h-3.5" /> Upload / Change Profile Picture
               </button>
@@ -305,7 +305,7 @@ const Profile = () => {
               onClick={() => setActiveTab('profile')}
               className={`px-4 py-2 rounded-full text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'profile'
-                  ? 'bg-[#0284C7] text-white shadow-[0_4px_12px_rgba(2,132,199,0.25)]'
+                  ? 'bg-[#8B63B5] text-white shadow-[0_4px_12px_rgba(2,132,199,0.25)]'
                   : 'text-[#475569] hover:text-[#0F172A]'
               }`}
             >
@@ -315,7 +315,7 @@ const Profile = () => {
               onClick={() => setActiveTab('settings')}
               className={`px-4 py-2 rounded-full text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'settings'
-                  ? 'bg-[#0284C7] text-white shadow-[0_4px_12px_rgba(2,132,199,0.25)]'
+                  ? 'bg-[#8B63B5] text-white shadow-[0_4px_12px_rgba(2,132,199,0.25)]'
                   : 'text-[#475569] hover:text-[#0F172A]'
               }`}
             >
@@ -325,7 +325,7 @@ const Profile = () => {
               onClick={() => setActiveTab('security')}
               className={`px-4 py-2 rounded-full text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'security'
-                  ? 'bg-[#0284C7] text-white shadow-[0_4px_12px_rgba(2,132,199,0.25)]'
+                  ? 'bg-[#8B63B5] text-white shadow-[0_4px_12px_rgba(2,132,199,0.25)]'
                   : 'text-[#475569] hover:text-[#0F172A]'
               }`}
             >
@@ -338,7 +338,7 @@ const Profile = () => {
         {activeTab === 'profile' && (
           <div className="card-white p-8 border border-slate-200 shadow-md space-y-6">
             <h2 className="text-lg font-black text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-4">
-              <User className="w-5 h-5 text-rose-600" />
+              <User className="w-5 h-5 text-[#8B63B5]" />
               Personal Details & Bio
             </h2>
 
@@ -352,7 +352,7 @@ const Profile = () => {
                     type="text"
                     value={formData.first_name}
                     onChange={(e) => setFormData({ ...formData, first_name: e.target.value })}
-                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 focus:border-rose-600 focus:bg-white outline-none focus:ring-2 focus:ring-rose-500/20"
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 focus:border-rose-600 focus:bg-white outline-none focus:ring-2 focus:ring-[#8B63B5]/20"
                   />
                 </div>
 
@@ -364,7 +364,7 @@ const Profile = () => {
                     type="text"
                     value={formData.last_name}
                     onChange={(e) => setFormData({ ...formData, last_name: e.target.value })}
-                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 focus:border-rose-600 focus:bg-white outline-none focus:ring-2 focus:ring-rose-500/20"
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 focus:border-rose-600 focus:bg-white outline-none focus:ring-2 focus:ring-[#8B63B5]/20"
                   />
                 </div>
               </div>
@@ -378,7 +378,7 @@ const Profile = () => {
                     type="email"
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 focus:border-rose-600 focus:bg-white outline-none focus:ring-2 focus:ring-rose-500/20"
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 focus:border-rose-600 focus:bg-white outline-none focus:ring-2 focus:ring-[#8B63B5]/20"
                   />
                 </div>
 
@@ -390,7 +390,7 @@ const Profile = () => {
                     type="text"
                     value={formData.phone_number}
                     onChange={(e) => setFormData({ ...formData, phone_number: e.target.value })}
-                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 focus:border-rose-600 focus:bg-white outline-none focus:ring-2 focus:ring-rose-500/20"
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 focus:border-rose-600 focus:bg-white outline-none focus:ring-2 focus:ring-[#8B63B5]/20"
                   />
                 </div>
               </div>
@@ -404,7 +404,7 @@ const Profile = () => {
                   value={formData.bio}
                   onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
                   placeholder="Share a short bio or your preferred hotel room choices..."
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 focus:border-rose-600 focus:bg-white resize-none outline-none focus:ring-2 focus:ring-rose-500/20"
+                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 focus:border-rose-600 focus:bg-white resize-none outline-none focus:ring-2 focus:ring-[#8B63B5]/20"
                 />
               </div>
 
@@ -427,7 +427,7 @@ const Profile = () => {
             <div className="card-white p-8 border border-slate-200 shadow-md space-y-6">
               <div className="border-b border-slate-100 pb-4">
                 <h2 className="text-lg font-black text-slate-900 flex items-center gap-2">
-                  <Globe className="w-5 h-5 text-rose-600" />
+                  <Globe className="w-5 h-5 text-[#8B63B5]" />
                   Language & Currency Preferences
                 </h2>
                 <p className="text-xs text-slate-500 mt-1">
@@ -438,7 +438,7 @@ const Profile = () => {
               {/* Language Selection */}
               <div className="space-y-3">
                 <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                  <Languages className="w-4 h-4 text-rose-600" /> Display Language
+                  <Languages className="w-4 h-4 text-[#8B63B5]" /> Display Language
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
                   {languagesList.map((lang) => {
@@ -453,7 +453,7 @@ const Profile = () => {
                         }}
                         className={`p-3 rounded-2xl border text-left flex items-center justify-between transition-all ${
                           isSelected
-                            ? 'bg-rose-50 border-rose-600 text-rose-900 ring-2 ring-rose-500/20 font-black'
+                            ? 'bg-[#F4EFFA] border-rose-600 text-rose-900 ring-2 ring-[#8B63B5]/20 font-black'
                             : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50 font-semibold'
                         }`}
                       >
@@ -464,7 +464,7 @@ const Profile = () => {
                             <div className="text-[10px] text-slate-400 truncate">{lang.name}</div>
                           </div>
                         </div>
-                        {isSelected && <Check className="w-4 h-4 text-rose-600 shrink-0" />}
+                        {isSelected && <Check className="w-4 h-4 text-[#8B63B5] shrink-0" />}
                       </button>
                     );
                   })}
@@ -474,7 +474,7 @@ const Profile = () => {
               {/* Currency Selection */}
               <div className="space-y-3 pt-4 border-t border-slate-100">
                 <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                  <DollarSign className="w-4 h-4 text-rose-600" /> Preferred Currency
+                  <DollarSign className="w-4 h-4 text-[#8B63B5]" /> Preferred Currency
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                   {currenciesList.map((curr) => {
@@ -489,11 +489,11 @@ const Profile = () => {
                         }}
                         className={`p-3 rounded-2xl border text-center transition-all ${
                           isSelected
-                            ? 'bg-rose-50 border-rose-600 text-rose-900 ring-2 ring-rose-500/20 font-black'
+                            ? 'bg-[#F4EFFA] border-rose-600 text-rose-900 ring-2 ring-[#8B63B5]/20 font-black'
                             : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50 font-semibold'
                         }`}
                       >
-                        <div className="text-lg font-black text-rose-600">{curr.symbol}</div>
+                        <div className="text-lg font-black text-[#8B63B5]">{curr.symbol}</div>
                         <div className="text-xs font-bold">{curr.code}</div>
                         <div className="text-[9.5px] text-slate-400 truncate">{curr.name}</div>
                       </button>
@@ -507,7 +507,7 @@ const Profile = () => {
             <div className="card-white p-8 border border-slate-200 shadow-md space-y-6">
               <div className="border-b border-slate-100 pb-4">
                 <h2 className="text-lg font-black text-slate-900 flex items-center gap-2">
-                  <Bell className="w-5 h-5 text-rose-600" />
+                  <Bell className="w-5 h-5 text-[#8B63B5]" />
                   Notification Preferences
                 </h2>
                 <p className="text-xs text-slate-500 mt-1">
@@ -567,7 +567,7 @@ const Profile = () => {
         {activeTab === 'security' && (
           <div className="card-white p-8 border border-slate-200 shadow-md space-y-6">
             <h2 className="text-lg font-black text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-4">
-              <Lock className="w-5 h-5 text-rose-600" />
+              <Lock className="w-5 h-5 text-[#8B63B5]" />
               Account Security & Password
             </h2>
 
@@ -587,8 +587,8 @@ const Profile = () => {
                   placeholder="Enter old password"
                   className={`w-full px-4 py-2.5 bg-slate-50 border rounded-xl text-sm font-semibold text-slate-900 focus:bg-white outline-none transition-all ${
                     fieldErrors.old_password
-                      ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/10 focus:border-rose-600'
-                      : 'border-slate-300 focus:border-rose-600 focus:ring-2 focus:ring-rose-500/20'
+                      ? 'border-[#8B63B5] ring-2 ring-[#8B63B5]/20 bg-[#F4EFFA]/10 focus:border-rose-600'
+                      : 'border-slate-300 focus:border-rose-600 focus:ring-2 focus:ring-[#8B63B5]/20'
                   }`}
                 />
                 <FieldError error={fieldErrors.old_password} />
@@ -609,8 +609,8 @@ const Profile = () => {
                   placeholder="Enter new password"
                   className={`w-full px-4 py-2.5 bg-slate-50 border rounded-xl text-sm font-semibold text-slate-900 focus:bg-white outline-none transition-all ${
                     fieldErrors.new_password
-                      ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/10 focus:border-rose-600'
-                      : 'border-slate-300 focus:border-rose-600 focus:ring-2 focus:ring-rose-500/20'
+                      ? 'border-[#8B63B5] ring-2 ring-[#8B63B5]/20 bg-[#F4EFFA]/10 focus:border-rose-600'
+                      : 'border-slate-300 focus:border-rose-600 focus:ring-2 focus:ring-[#8B63B5]/20'
                   }`}
                 />
                 <FieldError error={fieldErrors.new_password} />

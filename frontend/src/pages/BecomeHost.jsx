@@ -1,14 +1,21 @@
-import React, { useState, useRef, useEffect } from 'react';
+﻿import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import {
   Building2, User, Mail, Phone, Lock, CheckCircle2, ShieldCheck,
   Star, Sparkles, ArrowRight, ArrowLeft, CreditCard, QrCode, Landmark,
-  Zap, Award, Check, RefreshCw, ChevronDown, AlertCircle, Search
+  Zap, Award, Check, RefreshCw, ChevronDown, AlertCircle, Search,
+  Upload, Camera, X
 } from 'lucide-react';
 import api from '../services/api';
 import { authService, ownerHotelService } from '../services';
 import { ENDPOINTS } from '../config/apiEndpoints';
 import { useAuth } from '../context/AuthContext';
+import { uploadHotelImageWithFallback } from '../utils/cloudinaryUpload';
+
+const MIN_HOTEL_PHOTOS = 5;
+const ALLOWED_PHOTO_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp'];
+const ALLOWED_PHOTO_MIME_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+const MAX_PHOTO_SIZE_BYTES = 10 * 1024 * 1024; // 10MB
 
 export const COUNTRY_PHONE_CONFIGS = [
   { code: 'IN', name: 'India', dialCode: '+91', flag: '🇮🇳', digits: 10, placeholder: '98522 26252' },
@@ -65,7 +72,7 @@ const SUBSCRIPTION_PLANS = [
     price: 25000,
     period: 'year',
     badge: 'Most Popular',
-    badgeColor: 'bg-rose-600 text-white shadow-md shadow-rose-600/30',
+    badgeColor: 'bg-[#8B63B5] text-white shadow-md shadow-rose-600/30',
     isPopular: true,
     description: 'Ideal for established hotels & luxury resorts',
     features: [
@@ -135,8 +142,13 @@ const BecomeHost = () => {
   const [transactionId, setTransactionId] = useState('');
   const [showPaymentModal, setShowPaymentModal] = useState(false);
 
-  // Step 3: Registration Submission
+  // Step 3: Registration Submission & Hotel Photos
   const [submitting, setSubmitting] = useState(false);
+  const [hotelPhotos, setHotelPhotos] = useState([]);
+  const [photoError, setPhotoError] = useState('');
+  const [uploadingPhotos, setUploadingPhotos] = useState(false);
+  const [createdHotelId, setCreatedHotelId] = useState(null);
+  const hotelPhotosRef = useRef([]);
 
   // Email Validation State
   const [emailError, setEmailError] = useState('');
@@ -356,7 +368,7 @@ const BecomeHost = () => {
         currency: currency || 'INR',
         name: 'Book My Room',
         description: `Host Subscription: ${targetPlan.name}`,
-        image: '/logo.png',
+        image: '/home-logo.png',
         order_id: order_id,
         prefill: {
           name: `${formData.first_name} ${formData.last_name}`.trim(),
@@ -441,12 +453,147 @@ const BecomeHost = () => {
     }
   };
 
+  // Sync hotelPhotosRef and clean up object URLs on unmount
+  useEffect(() => {
+    hotelPhotosRef.current = hotelPhotos;
+  }, [hotelPhotos]);
+
+  useEffect(() => {
+    return () => {
+      hotelPhotosRef.current.forEach((item) => {
+        if (item?.previewUrl) {
+          URL.revokeObjectURL(item.previewUrl);
+        }
+      });
+    };
+  }, []);
+
+  const validateHotelPhotoFile = (file) => {
+    if (!file) {
+      return 'No image file selected.';
+    }
+    const ext = file.name && file.name.includes('.')
+      ? file.name.split('.').pop().toLowerCase().trim()
+      : '';
+    const mime = (file.type || '').toLowerCase().trim();
+    const isValidExt = ALLOWED_PHOTO_EXTENSIONS.includes(ext);
+    const isValidMime = mime ? ALLOWED_PHOTO_MIME_TYPES.includes(mime) : true;
+
+    if (!isValidExt || !isValidMime) {
+      return 'Unsupported image format. Please upload JPG, JPEG, PNG, or WEBP photos only.';
+    }
+    if (file.size === 0) {
+      return 'Selected image file is empty.';
+    }
+    if (file.size > MAX_PHOTO_SIZE_BYTES) {
+      return 'Image size exceeds the 10MB upload limit.';
+    }
+    return '';
+  };
+
+  const handleHotelPhotoSelect = (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (files.length === 0) return;
+
+    const validNewPhotos = [];
+    let firstError = '';
+
+    files.forEach((file) => {
+      const err = validateHotelPhotoFile(file);
+      if (err) {
+        if (!firstError) firstError = err;
+        return;
+      }
+      validNewPhotos.push({
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        file,
+        previewUrl: URL.createObjectURL(file),
+        status: 'ready',
+        error: '',
+      });
+    });
+
+    if (validNewPhotos.length > 0) {
+      setHotelPhotos((prev) => {
+        const next = [...prev, ...validNewPhotos];
+        const validCount = next.filter((p) => p.file && p.status !== 'error').length;
+        if (!firstError && validCount >= MIN_HOTEL_PHOTOS) {
+          setPhotoError('');
+        }
+        return next;
+      });
+    }
+
+    if (firstError) {
+      setPhotoError(firstError);
+      showToast(firstError, 'error');
+    }
+  };
+
+  const handleRemoveHotelPhoto = (index) => {
+    setHotelPhotos((prev) => {
+      const target = prev[index];
+      if (target?.previewUrl) {
+        URL.revokeObjectURL(target.previewUrl);
+      }
+      const next = prev.filter((_, idx) => idx !== index);
+      const validCount = next.filter((p) => p.file && p.status !== 'error').length;
+      if (validCount < MIN_HOTEL_PHOTOS) {
+        setPhotoError('Please upload at least 5 hotel photos to continue.');
+      } else {
+        setPhotoError('');
+      }
+      return next;
+    });
+  };
+
+  const handleReplaceHotelPhoto = (index, e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    const err = validateHotelPhotoFile(file);
+    if (err) {
+      setPhotoError(err);
+      showToast(err, 'error');
+      return;
+    }
+
+    setHotelPhotos((prev) => {
+      const next = prev.map((item, idx) => {
+        if (idx !== index) return item;
+        if (item.previewUrl) {
+          URL.revokeObjectURL(item.previewUrl);
+        }
+        return {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          file,
+          previewUrl: URL.createObjectURL(file),
+          status: 'ready',
+          error: '',
+        };
+      });
+      const validCount = next.filter((p) => p.file && p.status !== 'error').length;
+      setPhotoError(validCount < MIN_HOTEL_PHOTOS ? 'Please upload at least 5 hotel photos to continue.' : '');
+      return next;
+    });
+  };
+
+  const validHotelPhotosCount = hotelPhotos.filter((p) => p.file && p.status !== 'error').length;
+
   // Step 3 -> Complete Registration & Create Hotel
   const handleFinalSubmit = async (e) => {
     e.preventDefault();
     if (!paymentPaid) {
       showToast('Please complete your host subscription plan payment in Step 2 first.', 'error');
       setStep(2);
+      return;
+    }
+    if (validHotelPhotosCount < MIN_HOTEL_PHOTOS) {
+      const msg = 'Please upload at least 5 hotel photos to continue.';
+      setPhotoError(msg);
+      showToast(msg, 'error');
       return;
     }
     if (!formData.username || !formData.password || !formData.password_confirm) {
@@ -485,37 +632,39 @@ const BecomeHost = () => {
 
     setSubmitting(true);
     try {
-      // 1. Call the dedicated Backend API: POST /api/users/become-host/
-      const hostPayload = {
-        username: formData.username.trim(),
-        email: formData.email.trim(),
-        password: formData.password,
-        first_name: formData.first_name.trim(),
-        last_name: formData.last_name.trim(),
-        phone_number: formData.phone_number.trim(),
-        payout_method: formData.payout_method,
-        account_holder_name: (formData.account_holder_name || `${formData.first_name} ${formData.last_name}`).trim(),
-      };
+      let hotelId = createdHotelId;
 
-      if (formData.payout_method === 'BANK_ACCOUNT') {
-        hostPayload.bank_name = formData.bank_name.trim();
-        hostPayload.account_number = formData.account_number.trim();
-        hostPayload.ifsc_code = formData.ifsc_code.trim().toUpperCase();
-      } else {
-        hostPayload.upi_id = formData.upi_id.trim();
-      }
+      if (!hotelId) {
+        // 1. Call the dedicated Backend API: POST /api/users/become-host/
+        const hostPayload = {
+          username: formData.username.trim(),
+          email: formData.email.trim(),
+          password: formData.password,
+          first_name: formData.first_name.trim(),
+          last_name: formData.last_name.trim(),
+          phone_number: formData.phone_number.trim(),
+          payout_method: formData.payout_method,
+          account_holder_name: (formData.account_holder_name || `${formData.first_name} ${formData.last_name}`).trim(),
+        };
 
-      const regResult = await becomeHost(hostPayload);
+        if (formData.payout_method === 'BANK_ACCOUNT') {
+          hostPayload.bank_name = formData.bank_name.trim();
+          hostPayload.account_number = formData.account_number.trim();
+          hostPayload.ifsc_code = formData.ifsc_code.trim().toUpperCase();
+        } else {
+          hostPayload.upi_id = formData.upi_id.trim();
+        }
 
-      if (!regResult.success) {
-        setSubmitting(false);
-        return;
-      }
+        const regResult = await becomeHost(hostPayload);
 
-      // 2. Automatically Create First Hotel Property for New Host (Pending Super Admin Approval)
-      if (formData.hotel_name) {
-        try {
-          await ownerHotelService.createHotel({
+        if (!regResult.success) {
+          setSubmitting(false);
+          return;
+        }
+
+        // 2. Automatically Create First Hotel Property for New Host (Pending Super Admin Approval)
+        if (formData.hotel_name) {
+          const createdHotel = await ownerHotelService.createHotel({
             name: formData.hotel_name,
             property_type: formData.property_type || 'HOTEL',
             city: formData.city || 'Udaipur',
@@ -530,8 +679,62 @@ const BecomeHost = () => {
             rules: 'Valid Government ID required at check-in.',
             cancellation_policy: 'Free cancellation up to 24 hours before check-in date.',
           });
-        } catch (hotelErr) {
-          console.warn('Initial hotel creation fallback:', hotelErr);
+          hotelId = createdHotel?.id || null;
+          if (hotelId) {
+            setCreatedHotelId(hotelId);
+          }
+        }
+      }
+
+      // 3. Upload Hotel Photos (minimum 5 valid photos)
+      if (hotelId) {
+        setUploadingPhotos(true);
+        let uploadedCount = 0;
+        let failedCount = 0;
+
+        for (let i = 0; i < hotelPhotos.length; i++) {
+          const item = hotelPhotos[i];
+          if (item.status === 'uploaded') {
+            uploadedCount += 1;
+            continue;
+          }
+          if (!item.file || item.status === 'error') {
+            continue;
+          }
+
+          setHotelPhotos((prev) =>
+            prev.map((p, idx) => (idx === i ? { ...p, status: 'uploading', error: '' } : p))
+          );
+
+          try {
+            await uploadHotelImageWithFallback({
+              hotelId,
+              file: item.file,
+              isPrimary: i === 0,
+            });
+            uploadedCount += 1;
+            setHotelPhotos((prev) =>
+              prev.map((p, idx) => (idx === i ? { ...p, status: 'uploaded', error: '' } : p))
+            );
+          } catch (uploadErr) {
+            failedCount += 1;
+            const errMsg = uploadErr?.message || 'Photo upload failed.';
+            setHotelPhotos((prev) =>
+              prev.map((p, idx) => (idx === i ? { ...p, status: 'error', error: errMsg } : p))
+            );
+          }
+        }
+
+        setUploadingPhotos(false);
+
+        if (failedCount > 0 || uploadedCount < MIN_HOTEL_PHOTOS) {
+          const msg = failedCount > 0
+            ? 'Some hotel photos failed to upload. Please remove or replace failed photos and try again.'
+            : 'Please upload at least 5 hotel photos to continue.';
+          setPhotoError(msg);
+          showToast(msg, 'error');
+          setSubmitting(false);
+          return;
         }
       }
 
@@ -551,8 +754,8 @@ const BecomeHost = () => {
         
         {/* Top Header & Progress Stepper */}
         <div className="text-center space-y-3">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-xs font-black uppercase tracking-wider">
-            <Building2 className="w-4 h-4 text-rose-600" /> Become a Host Onboarding
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#F4EFFA] border border-[#E4D7F5] text-[#764EA0] text-xs font-black uppercase tracking-wider">
+            <Building2 className="w-4 h-4 text-[#8B63B5]" /> Become a Host Onboarding
           </div>
           <h1 className="text-3xl sm:text-4xl font-black text-slate-900">
             List Your Hotel & Start Hosting Guests
@@ -566,7 +769,7 @@ const BecomeHost = () => {
             <div className="flex items-center justify-between relative">
               <div className="absolute top-1/2 left-0 right-0 h-1 bg-slate-200 -translate-y-1/2 z-0"></div>
               <div
-                className="absolute top-1/2 left-0 h-1 bg-rose-600 -translate-y-1/2 z-0 transition-all duration-500"
+                className="absolute top-1/2 left-0 h-1 bg-[#8B63B5] -translate-y-1/2 z-0 transition-all duration-500"
                 style={{ width: step === 1 ? '0%' : step === 2 ? '50%' : '100%' }}
               ></div>
 
@@ -575,13 +778,13 @@ const BecomeHost = () => {
                 <div
                   className={`w-10 h-10 rounded-full font-black text-xs flex items-center justify-center transition-all ${
                     step >= 1
-                      ? 'bg-rose-600 text-white ring-4 ring-rose-100 shadow-md'
+                      ? 'bg-[#8B63B5] text-white ring-4 ring-rose-100 shadow-md'
                       : 'bg-slate-200 text-slate-600'
                   }`}
                 >
                   {step > 1 ? <Check className="w-5 h-5 stroke-[3]" /> : '1'}
                 </div>
-                <span className={`text-[11px] font-black uppercase tracking-wider ${step === 1 ? 'text-rose-600' : 'text-slate-500'}`}>
+                <span className={`text-[11px] font-black uppercase tracking-wider ${step === 1 ? 'text-[#8B63B5]' : 'text-slate-500'}`}>
                   Hotel Details
                 </span>
               </div>
@@ -591,13 +794,13 @@ const BecomeHost = () => {
                 <div
                   className={`w-10 h-10 rounded-full font-black text-xs flex items-center justify-center transition-all ${
                     step >= 2
-                      ? 'bg-rose-600 text-white ring-4 ring-rose-100 shadow-md'
+                      ? 'bg-[#8B63B5] text-white ring-4 ring-rose-100 shadow-md'
                       : 'bg-slate-200 text-slate-600'
                   }`}
                 >
                   {step > 2 ? <Check className="w-5 h-5 stroke-[3]" /> : '2'}
                 </div>
-                <span className={`text-[11px] font-black uppercase tracking-wider ${step === 2 ? 'text-rose-600' : 'text-slate-500'}`}>
+                <span className={`text-[11px] font-black uppercase tracking-wider ${step === 2 ? 'text-[#8B63B5]' : 'text-slate-500'}`}>
                   Plan & Payment
                 </span>
               </div>
@@ -607,13 +810,13 @@ const BecomeHost = () => {
                 <div
                   className={`w-10 h-10 rounded-full font-black text-xs flex items-center justify-center transition-all ${
                     step === 3
-                      ? 'bg-rose-600 text-white ring-4 ring-rose-100 shadow-md'
+                      ? 'bg-[#8B63B5] text-white ring-4 ring-rose-100 shadow-md'
                       : 'bg-slate-200 text-slate-600'
                   }`}
                 >
                   3
                 </div>
-                <span className={`text-[11px] font-black uppercase tracking-wider ${step === 3 ? 'text-rose-600' : 'text-slate-500'}`}>
+                <span className={`text-[11px] font-black uppercase tracking-wider ${step === 3 ? 'text-[#8B63B5]' : 'text-slate-500'}`}>
                   Security & Password
                 </span>
               </div>
@@ -626,7 +829,7 @@ const BecomeHost = () => {
           <div className="card-white p-6 sm:p-8 space-y-6 border border-slate-200 shadow-lg rounded-3xl animate-fade-in">
             <div className="border-b border-slate-100 pb-4">
               <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
-                <User className="w-5 h-5 text-rose-600" /> Step 1: Owner Personal & Hotel Property Info
+                <User className="w-5 h-5 text-[#8B63B5]" /> Step 1: Owner Personal & Hotel Property Info
               </h2>
               <p className="text-xs text-slate-500 font-semibold mt-1">
                 Enter your contact information and basic hotel property details to initiate hosting.
@@ -639,7 +842,7 @@ const BecomeHost = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1.5">
-                    First Name <span className="text-rose-600">*</span>
+                    First Name <span className="text-[#8B63B5]">*</span>
                   </label>
                   <input
                     type="text"
@@ -654,7 +857,7 @@ const BecomeHost = () => {
 
                 <div>
                   <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1.5">
-                    Last Name <span className="text-rose-600">*</span>
+                    Last Name <span className="text-[#8B63B5]">*</span>
                   </label>
                   <input
                     type="text"
@@ -672,7 +875,7 @@ const BecomeHost = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1.5">
-                    Email Address <span className="text-rose-600">*</span>
+                    Email Address <span className="text-[#8B63B5]">*</span>
                   </label>
                   <input
                     type="email"
@@ -685,15 +888,15 @@ const BecomeHost = () => {
                     }}
                     placeholder="rajesh.sharma@example.com"
                     className={`w-full px-4 py-2.5 bg-slate-50 border rounded-xl text-xs font-bold outline-none focus:bg-white ${
-                      emailError ? 'border-rose-500 ring-2 ring-rose-500/20' : 'border-slate-300 focus:border-rose-600'
+                      emailError ? 'border-[#8B63B5] ring-2 ring-[#8B63B5]/20' : 'border-slate-300 focus:border-rose-600'
                     }`}
                   />
                   {emailError && (
-                    <div className="mt-1.5 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-[11px] font-bold space-y-1">
+                    <div className="mt-1.5 p-2.5 rounded-xl bg-[#F4EFFA] border border-[#E4D7F5] text-rose-800 text-[11px] font-bold space-y-1">
                       <p>⚠️ {emailError}</p>
                       <p className="text-slate-600">
                         Already have an account?{' '}
-                        <Link to="/login" className="text-rose-600 underline font-black">
+                        <Link to="/login" className="text-[#8B63B5] underline font-black">
                           Sign In Here
                         </Link>
                       </p>
@@ -703,14 +906,14 @@ const BecomeHost = () => {
 
                 <div>
                   <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1.5">
-                    Phone Number <span className="text-rose-600">*</span>
+                    Phone Number <span className="text-[#8B63B5]">*</span>
                   </label>
 
                   <div
                     className={`flex rounded-xl border transition-all shadow-sm relative ${
                       phoneError
-                        ? 'border-rose-500 bg-rose-50/20 ring-2 ring-rose-500/20'
-                        : 'border-slate-300 bg-slate-50 focus-within:border-rose-600 focus-within:bg-white focus-within:ring-2 focus-within:ring-rose-500/20'
+                        ? 'border-[#8B63B5] bg-[#F4EFFA]/20 ring-2 ring-[#8B63B5]/20'
+                        : 'border-slate-300 bg-slate-50 focus-within:border-rose-600 focus-within:bg-white focus-within:ring-2 focus-within:ring-[#8B63B5]/20'
                     }`}
                   >
                     {/* Compact Country Selector with Searchable Dropdown */}
@@ -734,7 +937,7 @@ const BecomeHost = () => {
                         <div className="absolute top-full left-0 mt-1.5 w-72 max-h-72 bg-white rounded-2xl shadow-2xl border border-slate-200 z-50 overflow-hidden flex flex-col animate-fade-in">
                           {/* Search Header */}
                           <div className="p-2 border-b border-slate-100 bg-slate-50">
-                            <div className="flex items-center gap-2 px-2.5 py-1.5 bg-white border border-slate-200 rounded-xl focus-within:border-rose-500 focus-within:ring-2 focus-within:ring-rose-500/20">
+                            <div className="flex items-center gap-2 px-2.5 py-1.5 bg-white border border-slate-200 rounded-xl focus-within:border-[#8B63B5] focus-within:ring-2 focus-within:ring-[#8B63B5]/20">
                               <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                               <input
                                 type="text"
@@ -774,7 +977,7 @@ const BecomeHost = () => {
                                     onClick={() => handleSelectCountry(c)}
                                     className={`w-full px-3 py-2 text-left flex items-center justify-between rounded-lg transition-colors text-xs ${
                                       isSelected
-                                        ? 'bg-rose-50 text-rose-900 font-black'
+                                        ? 'bg-[#F4EFFA] text-rose-900 font-black'
                                         : isHighlighted
                                         ? 'bg-slate-100 text-slate-900 font-extrabold ring-1 ring-slate-300'
                                         : 'hover:bg-slate-50 text-slate-700 font-semibold'
@@ -784,14 +987,14 @@ const BecomeHost = () => {
                                       <span className="text-base">{c.flag}</span>
                                       <span className="truncate">{c.name}</span>
                                       {isHighlighted && (
-                                        <span className="text-[10px] bg-rose-100 text-rose-700 font-bold px-1.5 py-0.5 rounded ml-1">
+                                        <span className="text-[10px] bg-[#EAE0F6] text-[#764EA0] font-bold px-1.5 py-0.5 rounded ml-1">
                                           Press Enter ↵
                                         </span>
                                       )}
                                     </div>
                                     <div className="flex items-center gap-1.5 shrink-0 ml-2">
                                       <span className="font-mono text-xs font-bold text-slate-500">{c.dialCode}</span>
-                                      {isSelected && <Check className="w-3.5 h-3.5 text-rose-600" />}
+                                      {isSelected && <Check className="w-3.5 h-3.5 text-[#8B63B5]" />}
                                     </div>
                                   </button>
                                 );
@@ -821,7 +1024,7 @@ const BecomeHost = () => {
 
                   {/* Validation Error */}
                   {phoneError && (
-                    <div className="mt-1.5 flex items-center gap-1.5 text-rose-600 text-[11px] font-bold animate-fade-in">
+                    <div className="mt-1.5 flex items-center gap-1.5 text-[#8B63B5] text-[11px] font-bold animate-fade-in">
                       <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                       <span>{phoneError}</span>
                     </div>
@@ -833,13 +1036,13 @@ const BecomeHost = () => {
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 pt-3 border-t border-slate-100">
                 <div className="sm:col-span-4">
                   <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1.5 flex items-center justify-between">
-                    <span>Property Type <span className="text-rose-600">*</span></span>
+                    <span>Property Type <span className="text-[#8B63B5]">*</span></span>
                   </label>
                   <select
                     name="property_type"
                     value={formData.property_type}
                     onChange={handleInputChange}
-                    className="w-full px-4 py-2.5 bg-rose-50/50 border border-rose-300 rounded-xl text-xs font-bold outline-none focus:border-rose-600 focus:bg-white cursor-pointer"
+                    className="w-full px-4 py-2.5 bg-[#F4EFFA]/50 border border-rose-300 rounded-xl text-xs font-bold outline-none focus:border-rose-600 focus:bg-white cursor-pointer"
                   >
                     <option value="HOTEL">🏨 Hotel</option>
                     <option value="VILLA">🏡 Private Villa (Luxury / Pool)</option>
@@ -859,7 +1062,7 @@ const BecomeHost = () => {
                       ? 'Homestay Name'
                       : formData.property_type === 'RESORT'
                       ? 'Resort Name'
-                      : 'Hotel Name'} <span className="text-rose-600">*</span>
+                      : 'Hotel Name'} <span className="text-[#8B63B5]">*</span>
                   </label>
                   <input
                     type="text"
@@ -880,7 +1083,7 @@ const BecomeHost = () => {
 
                 <div className="sm:col-span-3">
                   <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1.5">
-                    Destination City <span className="text-rose-600">*</span>
+                    Destination City <span className="text-[#8B63B5]">*</span>
                   </label>
                   <input
                     type="text"
@@ -897,7 +1100,7 @@ const BecomeHost = () => {
               {/* Property Address */}
               <div>
                 <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1.5">
-                  Full Property Address <span className="text-rose-600">*</span>
+                  Full Property Address <span className="text-[#8B63B5]">*</span>
                 </label>
                 <input
                   type="text"
@@ -961,7 +1164,7 @@ const BecomeHost = () => {
                     }`}
                   >
                     {plan.isPopular && (
-                      <div className="absolute top-0 right-0 bg-rose-600 text-white text-[10px] font-black uppercase px-3 py-1 rounded-bl-xl shadow-sm">
+                      <div className="absolute top-0 right-0 bg-[#8B63B5] text-white text-[10px] font-black uppercase px-3 py-1 rounded-bl-xl shadow-sm">
                         ★ Recommended
                       </div>
                     )}
@@ -983,7 +1186,7 @@ const BecomeHost = () => {
                           <span className="text-xs text-slate-500 font-bold">/ year</span>
                         </div>
                         <div className="flex items-center justify-between text-[11px] font-bold text-slate-500">
-                          <span className="text-rose-600 font-black">Billed Annually</span>
+                          <span className="text-[#8B63B5] font-black">Billed Annually</span>
                           <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-black text-[10px] border border-slate-200">
                             12 Months Validity
                           </span>
@@ -1004,7 +1207,7 @@ const BecomeHost = () => {
                       type="button"
                       className={`w-full py-2.5 text-xs font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer ${
                         isSelected
-                          ? 'bg-rose-600 text-white shadow-md shadow-rose-600/25'
+                          ? 'bg-[#8B63B5] text-white shadow-md shadow-rose-600/25'
                           : 'bg-slate-100 text-slate-800 hover:bg-slate-200'
                       }`}
                     >
@@ -1022,7 +1225,7 @@ const BecomeHost = () => {
                   <div>
                     <span className="text-[10px] text-slate-400 font-black uppercase tracking-wider block">Chosen Membership Plan</span>
                     <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
-                      <CreditCard className="w-5 h-5 text-rose-600" /> {selectedPlan.name}
+                      <CreditCard className="w-5 h-5 text-[#8B63B5]" /> {selectedPlan.name}
                     </h3>
                     <p className="text-xs text-slate-500 font-semibold mt-0.5">
                       Instant host account activation with 100% money-back guarantee.
@@ -1032,7 +1235,7 @@ const BecomeHost = () => {
                   <div className="text-left sm:text-right">
                     <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">Total Payable Now</span>
                     <div className="flex items-baseline sm:justify-end gap-1">
-                      <span className="text-2xl font-black text-rose-600">₹{selectedPlan.price.toLocaleString('en-IN')}</span>
+                      <span className="text-2xl font-black text-[#8B63B5]">₹{selectedPlan.price.toLocaleString('en-IN')}</span>
                       <span className="text-xs text-slate-500 font-bold"> / year</span>
                     </div>
                     <span className="text-[10px] font-black text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 mt-1 inline-block">
@@ -1113,7 +1316,7 @@ const BecomeHost = () => {
           <div className="card-white p-6 sm:p-8 space-y-6 border border-slate-200 shadow-lg rounded-3xl animate-fade-in">
             <div className="border-b border-slate-100 pb-4">
               <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
-                <Lock className="w-5 h-5 text-rose-600" /> Step 3: Setup Account Credentials & Security
+                <Lock className="w-5 h-5 text-[#8B63B5]" /> Step 3: Setup Account Credentials & Security
               </h2>
               <p className="text-xs text-slate-500 font-semibold mt-1">
                 Your plan payment is confirmed. Now set a password to create your Hotel Owner profile and launch your portal.
@@ -1136,7 +1339,7 @@ const BecomeHost = () => {
               {/* Username Input */}
               <div>
                 <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1.5">
-                  Host Account Username <span className="text-rose-600">*</span>
+                  Host Account Username <span className="text-[#8B63B5]">*</span>
                 </label>
                 <input
                   type="text"
@@ -1153,7 +1356,7 @@ const BecomeHost = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1.5">
-                    Account Password <span className="text-rose-600">*</span>
+                    Account Password <span className="text-[#8B63B5]">*</span>
                   </label>
                   <input
                     type="password"
@@ -1168,7 +1371,7 @@ const BecomeHost = () => {
 
                 <div>
                   <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1.5">
-                    Confirm Password <span className="text-rose-600">*</span>
+                    Confirm Password <span className="text-[#8B63B5]">*</span>
                   </label>
                   <input
                     type="text"
@@ -1186,7 +1389,7 @@ const BecomeHost = () => {
               <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Landmark className="w-5 h-5 text-rose-600 shrink-0" />
+                    <Landmark className="w-5 h-5 text-[#8B63B5] shrink-0" />
                     <div>
                       <h3 className="text-xs font-black uppercase tracking-wider text-slate-900">
                         Settlement & Payout Destination
@@ -1208,7 +1411,7 @@ const BecomeHost = () => {
                     onClick={() => setFormData(prev => ({ ...prev, payout_method: 'BANK_ACCOUNT' }))}
                     className={`py-2 px-3 rounded-lg text-xs font-black transition-all flex items-center justify-center gap-2 ${
                       formData.payout_method === 'BANK_ACCOUNT'
-                        ? 'bg-white text-rose-600 shadow-sm'
+                        ? 'bg-white text-[#8B63B5] shadow-sm'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -1220,7 +1423,7 @@ const BecomeHost = () => {
                     onClick={() => setFormData(prev => ({ ...prev, payout_method: 'UPI' }))}
                     className={`py-2 px-3 rounded-lg text-xs font-black transition-all flex items-center justify-center gap-2 ${
                       formData.payout_method === 'UPI'
-                        ? 'bg-white text-rose-600 shadow-sm'
+                        ? 'bg-white text-[#8B63B5] shadow-sm'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -1234,7 +1437,7 @@ const BecomeHost = () => {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block text-[10px] font-black uppercase text-slate-700 mb-1">
-                          Account Holder Name <span className="text-rose-600 font-black">*</span>
+                          Account Holder Name <span className="text-[#8B63B5] font-black">*</span>
                         </label>
                         <input
                           type="text"
@@ -1248,7 +1451,7 @@ const BecomeHost = () => {
                       </div>
                       <div>
                         <label className="block text-[10px] font-black uppercase text-slate-700 mb-1">
-                          Bank Name <span className="text-rose-600 font-black">*</span>
+                          Bank Name <span className="text-[#8B63B5] font-black">*</span>
                         </label>
                         <input
                           type="text"
@@ -1265,7 +1468,7 @@ const BecomeHost = () => {
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div className="sm:col-span-1">
                         <label className="block text-[10px] font-black uppercase text-slate-700 mb-1">
-                          Bank Account Number <span className="text-rose-600 font-black">*</span>
+                          Bank Account Number <span className="text-[#8B63B5] font-black">*</span>
                         </label>
                         <input
                           type="password"
@@ -1279,7 +1482,7 @@ const BecomeHost = () => {
                       </div>
                       <div className="sm:col-span-1">
                         <label className="block text-[10px] font-black uppercase text-slate-700 mb-1">
-                          Confirm Account Number <span className="text-rose-600 font-black">*</span>
+                          Confirm Account Number <span className="text-[#8B63B5] font-black">*</span>
                         </label>
                         <input
                           type="text"
@@ -1293,7 +1496,7 @@ const BecomeHost = () => {
                       </div>
                       <div className="sm:col-span-1">
                         <label className="block text-[10px] font-black uppercase text-slate-700 mb-1">
-                          IFSC Code <span className="text-rose-600 font-black">*</span>
+                          IFSC Code <span className="text-[#8B63B5] font-black">*</span>
                         </label>
                         <input
                           type="text"
@@ -1313,7 +1516,7 @@ const BecomeHost = () => {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block text-[10px] font-black uppercase text-slate-700 mb-1">
-                          Registered UPI ID (VPA) <span className="text-rose-600 font-black">*</span>
+                          Registered UPI ID (VPA) <span className="text-[#8B63B5] font-black">*</span>
                         </label>
                         <input
                           type="text"
@@ -1327,7 +1530,7 @@ const BecomeHost = () => {
                       </div>
                       <div>
                         <label className="block text-[10px] font-black uppercase text-slate-700 mb-1">
-                          UPI Account Holder Name <span className="text-rose-600 font-black">*</span>
+                          UPI Account Holder Name <span className="text-[#8B63B5] font-black">*</span>
                         </label>
                         <input
                           type="text"
@@ -1349,6 +1552,122 @@ const BecomeHost = () => {
                     <strong>Security Notice:</strong> All guest payments are collected through Book My Room’s approved payment arrangement. Your bank account details are encrypted and masked for your security. Net payouts are disbursed after the 7-day holding period.
                   </span>
                 </div>
+              </div>
+
+              {/* Hotel Photos Upload Section (Minimum 5 Required) */}
+              <div className="p-4 sm:p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h4 className="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
+                      <Camera className="w-4 h-4 text-[#8B63B5]" />
+                      Hotel Photos <span className="text-[#8B63B5]">*</span>
+                    </h4>
+                    <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+                      Upload at least 5 clear photos of your property (JPG, JPEG, PNG, WEBP).
+                    </p>
+                  </div>
+                  <span
+                    className={`px-3 py-1 rounded-full text-[11px] font-black border ${
+                      validHotelPhotosCount >= MIN_HOTEL_PHOTOS
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : 'bg-amber-50 text-amber-700 border-amber-200'
+                    }`}
+                  >
+                    {validHotelPhotosCount} / {MIN_HOTEL_PHOTOS} photos uploaded
+                  </span>
+                </div>
+
+                <label className="block border-2 border-dashed border-slate-300 hover:border-[#8B63B5] bg-white rounded-xl p-5 text-center cursor-pointer transition-colors">
+                  <input
+                    type="file"
+                    multiple
+                    accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                    onChange={handleHotelPhotoSelect}
+                    disabled={submitting || uploadingPhotos}
+                    className="hidden"
+                  />
+                  <div className="w-10 h-10 rounded-full bg-[#F4EFFA] text-[#8B63B5] flex items-center justify-center mx-auto mb-2">
+                    <Upload className="w-5 h-5" />
+                  </div>
+                  <p className="text-xs font-black text-slate-800">
+                    Click to select hotel photos
+                  </p>
+                  <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+                    Supports JPG, JPEG, PNG, WEBP (Max 10MB per image)
+                  </p>
+                </label>
+
+                {hotelPhotos.length > 0 && (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+                    {hotelPhotos.map((photo, idx) => (
+                      <div
+                        key={photo.id}
+                        className={`relative rounded-xl overflow-hidden border bg-white ${
+                          photo.status === 'error'
+                            ? 'border-rose-400 ring-2 ring-rose-200'
+                            : photo.status === 'uploaded'
+                              ? 'border-emerald-400'
+                              : 'border-slate-200'
+                        }`}
+                      >
+                        <div className="aspect-square bg-slate-100 relative">
+                          <img
+                            src={photo.previewUrl}
+                            alt={`Hotel photo ${idx + 1}`}
+                            className="w-full h-full object-cover"
+                          />
+                          {idx === 0 && (
+                            <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-slate-900/80 text-white text-[9px] font-black uppercase">
+                              Primary
+                            </span>
+                          )}
+                          {photo.status === 'uploading' && (
+                            <div className="absolute inset-0 bg-slate-900/60 flex items-center justify-center text-white text-[10px] font-bold gap-1">
+                              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                              Uploading
+                            </div>
+                          )}
+                          {photo.status === 'uploaded' && (
+                            <span className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[9px] font-black flex items-center gap-0.5">
+                              <Check className="w-2.5 h-2.5" /> Uploaded
+                            </span>
+                          )}
+                          {photo.status === 'error' && (
+                            <span className="absolute bottom-1.5 left-1.5 right-1.5 px-1.5 py-0.5 rounded bg-[#8B63B5] text-white text-[9px] font-bold truncate" title={photo.error}>
+                              Failed
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveHotelPhoto(idx)}
+                            disabled={submitting || uploadingPhotos}
+                            title="Remove photo"
+                            className="absolute top-1.5 right-1.5 p-1 rounded-full bg-[#8B63B5] text-white hover:bg-[#764EA0] shadow-sm cursor-pointer disabled:opacity-50"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                        <label className="block text-center py-1 text-[10px] font-bold text-slate-600 hover:text-[#8B63B5] hover:bg-slate-50 border-t border-slate-100 cursor-pointer">
+                          Replace
+                          <input
+                            type="file"
+                            accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                            onChange={(e) => handleReplaceHotelPhoto(idx, e)}
+                            disabled={submitting || uploadingPhotos}
+                            className="hidden"
+                          />
+                        </label>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {(photoError || validHotelPhotosCount < MIN_HOTEL_PHOTOS) && (
+                  <p className="text-xs font-bold text-[#8B63B5] flex items-center gap-1.5">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{photoError || 'Please upload at least 5 hotel photos to continue.'}</span>
+                  </p>
+                )}
               </div>
 
               {/* Profile Summary Card */}
@@ -1373,13 +1692,17 @@ const BecomeHost = () => {
 
                 <button
                   type="submit"
-                  disabled={submitting}
-                  className="btn-rose py-3.5 px-8 text-xs uppercase tracking-wider font-extrabold rounded-xl shadow-lg shadow-rose-600/30 flex items-center gap-2 cursor-pointer"
+                  disabled={submitting || uploadingPhotos || validHotelPhotosCount < MIN_HOTEL_PHOTOS}
+                  className={`btn-rose py-3.5 px-8 text-xs uppercase tracking-wider font-extrabold rounded-xl shadow-lg shadow-rose-600/30 flex items-center gap-2 ${
+                    submitting || uploadingPhotos || validHotelPhotosCount < MIN_HOTEL_PHOTOS
+                      ? 'opacity-50 cursor-not-allowed'
+                      : 'cursor-pointer'
+                  }`}
                 >
-                  {submitting ? (
+                  {submitting || uploadingPhotos ? (
                     <>
                       <RefreshCw className="w-4 h-4 animate-spin" />
-                      <span>Creating Profile & Hotel...</span>
+                      <span>{uploadingPhotos ? 'Uploading Hotel Photos...' : 'Creating Profile & Hotel...'}</span>
                     </>
                   ) : (
                     <>
@@ -1403,7 +1726,7 @@ const BecomeHost = () => {
           <div className="card-white max-w-md w-full p-6 space-y-6 rounded-3xl shadow-2xl border border-slate-200 animate-scale-up">
             
             <div className="text-center space-y-2">
-              <div className="w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
+              <div className="w-12 h-12 rounded-full bg-[#F4EFFA] text-[#8B63B5] flex items-center justify-center mx-auto">
                 <CreditCard className="w-6 h-6" />
               </div>
               <h3 className="text-lg font-black text-slate-900">Secure Payment Checkout</h3>
@@ -1421,7 +1744,7 @@ const BecomeHost = () => {
                 <span className="text-slate-500">Method:</span>
                 <span className="text-slate-900">{paymentMethod}</span>
               </div>
-              <div className="flex justify-between font-black text-sm pt-2 border-t border-slate-200 text-rose-600">
+              <div className="flex justify-between font-black text-sm pt-2 border-t border-slate-200 text-[#8B63B5]">
                 <span>Amount:</span>
                 <span>₹{selectedPlan.price.toLocaleString('en-IN')} / year (12 Months Validity)</span>
               </div>

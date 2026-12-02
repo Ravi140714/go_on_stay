@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import api from '../services/api';
-import { profileService } from '../services';
+import { profileService } from '../services/common/profileService';
 import { useAuth } from './AuthContext';
 import { translations, wordReplacements } from '../translations';
 import { translateDynamicText } from '../utils/dynamicTranslator';
@@ -18,7 +18,19 @@ export const CURRENCY_CONFIG = {
   AED: { symbol: 'AED ', rate: 0.044, label: 'UAE Dirham' }
 };
 
-const LanguageContext = createContext();
+export const createDefaultLanguageContext = () => ({
+  currentLang: (typeof window !== 'undefined' && localStorage.getItem('bmr_lang')) || 'en',
+  currentCurrency: (typeof window !== 'undefined' && localStorage.getItem('bmr_currency')) || 'INR',
+  changeLanguage: async () => {},
+  changeCurrency: async () => {},
+  formatPrice: (amount) => `₹${Number(amount || 0).toLocaleString('en-IN')}`,
+  updatingLang: false,
+  updatingCurrency: false,
+  translateDynamicText: (text) => text,
+  t: (key, fallback) => (fallback !== undefined ? fallback : key),
+});
+
+const LanguageContext = createContext(createDefaultLanguageContext());
 
 export const LanguageProvider = ({ children }) => {
   const auth = useAuth?.() || {};
@@ -196,4 +208,4 @@ export const LanguageProvider = ({ children }) => {
   );
 };
 
-export const useLanguage = () => useContext(LanguageContext);
+export const useLanguage = () => useContext(LanguageContext) || createDefaultLanguageContext();

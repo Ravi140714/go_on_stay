@@ -7,6 +7,7 @@ import {
 import api from '../services/api';
 import { paymentService } from '../services';
 import { useAuth } from '../context/AuthContext';
+import { loadRazorpay } from '../utils/loadRazorpay';
 import { useLanguage } from '../context/LanguageContext';
 import { parseApiError } from '../utils/errorHandler';
 import GoOnStayLoader from '../components/GoOnStayLoader';
@@ -58,13 +59,14 @@ const PaymentPage = () => {
     }
   };
 
-  const handleOpenRazorpayCheckout = () => {
+  const handleOpenRazorpayCheckout = async () => {
     if (!paymentOrder) {
       showToast('Payment order details not ready.', 'error');
       return;
     }
 
-    if (!window.Razorpay) {
+    const sdkLoaded = await loadRazorpay();
+    if (!sdkLoaded || !window.Razorpay) {
       const msg = 'Razorpay Checkout SDK script failed to load. Please check your internet connection.';
       showToast(msg, 'error');
       setFailureMessage(msg);
@@ -184,7 +186,7 @@ const PaymentPage = () => {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-900 p-6">
         <div className="card-white p-8 max-w-md text-center space-y-4">
-          <AlertOctagon className="w-14 h-14 text-rose-500 mx-auto" />
+          <AlertOctagon className="w-14 h-14 text-[#8B63B5] mx-auto" />
           <h2 className="text-xl font-black text-slate-900">No Active Checkout Session</h2>
           <p className="text-xs text-slate-500">Please select a hotel room reservation to initiate secure checkout.</p>
           <button onClick={() => navigate('/search')} className="btn-teal text-xs py-3 px-6 w-full font-bold">
@@ -275,7 +277,7 @@ const PaymentPage = () => {
                 )}
 
                 {paymentOrder.discount > 0 && (
-                  <div className="flex items-center justify-between text-rose-600 font-bold">
+                  <div className="flex items-center justify-between text-[#8B63B5] font-bold">
                     <span>Discount Applied</span>
                     <span>-₹{parseFloat(paymentOrder.discount).toFixed(2)}</span>
                   </div>
@@ -333,7 +335,7 @@ const PaymentPage = () => {
       {/* ======================================================== */}
       {showFailModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-          <div className="bg-white border border-rose-200 rounded-3xl shadow-2xl max-w-lg w-full overflow-hidden transform transition-all animate-in zoom-in-95 duration-200">
+          <div className="bg-white border border-[#E4D7F5] rounded-3xl shadow-2xl max-w-lg w-full overflow-hidden transform transition-all animate-in zoom-in-95 duration-200">
             
             {/* Modal Header Banner */}
             <div className="bg-gradient-to-r from-rose-600 to-red-600 p-6 text-white text-center relative">
@@ -345,7 +347,7 @@ const PaymentPage = () => {
                 <X className="w-5 h-5" />
               </button>
 
-              <div className="w-16 h-16 bg-white text-rose-600 rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-lg">
+              <div className="w-16 h-16 bg-white text-[#8B63B5] rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-lg">
                 <AlertOctagon className="w-9 h-9 stroke-[2.5]" />
               </div>
               <h2 className="text-2xl font-black tracking-tight">Payment Failed!</h2>
@@ -355,8 +357,8 @@ const PaymentPage = () => {
             {/* Modal Body */}
             <div className="p-6 space-y-5">
               
-              <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 space-y-2 text-center">
-                <span className="text-[11px] font-extrabold uppercase text-rose-700 tracking-wider">Failure Reason / कारण:</span>
+              <div className="bg-[#F4EFFA] border border-[#E4D7F5] rounded-2xl p-4 space-y-2 text-center">
+                <span className="text-[11px] font-extrabold uppercase text-[#764EA0] tracking-wider">Failure Reason / कारण:</span>
                 <p className="text-sm font-bold text-slate-800 leading-relaxed">
                   {failureMessage || "Transaction was declined by bank or user closed payment window."}
                 </p>
@@ -379,7 +381,7 @@ const PaymentPage = () => {
                 </div>
                 <div>
                   <span className="text-slate-400 block text-[10px] font-bold uppercase">Amount Due</span>
-                  <span className="font-black text-rose-600 text-sm">₹{(paymentOrder?.amount / 100).toFixed(2)}</span>
+                  <span className="font-black text-slate-900 text-sm">₹{(paymentOrder?.amount / 100).toFixed(2)}</span>
                 </div>
                 <div>
                   <span className="text-slate-400 block text-[10px] font-bold uppercase">Booking Status</span>

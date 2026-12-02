@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+﻿import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useLocation, useNavigate } from 'react-router-dom';
 import { cleanTemporaryUrlParams } from '../utils/urlManager';
 import {
@@ -627,7 +627,7 @@ const BookingPage = () => {
               <div className="space-y-4">
                 <div>
                   <label htmlFor="guest_name" className="block text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-1.5">
-                    {t('primary_guest_name')} <span className="text-rose-500" aria-hidden="true">*</span>
+                    {t('primary_guest_name')} <span className="text-[#8B63B5]" aria-hidden="true">*</span>
                   </label>
                   <input
                     id="guest_name"
@@ -644,7 +644,7 @@ const BookingPage = () => {
                     placeholder="Full Name"
                     className={`w-full px-4 py-2.5 bg-slate-50 border rounded-xl text-sm font-semibold focus:bg-white outline-none ${
                       fieldErrors.guest_name
-                        ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/10 focus:border-rose-600'
+                        ? 'border-[#8B63B5] ring-2 ring-[#8B63B5]/20 bg-[#F4EFFA]/10 focus:border-rose-600'
                         : 'border-slate-300 focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20'
                     }`}
                   />
@@ -658,7 +658,7 @@ const BookingPage = () => {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label htmlFor="guest_email" className="block text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-1.5">
-                      {t('email_address')} <span className="text-rose-500" aria-hidden="true">*</span>
+                      {t('email_address')} <span className="text-[#8B63B5]" aria-hidden="true">*</span>
                     </label>
                     <input
                       id="guest_email"
@@ -675,7 +675,7 @@ const BookingPage = () => {
                       placeholder="name@example.com"
                       className={`w-full px-4 py-2.5 bg-slate-50 border rounded-xl text-sm font-semibold focus:bg-white outline-none ${
                         fieldErrors.guest_email
-                          ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/10 focus:border-rose-600'
+                          ? 'border-[#8B63B5] ring-2 ring-[#8B63B5]/20 bg-[#F4EFFA]/10 focus:border-rose-600'
                           : 'border-slate-300 focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20'
                       }`}
                     />
@@ -688,7 +688,7 @@ const BookingPage = () => {
 
                   <div>
                     <label htmlFor="guest_phone" className="block text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-1.5">
-                      {t('mobile_number')} <span className="text-rose-500" aria-hidden="true">*</span>
+                      {t('mobile_number')} <span className="text-[#8B63B5]" aria-hidden="true">*</span>
                     </label>
                     <input
                       id="guest_phone"
@@ -705,7 +705,7 @@ const BookingPage = () => {
                       placeholder="9876543210"
                       className={`w-full px-4 py-2.5 bg-slate-50 border rounded-xl text-sm font-semibold focus:bg-white outline-none ${
                         fieldErrors.guest_phone
-                          ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/10 focus:border-rose-600'
+                          ? 'border-[#8B63B5] ring-2 ring-[#8B63B5]/20 bg-[#F4EFFA]/10 focus:border-rose-600'
                           : 'border-slate-300 focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20'
                       }`}
                     />
@@ -719,7 +719,7 @@ const BookingPage = () => {
 
                 {/* Room Availability / Date Error Banner if applicable */}
                 {(fieldErrors.room || fieldErrors.check_out || fieldErrors.check_in) && (
-                  <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 font-bold flex items-center gap-2 animate-fade-in">
+                  <div className="p-3 bg-[#F4EFFA] border border-[#E4D7F5] rounded-xl text-xs text-rose-800 font-bold flex items-center gap-2 animate-fade-in">
                     <FieldError error={fieldErrors.room || fieldErrors.check_out || fieldErrors.check_in} />
                   </div>
                 )}
@@ -752,13 +752,13 @@ const BookingPage = () => {
             <div className="card-white p-5 border border-slate-200/90 shadow-xs space-y-3.5 rounded-2xl">
               <div className="flex items-center justify-between border-b border-slate-100 pb-2">
                 <h3 className="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-2">
-                  <Tag className="w-4 h-4 text-rose-600" /> {t('apply_promo_coupon')}
+                  <Tag className="w-4 h-4 text-[#8B63B5]" /> {t('apply_promo_coupon')}
                 </h3>
                 {appliedCoupon && (
                   <button
                     type="button"
                     onClick={handleRemoveCoupon}
-                    className="text-xs font-black text-rose-600 hover:underline cursor-pointer"
+                    className="text-xs font-black text-[#8B63B5] hover:underline cursor-pointer"
                   >
                     {t('remove')}
                   </button>
@@ -800,25 +800,25 @@ const BookingPage = () => {
                 <div className="pt-2 border-t border-slate-100 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-black text-slate-400 uppercase tracking-wider">{t('available_offers')}</span>
-                    <span className="text-[11px] font-bold text-rose-600">{availableCoupons.length} {t('coupons')}</span>
+                    <span className="text-[11px] font-bold text-[#8B63B5]">{availableCoupons.length} {t('coupons')}</span>
                   </div>
                   <div className="space-y-2 max-h-44 overflow-y-auto pr-1 custom-scrollbar">
                     {availableCoupons.map((c) => (
                       <div
                         key={c.id || c.code}
                         onClick={() => handleApplyCoupon(c.code)}
-                        className="group p-2 px-3 rounded-xl border border-dashed border-rose-200 bg-rose-50/40 hover:bg-rose-100/70 hover:border-rose-400 transition-all cursor-pointer flex items-center justify-between"
+                        className="group p-2 px-3 rounded-xl border border-dashed border-[#E4D7F5] bg-[#F4EFFA]/40 hover:bg-[#EAE0F6]/70 hover:border-rose-400 transition-all cursor-pointer flex items-center justify-between"
                       >
                         <div className="min-w-0 pr-2">
                           <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
-                            <span className="bg-rose-600 text-white font-mono font-black px-1.5 py-0.5 rounded text-[10px] tracking-wider">{c.code}</span>
+                            <span className="bg-[#8B63B5] text-white font-mono font-black px-1.5 py-0.5 rounded text-[10px] tracking-wider">{c.code}</span>
                             <span className="text-slate-700 font-extrabold">{c.discount_percentage}% OFF</span>
                           </div>
                           <p className="text-[10px] text-slate-500 font-medium truncate mt-0.5">
                             {t('min_spend')} ₹{parseFloat(c.min_booking_amount).toLocaleString()} • {t('max_discount')} ₹{parseFloat(c.max_discount_amount).toLocaleString()}
                           </p>
                         </div>
-                        <span className="text-[11px] font-black text-rose-600 shrink-0 group-hover:underline">{t('apply')} →</span>
+                        <span className="text-[11px] font-black text-[#8B63B5] shrink-0 group-hover:underline">{t('apply')} →</span>
                       </div>
                     ))}
                   </div>

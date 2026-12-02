@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import { CheckCircle, AlertCircle, Info, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -9,13 +9,13 @@ const Toast = () => {
 
   const icons = {
     success: <CheckCircle className="w-5 h-5 text-teal-400" />,
-    error: <AlertCircle className="w-5 h-5 text-rose-400" />,
+    error: <AlertCircle className="w-5 h-5 text-[#A47FD0]" />,
     info: <Info className="w-5 h-5 text-sky-400" />,
   };
 
   const bgStyles = {
     success: 'bg-slate-900 border-teal-500/30 text-white',
-    error: 'bg-slate-900 border-rose-500/30 text-white',
+    error: 'bg-slate-900 border-[#8B63B5]/30 text-white',
     info: 'bg-slate-900 border-sky-500/30 text-white',
   };
 

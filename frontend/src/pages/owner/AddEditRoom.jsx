@@ -7,6 +7,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { parseApiError } from '../../utils/errorHandler';
 import { uploadHotelImageWithFallback, uploadRoomImageWithFallback } from '../../utils/cloudinaryUpload';
 import FieldError from '../../components/FieldError';
+import OwnerPageShell from '../../components/owner/OwnerPageShell';
 
 const AddEditRoom = () => {
   const { hotelId, roomId } = useParams();
@@ -209,26 +210,19 @@ const AddEditRoom = () => {
   };
 
   return (
-    <div className="hotel-owner-panel min-h-screen py-10 px-4 sm:px-6 lg:px-8 bg-gradient-to-b from-[#eaf3f9] via-[#f1f7fb] to-[#f8fafc] text-slate-900">
-      <div className="max-w-4xl mx-auto space-y-8">
-        
-        {/* Navigation back */}
-        <div className="flex items-center gap-4">
-          <button
-            onClick={() => navigate(`/owner/hotels/${hotelId}/rooms`)}
-            className="p-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:text-teal-600 shadow-sm transition-colors"
-          >
-            <ArrowLeft className="w-5 h-5 text-teal-600" />
-          </button>
-          <div>
-            <h1 className="text-2xl font-black text-slate-900">
-              {isEditMode ? 'Edit Room Category' : 'Add Room Category'}
-            </h1>
-            <p className="text-xs text-slate-500 font-semibold">Define room details and manage multiple hotel & room photos</p>
-          </div>
-        </div>
-
-        <form onSubmit={handleSubmit} className="card-white p-8 space-y-8 shadow-md border border-slate-200">
+    <OwnerPageShell
+      title={isEditMode ? 'Edit Room Category' : 'Add Room Category'}
+      subtitle="Define room details and manage multiple hotel & room photos"
+      activeTab="ROOM_OCCUPANCY"
+      backTo={`/owner/hotels/${hotelId}/rooms`}
+      breadcrumb={[
+        { label: 'Dashboard', to: '/owner/dashboard/overview' },
+        { label: 'Manage Rooms', to: `/owner/hotels/${hotelId}/rooms` },
+        { label: isEditMode ? 'Edit Room' : 'Add Room' },
+      ]}
+    >
+      <div className="max-w-4xl mx-auto space-y-6">
+        <form onSubmit={handleSubmit} className="card-white p-6 sm:p-8 space-y-8">
           
           {/* Room Title & Room Type */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -246,7 +240,7 @@ const AddEditRoom = () => {
                 className={`w-full px-4 py-2.5 bg-slate-50 border rounded-xl text-sm font-semibold focus:bg-white outline-none transition-all ${
                   fieldErrors.title
                     ? 'border-rose-500 ring-2 ring-rose-500/20'
-                    : 'border-slate-300 focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20'
+                    : 'border-slate-300 focus:border-[#8B63B5] focus:ring-2 focus:ring-sky-500/20'
                 }`}
               />
               <FieldError error={fieldErrors.title} />
@@ -260,7 +254,7 @@ const AddEditRoom = () => {
                 name="room_type"
                 value={formData.room_type}
                 onChange={handleChange}
-                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold text-slate-900 focus:border-teal-600 outline-none"
+                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold text-slate-900 focus:border-[#8B63B5] outline-none"
               >
                 <option value="DELUXE">Deluxe Room</option>
                 <option value="SUPER_DELUXE">Super Deluxe Room</option>
@@ -285,10 +279,10 @@ const AddEditRoom = () => {
                 value={formData.price_per_night}
                 onChange={handleChange}
                 placeholder="2500.00"
-                className={`w-full px-4 py-2.5 bg-slate-50 border rounded-xl text-sm font-bold text-teal-600 focus:bg-white outline-none transition-all ${
+                className={`w-full px-4 py-2.5 bg-slate-50 border rounded-xl text-sm font-bold text-[#8B63B5] focus:bg-white outline-none transition-all ${
                   fieldErrors.price_per_night
                     ? 'border-rose-500 ring-2 ring-rose-500/20'
-                    : 'border-slate-300 focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20'
+                    : 'border-slate-300 focus:border-[#8B63B5] focus:ring-2 focus:ring-sky-500/20'
                 }`}
               />
               <FieldError error={fieldErrors.price_per_night} />
@@ -309,7 +303,7 @@ const AddEditRoom = () => {
                 className={`w-full px-4 py-2.5 bg-slate-50 border rounded-xl text-sm font-bold focus:bg-white outline-none transition-all ${
                   fieldErrors.total_rooms
                     ? 'border-rose-500 ring-2 ring-rose-500/20'
-                    : 'border-slate-300 focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20'
+                    : 'border-slate-300 focus:border-[#8B63B5] focus:ring-2 focus:ring-sky-500/20'
                 }`}
               />
               <FieldError error={fieldErrors.total_rooms} />
@@ -333,7 +327,7 @@ const AddEditRoom = () => {
               className={`w-full px-4 py-2.5 bg-slate-50 border rounded-xl text-sm font-mono font-bold text-slate-900 focus:bg-white outline-none transition-all ${
                 fieldErrors.room_numbers
                   ? 'border-rose-500 ring-2 ring-rose-500/20'
-                  : 'border-slate-300 focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20'
+                  : 'border-slate-300 focus:border-[#8B63B5] focus:ring-2 focus:ring-sky-500/20'
               }`}
             />
             <FieldError error={fieldErrors.room_numbers} />
@@ -352,7 +346,7 @@ const AddEditRoom = () => {
                 name="capacity_adults"
                 value={formData.capacity_adults}
                 onChange={handleChange}
-                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold focus:border-teal-600 outline-none"
+                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold focus:border-[#8B63B5] outline-none"
               />
             </div>
 
@@ -367,7 +361,7 @@ const AddEditRoom = () => {
                 name="capacity_children"
                 value={formData.capacity_children}
                 onChange={handleChange}
-                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold focus:border-teal-600 outline-none"
+                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold focus:border-[#8B63B5] outline-none"
               />
             </div>
 
@@ -382,7 +376,7 @@ const AddEditRoom = () => {
                 value={formData.bed_type}
                 onChange={handleChange}
                 placeholder="King Bed / Queen Bed / Twin Beds"
-                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:border-teal-600 outline-none"
+                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:border-[#8B63B5] outline-none"
               />
             </div>
           </div>
@@ -398,7 +392,7 @@ const AddEditRoom = () => {
               value={formData.description}
               onChange={handleChange}
               placeholder="Describe room amenities, view, bathroom features..."
-              className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:border-teal-600 focus:bg-white resize-none outline-none focus:ring-2 focus:ring-teal-500/20"
+              className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:border-[#8B63B5] focus:bg-white resize-none outline-none focus:ring-2 focus:ring-sky-500/20"
             />
           </div>
 
@@ -410,7 +404,7 @@ const AddEditRoom = () => {
                 name="breakfast_included"
                 checked={formData.breakfast_included}
                 onChange={handleChange}
-                className="w-4 h-4 text-teal-600 rounded"
+                className="w-4 h-4 text-[#8B63B5] rounded"
               />
               <span className="text-xs font-extrabold text-slate-900">Breakfast Included in Tariff</span>
             </label>
@@ -421,7 +415,7 @@ const AddEditRoom = () => {
                 name="free_cancellation"
                 checked={formData.free_cancellation}
                 onChange={handleChange}
-                className="w-4 h-4 text-teal-600 rounded"
+                className="w-4 h-4 text-[#8B63B5] rounded"
               />
               <span className="text-xs font-extrabold text-slate-900">Free Cancellation Allowed</span>
             </label>
@@ -430,7 +424,7 @@ const AddEditRoom = () => {
           {/* SEPARATE MEDIA UPLOAD SECTIONS */}
           <div className="border-t border-slate-200 pt-6 space-y-8">
             <h2 className="text-lg font-black text-slate-900 flex items-center gap-2">
-              <ImageIcon className="w-5 h-5 text-teal-600" />
+              <ImageIcon className="w-5 h-5 text-[#8B63B5]" />
               Property & Room Photo Uploads
             </h2>
 
@@ -511,7 +505,7 @@ const AddEditRoom = () => {
                           className="w-full h-full object-cover"
                         />
                         {img.is_primary && (
-                          <span className="absolute bottom-1 left-1 text-[9px] font-black uppercase bg-teal-600 text-white px-1.5 py-0.5 rounded shadow">
+                          <span className="absolute bottom-1 left-1 text-[9px] font-black uppercase bg-[#8B63B5] text-white px-1.5 py-0.5 rounded shadow">
                             Primary
                           </span>
                         )}
@@ -523,26 +517,26 @@ const AddEditRoom = () => {
             </div>
 
             {/* SECTION 2: ROOM CATEGORY PHOTOS */}
-            <div className="p-5 rounded-xl bg-teal-50/40 border border-teal-200/80 space-y-4">
+            <div className="p-5 rounded-xl bg-[#F4EFFA]/40 border border-[#E4D7F5]/80 space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-sm font-black text-teal-950 flex items-center gap-2">
-                    <BedDouble className="w-4 h-4 text-teal-600" />
+                  <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
+                    <BedDouble className="w-4 h-4 text-[#8B63B5]" />
                     2. Room Category Photos (Interior Bed, Washroom, Balcony)
                   </h3>
-                  <p className="text-xs text-teal-800 font-medium mt-0.5">
+                  <p className="text-xs text-[#764EA0] font-medium mt-0.5">
                     Upload photos specific to this room type. You can select multiple images at once.
                   </p>
                 </div>
                 {roomFiles.length > 0 && (
-                  <span className="text-xs font-bold px-2.5 py-1 bg-teal-100 text-teal-800 rounded-full">
+                  <span className="text-xs font-bold px-2.5 py-1 bg-sky-100 text-[#764EA0] rounded-full">
                     {roomFiles.length} new selected
                   </span>
                 )}
               </div>
 
               {/* Upload Dropzone */}
-              <div className="border-2 border-dashed border-teal-400 hover:border-teal-600 bg-white rounded-xl p-5 text-center transition-colors">
+              <div className="border-2 border-dashed border-[#D6C3EE] hover:border-[#8B63B5] bg-white rounded-xl p-5 text-center transition-colors">
                 <input
                   type="file"
                   multiple
@@ -552,7 +546,7 @@ const AddEditRoom = () => {
                   className="hidden"
                 />
                 <label htmlFor="room-photos-upload" className="cursor-pointer space-y-2 block">
-                  <div className="w-10 h-10 rounded-full bg-teal-100 text-teal-700 flex items-center justify-center mx-auto shadow-sm">
+                  <div className="w-10 h-10 rounded-full bg-sky-100 text-[#8B63B5] flex items-center justify-center mx-auto shadow-sm">
                     <Upload className="w-5 h-5 stroke-[2.5]" />
                   </div>
                   <div>
@@ -567,7 +561,7 @@ const AddEditRoom = () => {
               {/* Previews of newly selected Room images */}
               {roomPreviews.length > 0 && (
                 <div>
-                  <p className="text-xs font-extrabold text-teal-900 mb-2">New Room Photos to Upload:</p>
+                  <p className="text-xs font-extrabold text-sky-900 mb-2">New Room Photos to Upload:</p>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     {roomPreviews.map((previewUrl, idx) => (
                       <div key={idx} className="relative group h-28 rounded-xl overflow-hidden border border-slate-200 shadow-sm bg-slate-100">
@@ -599,7 +593,7 @@ const AddEditRoom = () => {
                           className="w-full h-full object-cover"
                         />
                         {img.is_primary && (
-                          <span className="absolute bottom-1 left-1 text-[9px] font-black uppercase bg-teal-600 text-white px-1.5 py-0.5 rounded shadow">
+                          <span className="absolute bottom-1 left-1 text-[9px] font-black uppercase bg-[#8B63B5] text-white px-1.5 py-0.5 rounded shadow">
                             Primary
                           </span>
                         )}
@@ -616,7 +610,7 @@ const AddEditRoom = () => {
             <button
               type="button"
               onClick={() => navigate(`/owner/hotels/${hotelId}/rooms`)}
-              className="btn-dark py-3 px-6 text-xs uppercase tracking-wider font-extrabold"
+              className="px-4 py-2 rounded-full bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-xs shadow-2xs transition-all py-3 px-6 text-xs uppercase tracking-wider font-extrabold"
             >
               {t('cancel', 'Cancel')}
             </button>
@@ -624,7 +618,7 @@ const AddEditRoom = () => {
             <button
               type="submit"
               disabled={loading}
-              className="btn-teal py-3 px-8 text-xs uppercase tracking-wider font-extrabold shadow-lg shadow-teal-600/30"
+              className="bg-gradient-to-r from-[#8E65B8] to-[#A47FD0] hover:brightness-105 text-white font-bold rounded-full shadow-md shadow-[#8E65B8]/25 transition-all py-3 px-8 text-xs uppercase tracking-wider font-extrabold shadow-lg shadow-teal-600/30"
             >
               {loading ? t('loading', 'Uploading Photos & Saving...') : isEditMode ? t('edit', 'Update Room & Photos') : t('add', 'Save Room & Photos')}
             </button>
@@ -632,7 +626,7 @@ const AddEditRoom = () => {
 
         </form>
       </div>
-    </div>
+    </OwnerPageShell>
   );
 };
 

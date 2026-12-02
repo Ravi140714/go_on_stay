@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+﻿import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import {
   Compass, MapPin, Building2, Star, ArrowRight, ArrowLeft, Search, Sparkles,
@@ -223,8 +223,8 @@ const Trips = () => {
             {/* Top Bar: Title & Search */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-sky-50 text-[#0284C7] flex items-center justify-center font-bold shadow-xs">
-                  <Compass className="w-4 h-4 text-[#0284C7]" />
+                <div className="w-8 h-8 rounded-xl bg-[#F4EFFA] text-[#8B63B5] flex items-center justify-center font-bold shadow-xs">
+                  <Compass className="w-4 h-4 text-[#8B63B5]" />
                 </div>
                 <div>
                   <h1 className="text-base sm:text-lg font-black text-slate-900 tracking-tight leading-none flex items-center gap-2">
@@ -276,11 +276,11 @@ const Trips = () => {
                     onClick={() => handleCitySelect(isSelected ? null : dest.name)}
                     className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all shrink-0 cursor-pointer flex items-center gap-1.5 ${
                       isSelected
-                        ? 'bg-[#0284C7] text-white shadow-sm ring-2 ring-[#0284C7]/20'
-                        : 'bg-slate-50 text-slate-700 hover:bg-sky-50 hover:text-[#0284C7] hover:border-sky-300 border border-slate-200'
+                        ? 'bg-[#8B63B5] text-white shadow-sm ring-2 ring-[#8B63B5]/20'
+                        : 'bg-slate-50 text-slate-700 hover:bg-[#F4EFFA] hover:text-[#8B63B5] hover:border-sky-300 border border-slate-200'
                     }`}
                   >
-                    <MapPin className={`w-3 h-3 ${isSelected ? 'text-white' : 'text-[#0284C7]'}`} />
+                    <MapPin className={`w-3 h-3 ${isSelected ? 'text-white' : 'text-[#8B63B5]'}`} />
                     <span>{dest.name}</span>
                     {dest.count > 0 && (
                       <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${
@@ -349,7 +349,7 @@ const Trips = () => {
                 <button
                   type="button"
                   onClick={() => setSelectedCity(null)}
-                  className="text-xs font-bold text-[#0284C7] hover:text-[#0369A1] flex items-center gap-1.5 cursor-pointer group"
+                  className="text-xs font-bold text-[#8B63B5] hover:text-[#764EA0] flex items-center gap-1.5 cursor-pointer group"
                 >
                   <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" />
                   <span>Back to Trips</span>
@@ -399,7 +399,7 @@ const Trips = () => {
               <div className="space-y-4">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
                   <h3 className="text-sm font-black text-slate-800 uppercase tracking-wider flex items-center gap-2">
-                    <Hotel className="w-4 h-4 text-[#0284C7]" />
+                    <Hotel className="w-4 h-4 text-[#8B63B5]" />
                     <span>Hotels in {selectedCity}</span>
                     <span className="text-xs font-bold text-slate-400 normal-case">
                       ({displayedHotels.length})
@@ -413,8 +413,8 @@ const Trips = () => {
                   <GoOnStayLoader variant="inline" size="md" />
                 </div>
               ) : error ? (
-                <div className="p-8 text-center bg-rose-50/50 rounded-2xl border border-rose-200 space-y-2">
-                  <AlertCircle className="w-8 h-8 text-rose-500 mx-auto" />
+                <div className="p-8 text-center bg-[#F4EFFA]/50 rounded-2xl border border-[#E4D7F5] space-y-2">
+                  <AlertCircle className="w-8 h-8 text-[#8B63B5] mx-auto" />
                   <h4 className="text-sm font-bold text-slate-800">Failed to load hotels</h4>
                   <button
                     type="button"
@@ -438,7 +438,7 @@ const Trips = () => {
                     <button
                       type="button"
                       onClick={() => handleCitySelect('ALL')}
-                      className="px-4 py-2 bg-[#0284C7] hover:bg-[#0369A1] text-white rounded-xl text-xs font-black shadow-xs cursor-pointer"
+                      className="px-4 py-2 bg-[#8B63B5] hover:bg-[#764EA0] text-white rounded-xl text-xs font-black shadow-xs cursor-pointer"
                     >
                       Browse All Destinations
                     </button>
@@ -487,7 +487,7 @@ const Trips = () => {
                         {/* Hotel Details Body */}
                         <div className="p-4 space-y-2.5 flex-1 flex flex-col justify-between">
                           <div>
-                            <h4 className="font-black text-sm text-slate-900 group-hover:text-[#0284C7] transition-colors truncate" title={hotel.name}>
+                            <h4 className="font-black text-sm text-slate-900 group-hover:text-[#8B63B5] transition-colors truncate" title={hotel.name}>
                               {hotel.name}
                             </h4>
                             <p className="text-[11px] text-slate-500 font-medium truncate mt-0.5" title={hotel.address}>
@@ -523,7 +523,7 @@ const Trips = () => {
 
                             <Link
                               to={`/hotels/${hotel.id}`}
-                              className="px-3 py-1.5 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs font-black transition-colors shadow-xs flex items-center gap-1 cursor-pointer"
+                              className="px-3 py-1.5 rounded-xl bg-[#8B63B5] hover:bg-[#764EA0] text-white text-xs font-black transition-colors shadow-xs flex items-center gap-1 cursor-pointer"
                             >
                               <span>View</span>
                               <ArrowRight className="w-3 h-3" />

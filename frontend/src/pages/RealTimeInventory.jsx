@@ -38,41 +38,41 @@ const RealTimeInventory = () => {
       );
     }
     return (
-      <span className="px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 text-[10px] font-black uppercase tracking-wider">
+      <span className="px-2.5 py-1 rounded-full bg-[#EAE0F6] text-rose-800 text-[10px] font-black uppercase tracking-wider">
         Sold Out / Reserved
       </span>
     );
   };
 
   return (
-    <div className="bg-slate-50 text-slate-900 min-h-screen pb-24 selection:bg-teal-600 selection:text-white">
+    <div className="bg-[#F8F9FB] text-slate-900 min-h-screen pb-24 selection:bg-[#8B63B5] selection:text-white">
       
       {/* HERO SECTION */}
-      <section className="relative py-16 sm:py-24 bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 text-white overflow-hidden border-b border-white/10">
-        <div className="absolute top-0 right-1/4 w-[500px] h-[500px] rounded-full bg-teal-500/15 blur-3xl pointer-events-none"></div>
-        <div className="absolute bottom-0 left-1/4 w-[500px] h-[500px] rounded-full bg-cyan-500/15 blur-3xl pointer-events-none"></div>
+      <section className="relative py-16 sm:py-24 bg-gradient-to-br from-[#F4EFFA] via-white to-emerald-50/40 text-slate-900 overflow-hidden border-b border-slate-100">
+        <div className="absolute -top-24 right-1/4 w-[420px] h-[420px] rounded-full bg-[#8B63B5]/10 blur-3xl pointer-events-none"></div>
+        <div className="absolute -bottom-24 left-1/4 w-[420px] h-[420px] rounded-full bg-emerald-400/10 blur-3xl pointer-events-none"></div>
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-teal-500/15 border border-teal-500/30 text-teal-300 text-xs font-black uppercase tracking-wider mb-6 backdrop-blur-md shadow-xs">
-            <RefreshCw className="w-4 h-4 text-teal-400 animate-spin-slow" />
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#F4EFFA] border border-[#E4D7F5] text-[#8B63B5] text-xs font-black uppercase tracking-wider mb-6 shadow-xs">
+            <RefreshCw className="w-4 h-4 text-[#8B63B5] animate-spin-slow" />
             Next-Gen Hotel Operations Engine
           </div>
 
-          <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-tight mb-6">
+          <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-tight mb-6 text-slate-900">
             Real-Time Room Inventory & <br />
-            <span className="bg-gradient-to-r from-teal-400 via-cyan-400 to-emerald-300 bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-[#8E65B8] via-[#8B63B5] to-[#A47FD0] bg-clip-text text-transparent">
               Zero Double-Booking Guarantee
             </span>
           </h1>
 
-          <p className="text-sm sm:text-lg text-slate-300 max-w-3xl mx-auto leading-relaxed mb-10 font-medium">
+          <p className="text-sm sm:text-lg text-slate-600 max-w-3xl mx-auto leading-relaxed mb-10 font-medium">
             Manage your rooms, rates, calendars, front-desk check-ins, and housekeeping from a single cloud console. Our microsecond date-overlap engine mathematically prevents overbooking across all channels.
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-4">
             <Link
               to="/login"
-              className="px-8 py-3.5 rounded-2xl bg-gradient-to-r from-teal-600 to-cyan-600 hover:from-teal-500 hover:to-cyan-500 text-white font-extrabold text-sm shadow-xl shadow-teal-600/30 hover:scale-105 transition-all flex items-center gap-2 group cursor-pointer"
+              className="px-8 py-3.5 rounded-2xl bg-gradient-to-r from-[#8E65B8] to-[#A47FD0] hover:brightness-105 text-white font-extrabold text-sm shadow-lg shadow-[#8E65B8]/25 hover:scale-105 transition-all flex items-center gap-2 group cursor-pointer"
             >
               <span>Access Inventory Dashboard</span>
               <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
@@ -80,7 +80,7 @@ const RealTimeInventory = () => {
 
             <Link
               to="/become-host"
-              className="px-8 py-3.5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-extrabold text-sm backdrop-blur-md hover:scale-105 transition-all flex items-center gap-2 cursor-pointer"
+              className="px-8 py-3.5 rounded-2xl bg-white hover:bg-[#F4EFFA] border border-slate-200 hover:border-[#E4D7F5] text-slate-800 font-extrabold text-sm hover:scale-105 transition-all flex items-center gap-2 cursor-pointer shadow-xs"
             >
               <span>List New Property</span>
             </Link>
@@ -115,7 +115,7 @@ const RealTimeInventory = () => {
             </div>
             <div className="flex items-center gap-3 text-xs font-bold text-slate-500">
               <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Live Available</span>
-              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-rose-500"></span> Sold Out / Reserved</span>
+              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#F4EFFA]0"></span> Sold Out / Reserved</span>
             </div>
           </div>
 

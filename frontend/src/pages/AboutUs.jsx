@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import {
   Hotel, ShieldCheck, Tag, CheckCircle2, Award, Users, Building2,
   Lock, Sparkles, Clock, Heart, Star, PhoneCall
@@ -6,7 +6,7 @@ import {
 
 const AboutUs = () => {
   return (
-    <div className="bg-slate-50 text-slate-900 min-h-screen pb-20">
+    <div className="bg-[#F8F9FB] text-slate-900 min-h-screen pb-20">
       
       {/* Hero Header Banner */}
       <section className="relative py-16 bg-gradient-to-b from-teal-50/80 via-white to-slate-50 border-b border-slate-200 overflow-hidden">

@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../services/api';
-import { notificationService } from '../services';
+import { notificationService } from '../services/common/notificationService';
 import { useAuth } from '../context/AuthContext';
 import { requestFcmToken, onForegroundMessage } from '../services/firebase';
 
@@ -230,8 +230,8 @@ const NotificationBell = () => {
 
       const options = {
         body: body,
-        icon: '/logo.png',
-        badge: '/logo.png',
+        icon: '/home-logo.png',
+        badge: '/home-logo.png',
         vibrate: [200, 100, 200],
         tag: 'bmr-notif-' + Date.now(),
         renotify: true,
@@ -271,8 +271,8 @@ const NotificationBell = () => {
         try {
           new window.Notification(title, {
             body: body,
-            icon: '/logo.png',
-            badge: '/logo.png'
+            icon: '/home-logo.png',
+            badge: '/home-logo.png'
           });
           console.log('[Notification] Displayed via window.Notification (desktop)');
         } catch (winErr) {
@@ -330,7 +330,22 @@ const NotificationBell = () => {
     setLoading(true);
     try {
       const data = await notificationService.getNotifications();
-      const list = data.results || data || [];
+      const rawList = data.results || data || [];
+      const isCustomer = !user?.role || user?.role === 'CUSTOMER';
+      const list = isCustomer
+        ? rawList.filter((n) => {
+            const type = (n.notification_type || '').toUpperCase();
+            const text = `${n.title || ''} ${n.message || ''}`;
+            const isPayoutOrAdmin =
+              type.startsWith('PAYOUT_') ||
+              type === 'NEW_BOOKING_OWNER' ||
+              type === 'BOOKING_CANCELLED_OWNER' ||
+              type === 'HOTEL_APPROVED' ||
+              type === 'HOTEL_REJECTED' ||
+              /payout|escrow|settlement|host payout/i.test(text);
+            return !isPayoutOrAdmin;
+          })
+        : rawList;
       setNotifications(list);
       setUnreadCount(list.filter(n => !n.is_read).length);
     } catch (err) {
@@ -412,7 +427,7 @@ const NotificationBell = () => {
         >
           <Bell className="w-3.5 h-3.5 text-[#475569]" aria-hidden="true" />
           {unreadCount > 0 && (
-            <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#0284C7] text-white text-[9px] font-black flex items-center justify-center animate-bounce shadow-md shadow-[#0284C7]/40" aria-hidden="true">
+            <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#8B63B5] text-white text-[9px] font-black flex items-center justify-center animate-bounce shadow-md shadow-[#8B63B5]/40" aria-hidden="true">
               {unreadCount > 9 ? '9+' : unreadCount}
             </span>
           )}
@@ -430,7 +445,7 @@ const NotificationBell = () => {
           {/* Header */}
           <div className="flex items-center justify-between pb-3 mb-2 border-b border-slate-100">
             <div className="flex items-center gap-2">
-              <div className="p-1.5 rounded-xl bg-rose-50 text-rose-600">
+              <div className="p-1.5 rounded-xl bg-[#F4EFFA] text-[#8B63B5]">
                 <Bell className="w-4 h-4" />
               </div>
               <div>
@@ -442,7 +457,7 @@ const NotificationBell = () => {
             {unreadCount > 0 && (
               <button
                 onClick={handleMarkAllAsRead}
-                className="text-[11px] font-extrabold text-rose-600 hover:text-rose-700 flex items-center gap-1 hover:underline cursor-pointer"
+                className="text-[11px] font-extrabold text-[#8B63B5] hover:text-[#764EA0] flex items-center gap-1 hover:underline cursor-pointer"
               >
                 <CheckCheck className="w-3.5 h-3.5" /> Mark all read
               </button>
@@ -493,12 +508,12 @@ const NotificationBell = () => {
                   className={`p-3 rounded-2xl border transition-all cursor-pointer space-y-1.5 relative ${
                     n.is_read
                       ? 'bg-slate-50/60 border-slate-100 text-slate-600'
-                      : 'bg-rose-50/50 border-rose-200/80 text-slate-900 shadow-2xs hover:bg-rose-50'
+                      : 'bg-[#F4EFFA]/50 border-[#E4D7F5]/80 text-slate-900 shadow-2xs hover:bg-[#F4EFFA]'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <h5 className="text-xs font-black leading-snug flex items-center gap-1.5">
-                      {!n.is_read && <span className="w-2 h-2 rounded-full bg-rose-600 shrink-0"></span>}
+                      {!n.is_read && <span className="w-2 h-2 rounded-full bg-[#8B63B5] shrink-0"></span>}
                       {n.title}
                     </h5>
                     <span className="text-[10px] font-bold text-slate-400 shrink-0 flex items-center gap-1">
@@ -528,7 +543,7 @@ const NotificationBell = () => {
                       <button
                         onClick={(e) => handleMarkAsRead(n.id, e)}
                         aria-label={`Mark notification "${n.title || ''}" as read`}
-                        className="text-rose-600 hover:text-rose-700 font-bold flex items-center gap-1 cursor-pointer"
+                        className="text-[#8B63B5] hover:text-[#764EA0] font-bold flex items-center gap-1 cursor-pointer"
                       >
                         Mark read
                       </button>
@@ -610,7 +625,7 @@ const NotificationBell = () => {
               {/* Extracted Itemized Details */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 {bookingId && (
-                  <div className="p-3 rounded-2xl bg-sky-50/70 border border-sky-200 space-y-0.5">
+                  <div className="p-3 rounded-2xl bg-[#F4EFFA]/70 border border-[#E4D7F5] space-y-0.5">
                     <span className="text-[10px] font-black uppercase text-sky-700 block">Booking Reference</span>
                     <span className="font-black font-mono text-sky-950 text-sm">#{bookingId}</span>
                   </div>
@@ -646,7 +661,7 @@ const NotificationBell = () => {
                     setSelectedNotification(null);
                     navigate(url);
                   }}
-                  className="px-6 py-2.5 rounded-full bg-[#0284C7] hover:bg-sky-700 text-white text-xs font-black shadow-md shadow-sky-600/20 flex items-center gap-1.5 cursor-pointer transition-all"
+                  className="px-6 py-2.5 rounded-full bg-[#8B63B5] hover:bg-sky-700 text-white text-xs font-black shadow-md shadow-sky-600/20 flex items-center gap-1.5 cursor-pointer transition-all"
                 >
                   <span>{isOwner ? 'Open Full Statement Record' : 'Open Booking Details'}</span>
                   <ArrowRight className="w-3.5 h-3.5" />

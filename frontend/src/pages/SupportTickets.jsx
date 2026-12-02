@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import {
   HelpCircle, Plus, MessageSquare, Send, CheckCircle2, Clock, AlertTriangle, ShieldCheck,
   Building2, Calendar, User, Paperclip, ExternalLink, RefreshCw, X, Search, ChevronRight,
@@ -239,7 +239,7 @@ const SupportTickets = () => {
   const getPriorityBadge = (pri) => {
     switch (pri) {
       case 'URGENT':
-        return <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-50 text-rose-700 border border-rose-200">Urgent</span>;
+        return <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#F4EFFA] text-[#764EA0] border border-[#E4D7F5]">Urgent</span>;
       case 'HIGH':
         return <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-50 text-orange-700 border border-orange-200">High</span>;
       case 'MEDIUM':
@@ -262,7 +262,7 @@ const SupportTickets = () => {
         return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-50 text-purple-800 border border-purple-200">Waiting for You</span>;
       case 'OPEN':
       default:
-        return <span className="px-2 py-0.5 rounded text-[10px] font-black bg-rose-50 text-rose-800 border border-rose-200">Open</span>;
+        return <span className="px-2 py-0.5 rounded text-[10px] font-black bg-[#F4EFFA] text-rose-800 border border-[#E4D7F5]">Open</span>;
     }
   };
 
@@ -607,7 +607,7 @@ const SupportTickets = () => {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-black text-slate-700 mb-1">
-                      Ticket Category <span className="text-rose-600">*</span>
+                      Ticket Category <span className="text-[#8B63B5]">*</span>
                     </label>
                     <select
                       value={newCategory}
@@ -631,7 +631,7 @@ const SupportTickets = () => {
 
                   <div>
                     <label className="block text-xs font-black text-slate-700 mb-1">
-                      Priority Level <span className="text-rose-600">*</span>
+                      Priority Level <span className="text-[#8B63B5]">*</span>
                     </label>
                     <select
                       value={newPriority}
@@ -650,7 +650,7 @@ const SupportTickets = () => {
                   <div className="p-4 rounded-2xl bg-teal-50/50 border border-teal-200/80 space-y-3">
                     <div className="flex items-center justify-between">
                       <label className="block text-xs font-black text-teal-900">
-                        Select Relevant Booking <span className="text-rose-600">*</span>
+                        Select Relevant Booking <span className="text-[#8B63B5]">*</span>
                       </label>
                       {loadingBookings && (
                         <span className="text-[10px] text-teal-600 font-medium">Fetching your bookings...</span>
@@ -720,7 +720,7 @@ const SupportTickets = () => {
                 {/* Subject */}
                 <div>
                   <label className="block text-xs font-black text-slate-700 mb-1">
-                    Subject / Summary <span className="text-rose-600">*</span>
+                    Subject / Summary <span className="text-[#8B63B5]">*</span>
                   </label>
                   <input
                     type="text"
@@ -735,7 +735,7 @@ const SupportTickets = () => {
                 {/* Description */}
                 <div>
                   <label className="block text-xs font-black text-slate-700 mb-1">
-                    Detailed Description <span className="text-rose-600">*</span>
+                    Detailed Description <span className="text-[#8B63B5]">*</span>
                   </label>
                   <textarea
                     rows={4}

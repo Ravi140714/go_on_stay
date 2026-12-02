@@ -44,6 +44,7 @@ const AddEditRoom = lazy(() => import('./pages/owner/AddEditRoom'));
 
 // 3. Admin Pages (Code-Split)
 const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'));
+const AdminHotelDetails = lazy(() => import('./pages/admin/AdminHotelDetails'));
 
 // 4. Staff Department Portals (Code-Split)
 const StaffDashboard = lazy(() => import('./pages/staff/StaffDashboard'));
@@ -60,7 +61,7 @@ const App = () => {
         <Router>
           <StaffDepartmentProvider>
             <ScrollToTop />
-            <div className="flex flex-col min-h-screen bg-slate-50 text-slate-900 font-sans selection:bg-rose-600 selection:text-white">
+            <div className="flex flex-col min-h-screen bg-[#F8F9FB] text-slate-900 font-sans selection:bg-[#8B63B5] selection:text-white">
             {/* Skip to Main Content Link for Keyboard Users (WCAG 2.2 AA 2.4.1) */}
             <a href="#main-content" className="skip-link">
               Skip to main content
@@ -105,6 +106,14 @@ const App = () => {
                   />
                   <Route
                     path="/booking"
+                    element={
+                      <CustomerRoute>
+                        <BookingPage />
+                      </CustomerRoute>
+                    }
+                  />
+                  <Route
+                    path="/booking/:id"
                     element={
                       <CustomerRoute>
                         <BookingPage />
@@ -266,6 +275,14 @@ const App = () => {
                   <Route
                     path="/admin/dashboard"
                     element={<Navigate to="/admin/dashboard/overview" replace />}
+                  />
+                  <Route
+                    path="/admin/hotels/:hotelId"
+                    element={
+                      <AdminRoute>
+                        <AdminHotelDetails />
+                      </AdminRoute>
+                    }
                   />
                   <Route
                     path="/admin/dashboard/:subTab"

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   KeyRound, Mail, User, Eye, EyeOff, ShieldCheck,
@@ -164,7 +164,7 @@ const ForgotPassword = () => {
     <div className="min-h-[88vh] flex items-center justify-center py-10 px-4 sm:px-6 lg:px-8 bg-slate-100/70 text-slate-900 relative overflow-hidden">
       
       {/* Background Ambient Glows */}
-      <div className="absolute -top-32 -left-32 w-96 h-96 bg-rose-500/10 rounded-full blur-3xl pointer-events-none"></div>
+      <div className="absolute -top-32 -left-32 w-96 h-96 bg-[#8B63B5]/10 rounded-full blur-3xl pointer-events-none"></div>
       <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-red-600/10 rounded-full blur-3xl pointer-events-none"></div>
 
       <div className="max-w-lg w-full bg-white rounded-3xl shadow-2xl border border-slate-200/80 overflow-hidden relative z-10 animate-fade-in p-6 sm:p-10 space-y-6">
@@ -173,15 +173,15 @@ const ForgotPassword = () => {
         <div className="text-center space-y-2">
           <Link to="/" className="inline-flex items-center gap-1.5 mb-2 group">
             <img
-              src="/logo.png"
+              src="/home-logo.png"
               alt="BMR Logo"
               className="h-10 w-auto object-contain rounded-xl group-hover:scale-105 transition-transform duration-300"
             />
             <div className="text-left">
               <span className="text-base font-black text-slate-900 tracking-tight block leading-none">
-                Go<span className="text-rose-600">On</span>Stay
+                Go<span className="text-[#8B63B5]">On</span>Stay
               </span>
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-rose-600">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#8B63B5]">
                 Security & Recovery
               </span>
             </div>
@@ -206,7 +206,7 @@ const ForgotPassword = () => {
                 <div
                   className={`w-7 h-7 rounded-full text-[11px] font-black flex items-center justify-center transition-all ${
                     step === s
-                      ? 'bg-rose-600 text-white shadow-md shadow-rose-600/30 ring-2 ring-rose-200'
+                      ? 'bg-[#8B63B5] text-white shadow-md shadow-rose-600/30 ring-2 ring-rose-200'
                       : step > s
                       ? 'bg-emerald-500 text-white'
                       : 'bg-slate-100 text-slate-400'
@@ -225,7 +225,7 @@ const ForgotPassword = () => {
           <form onSubmit={handleRequestOtp} className="space-y-4 animate-fade-in">
             <div>
               <label className="block text-xs font-black uppercase tracking-wider text-slate-700 mb-1.5">
-                Username or Email Address <span className="text-rose-600">*</span>
+                Username or Email Address <span className="text-[#8B63B5]">*</span>
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -242,8 +242,8 @@ const ForgotPassword = () => {
                   placeholder="Enter your username or registered email"
                   className={`w-full pl-10 pr-4 py-3 bg-slate-50 border rounded-xl text-xs font-bold text-slate-900 placeholder-slate-400 focus:bg-white transition-all outline-none ${
                     fieldErrors.identifier
-                      ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/10 focus:border-rose-600'
-                      : 'border-slate-300 focus:border-rose-600 focus:ring-2 focus:ring-rose-500/20'
+                      ? 'border-[#8B63B5] ring-2 ring-[#8B63B5]/20 bg-[#F4EFFA]/10 focus:border-rose-600'
+                      : 'border-slate-300 focus:border-rose-600 focus:ring-2 focus:ring-[#8B63B5]/20'
                   }`}
                 />
               </div>
@@ -296,7 +296,7 @@ const ForgotPassword = () => {
 
             <div>
               <label className="block text-xs font-black uppercase tracking-wider text-slate-700 mb-1.5">
-                Enter 6-Digit OTP Code <span className="text-rose-600">*</span>
+                Enter 6-Digit OTP Code <span className="text-[#8B63B5]">*</span>
               </label>
               <div className="relative">
                 <input
@@ -311,8 +311,8 @@ const ForgotPassword = () => {
                   placeholder="123456"
                   className={`w-full py-3.5 bg-slate-50 border rounded-xl text-center text-xl font-black font-mono tracking-widest text-slate-900 placeholder-slate-300 focus:bg-white transition-all outline-none ${
                     fieldErrors.otp
-                      ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/10 focus:border-rose-600'
-                      : 'border-slate-300 focus:border-rose-600 focus:ring-2 focus:ring-rose-500/20'
+                      ? 'border-[#8B63B5] ring-2 ring-[#8B63B5]/20 bg-[#F4EFFA]/10 focus:border-rose-600'
+                      : 'border-slate-300 focus:border-rose-600 focus:ring-2 focus:ring-[#8B63B5]/20'
                   }`}
                 />
               </div>
@@ -333,7 +333,7 @@ const ForgotPassword = () => {
                 disabled={countdown > 0 || loading}
                 onClick={handleResendOtp}
                 className={`transition-colors cursor-pointer ${
-                  countdown > 0 ? 'text-slate-400 cursor-not-allowed' : 'text-rose-600 hover:underline'
+                  countdown > 0 ? 'text-slate-400 cursor-not-allowed' : 'text-[#8B63B5] hover:underline'
                 }`}
               >
                 {countdown > 0 ? `Resend code in ${countdown}s` : 'Resend OTP Code'}
@@ -371,7 +371,7 @@ const ForgotPassword = () => {
             {/* New Password */}
             <div>
               <label className="block text-xs font-black uppercase tracking-wider text-slate-700 mb-1.5">
-                New Password <span className="text-rose-600">*</span>
+                New Password <span className="text-[#8B63B5]">*</span>
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -390,8 +390,8 @@ const ForgotPassword = () => {
                   placeholder="At least 8 characters"
                   className={`w-full pl-10 pr-10 py-3 bg-slate-50 border rounded-xl text-xs font-bold text-slate-900 placeholder-slate-400 focus:bg-white transition-all outline-none ${
                     fieldErrors.new_password || fieldErrors.password
-                      ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/10 focus:border-rose-600'
-                      : 'border-slate-300 focus:border-rose-600 focus:ring-2 focus:ring-rose-500/20'
+                      ? 'border-[#8B63B5] ring-2 ring-[#8B63B5]/20 bg-[#F4EFFA]/10 focus:border-rose-600'
+                      : 'border-slate-300 focus:border-rose-600 focus:ring-2 focus:ring-[#8B63B5]/20'
                   }`}
                 />
                 <button
@@ -408,7 +408,7 @@ const ForgotPassword = () => {
             {/* Confirm Password */}
             <div>
               <label className="block text-xs font-black uppercase tracking-wider text-slate-700 mb-1.5">
-                Confirm New Password <span className="text-rose-600">*</span>
+                Confirm New Password <span className="text-[#8B63B5]">*</span>
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -427,8 +427,8 @@ const ForgotPassword = () => {
                   placeholder="Re-enter new password"
                   className={`w-full pl-10 pr-10 py-3 bg-slate-50 border rounded-xl text-xs font-bold text-slate-900 placeholder-slate-400 focus:bg-white transition-all outline-none ${
                     fieldErrors.confirm_password
-                      ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/10 focus:border-rose-600'
-                      : 'border-slate-300 focus:border-rose-600 focus:ring-2 focus:ring-rose-500/20'
+                      ? 'border-[#8B63B5] ring-2 ring-[#8B63B5]/20 bg-[#F4EFFA]/10 focus:border-rose-600'
+                      : 'border-slate-300 focus:border-rose-600 focus:ring-2 focus:ring-[#8B63B5]/20'
                   }`}
                 />
                 <button
@@ -501,7 +501,7 @@ const ForgotPassword = () => {
         {step < 4 && (
           <div className="text-center text-xs text-slate-500 font-semibold pt-2 border-t border-slate-100">
             Remembered your password?{' '}
-            <Link to="/login" className="text-rose-600 font-black hover:underline">
+            <Link to="/login" className="text-[#8B63B5] font-black hover:underline">
               Sign In Here
             </Link>
           </div>

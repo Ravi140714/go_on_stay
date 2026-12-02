@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+﻿import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   User, Mail, Phone, CheckCircle2,
@@ -458,8 +458,8 @@ const Register = () => {
   return (
     <div className="min-h-[90vh] flex items-center justify-center py-8 px-4 sm:px-6 lg:px-8 bg-slate-100/70 text-slate-900 relative overflow-hidden">
       
-      {/* Background Ambient Glows with GoOnStay Blue Theme (#0284C7) */}
-      <div className="absolute -top-32 -left-32 w-96 h-96 bg-[#0284C7]/10 rounded-full blur-3xl pointer-events-none"></div>
+      {/* Background Ambient Glows with GoOnStay Blue Theme (#8B63B5) */}
+      <div className="absolute -top-32 -left-32 w-96 h-96 bg-[#8B63B5]/10 rounded-full blur-3xl pointer-events-none"></div>
       <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-sky-600/10 rounded-full blur-3xl pointer-events-none"></div>
 
       {/* Two-Column Split Auth Box */}
@@ -472,15 +472,15 @@ const Register = () => {
             {/* Logo Badge */}
             <Link to="/" className="flex items-center gap-1.5 mb-5 group">
               <img
-                src="/logo.png"
+                src="/home-logo.png"
                 alt="BMR Logo"
                 className="h-10 w-auto object-contain rounded-xl group-hover:scale-105 transition-transform duration-300"
               />
               <div>
                 <span className="text-base font-black text-slate-900 tracking-tight block leading-none">
-                  Go<span className="text-[#0284C7]">On</span>Stay
+                  Go<span className="text-[#8B63B5]">On</span>Stay
                 </span>
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#0284C7]">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#8B63B5]">
                   Customer Signup
                 </span>
               </div>
@@ -501,7 +501,7 @@ const Register = () => {
             {/* FIELD 1: FIRST NAME */}
             <div>
               <label className="block text-xs font-black uppercase tracking-wider text-slate-700 mb-1">
-                First Name <span className="text-[#0284C7]">*</span>
+                First Name <span className="text-[#8B63B5]">*</span>
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -518,18 +518,18 @@ const Register = () => {
                   disabled={isGoogleVerified && !!formData.first_name}
                   className={`w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border rounded-xl text-xs font-bold text-slate-900 placeholder-slate-400 focus:bg-white outline-none transition-all ${
                     firstNameError
-                      ? 'border-rose-500 ring-2 ring-rose-500/20'
-                      : 'border-slate-300 focus:border-[#0284C7] focus:ring-2 focus:ring-sky-500/20'
+                      ? 'border-[#8B63B5] ring-2 ring-[#8B63B5]/20'
+                      : 'border-slate-300 focus:border-[#8B63B5] focus:ring-2 focus:ring-sky-500/20'
                   } ${isGoogleVerified && formData.first_name ? 'bg-sky-50/60 cursor-not-allowed text-slate-800' : ''}`}
                 />
                 {isGoogleVerified && formData.first_name && (
-                  <span className="absolute inset-y-0 right-0 pr-3 flex items-center text-[10px] font-extrabold text-[#0284C7] select-none">
+                  <span className="absolute inset-y-0 right-0 pr-3 flex items-center text-[10px] font-extrabold text-[#8B63B5] select-none">
                     ✓ Google Verified
                   </span>
                 )}
               </div>
               {firstNameError && (
-                <div className="mt-1.5 flex items-center gap-1.5 text-rose-600 text-[11px] font-bold animate-fade-in">
+                <div className="mt-1.5 flex items-center gap-1.5 text-[#8B63B5] text-[11px] font-bold animate-fade-in">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                   <span>{firstNameError}</span>
                 </div>
@@ -539,7 +539,7 @@ const Register = () => {
             {/* FIELD 2: LAST NAME */}
             <div>
               <label className="block text-xs font-black uppercase tracking-wider text-slate-700 mb-1">
-                Last Name <span className="text-[#0284C7]">*</span>
+                Last Name <span className="text-[#8B63B5]">*</span>
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -556,18 +556,18 @@ const Register = () => {
                   disabled={isGoogleVerified && !!formData.last_name}
                   className={`w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border rounded-xl text-xs font-bold text-slate-900 placeholder-slate-400 focus:bg-white outline-none transition-all ${
                     lastNameError
-                      ? 'border-rose-500 ring-2 ring-rose-500/20'
-                      : 'border-slate-300 focus:border-[#0284C7] focus:ring-2 focus:ring-sky-500/20'
+                      ? 'border-[#8B63B5] ring-2 ring-[#8B63B5]/20'
+                      : 'border-slate-300 focus:border-[#8B63B5] focus:ring-2 focus:ring-sky-500/20'
                   } ${isGoogleVerified && formData.last_name ? 'bg-sky-50/60 cursor-not-allowed text-slate-800' : ''}`}
                 />
                 {isGoogleVerified && formData.last_name && (
-                  <span className="absolute inset-y-0 right-0 pr-3 flex items-center text-[10px] font-extrabold text-[#0284C7] select-none">
+                  <span className="absolute inset-y-0 right-0 pr-3 flex items-center text-[10px] font-extrabold text-[#8B63B5] select-none">
                     ✓ Google Verified
                   </span>
                 )}
               </div>
               {lastNameError && (
-                <div className="mt-1.5 flex items-center gap-1.5 text-rose-600 text-[11px] font-bold animate-fade-in">
+                <div className="mt-1.5 flex items-center gap-1.5 text-[#8B63B5] text-[11px] font-bold animate-fade-in">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                   <span>{lastNameError}</span>
                 </div>
@@ -577,14 +577,14 @@ const Register = () => {
             {/* FIELD 3: PHONE NUMBER */}
             <div>
               <label className="block text-xs font-black uppercase tracking-wider text-slate-700 mb-1">
-                Phone Number <span className="text-[#0284C7]">*</span>
+                Phone Number <span className="text-[#8B63B5]">*</span>
               </label>
 
               <div
                 className={`flex rounded-xl border transition-all shadow-xs relative ${
                   phoneError
-                    ? 'border-rose-500 bg-rose-50/20 ring-2 ring-rose-500/20'
-                    : 'border-slate-300 bg-slate-50 focus-within:border-[#0284C7] focus-within:bg-white focus-within:ring-2 focus-within:ring-sky-500/20'
+                    ? 'border-[#8B63B5] bg-[#F4EFFA]/20 ring-2 ring-[#8B63B5]/20'
+                    : 'border-slate-300 bg-slate-50 focus-within:border-[#8B63B5] focus-within:bg-white focus-within:ring-2 focus-within:ring-sky-500/20'
                 }`}
               >
                 {/* Searchable Country Selector Dropdown */}
@@ -607,7 +607,7 @@ const Register = () => {
                   {isCountryDropdownOpen && (
                     <div className="absolute top-full left-0 mt-1.5 w-72 max-h-72 bg-white rounded-2xl shadow-2xl border border-slate-200 z-50 overflow-hidden flex flex-col animate-fade-in">
                       <div className="p-2 border-b border-slate-100 bg-slate-50">
-                        <div className="flex items-center gap-2 px-2.5 py-1.5 bg-white border border-slate-200 rounded-xl focus-within:border-[#0284C7] focus-within:ring-2 focus-within:ring-sky-500/20">
+                        <div className="flex items-center gap-2 px-2.5 py-1.5 bg-white border border-slate-200 rounded-xl focus-within:border-[#8B63B5] focus-within:ring-2 focus-within:ring-sky-500/20">
                           <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                           <input
                             type="text"
@@ -637,7 +637,7 @@ const Register = () => {
                                 onClick={() => handleSelectCountry(c)}
                                 className={`w-full px-3 py-2 text-left flex items-center justify-between rounded-lg transition-colors text-xs ${
                                   isSelected
-                                    ? 'bg-sky-50 text-[#0284C7] font-black'
+                                    ? 'bg-sky-50 text-[#8B63B5] font-black'
                                     : isHighlighted
                                     ? 'bg-slate-100 text-slate-900 font-extrabold ring-1 ring-slate-300'
                                     : 'hover:bg-slate-50 text-slate-700 font-semibold'
@@ -649,7 +649,7 @@ const Register = () => {
                                 </div>
                                 <div className="flex items-center gap-1.5 shrink-0 ml-2">
                                   <span className="font-mono text-xs font-bold text-slate-500">{c.dialCode}</span>
-                                  {isSelected && <Check className="w-3.5 h-3.5 text-[#0284C7]" />}
+                                  {isSelected && <Check className="w-3.5 h-3.5 text-[#8B63B5]" />}
                                 </div>
                               </button>
                             );
@@ -679,12 +679,12 @@ const Register = () => {
               </div>
 
               {phoneError && (
-                <div className="mt-1.5 flex items-start gap-1.5 text-rose-600 text-[11px] font-bold animate-fade-in">
+                <div className="mt-1.5 flex items-start gap-1.5 text-[#8B63B5] text-[11px] font-bold animate-fade-in">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                   <div className="leading-tight">
                     <span>{phoneError}</span>
                     {hasDuplicateAccount && (
-                      <Link to="/login" className="inline-flex items-center gap-1 ml-1 text-[#0284C7] underline hover:text-[#0369A1] font-black">
+                      <Link to="/login" className="inline-flex items-center gap-1 ml-1 text-[#8B63B5] underline hover:text-[#764EA0] font-black">
                         Sign In Instead <ArrowRight className="w-3 h-3" />
                       </Link>
                     )}
@@ -697,7 +697,7 @@ const Register = () => {
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <label className="block text-xs font-black uppercase tracking-wider text-slate-700">
-                  Email Address <span className="text-[#0284C7]">*</span>
+                  Email Address <span className="text-[#8B63B5]">*</span>
                 </label>
                 {isOtpVerified && (
                   <span className="text-[11px] font-black text-emerald-600 flex items-center gap-1 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
@@ -723,8 +723,8 @@ const Register = () => {
                     placeholder="name@example.com"
                     className={`w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border rounded-xl text-xs font-bold text-slate-900 placeholder-slate-400 focus:bg-white outline-none disabled:bg-slate-100 ${
                       emailError
-                        ? 'border-rose-500 ring-2 ring-rose-500/20'
-                        : 'border-slate-300 focus:border-[#0284C7] focus:ring-2 focus:ring-sky-500/20'
+                        ? 'border-[#8B63B5] ring-2 ring-[#8B63B5]/20'
+                        : 'border-slate-300 focus:border-[#8B63B5] focus:ring-2 focus:ring-sky-500/20'
                     }`}
                   />
                 </div>
@@ -734,7 +734,7 @@ const Register = () => {
                     type="button"
                     onClick={handleSendOtp}
                     disabled={sendingOtp || !formData.email}
-                    className="px-4 py-2 bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs font-extrabold shrink-0 rounded-xl flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors disabled:opacity-50"
+                    className="px-4 py-2 bg-[#8B63B5] hover:bg-[#764EA0] text-white text-xs font-extrabold shrink-0 rounded-xl flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors disabled:opacity-50"
                   >
                     {sendingOtp ? (
                       <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
@@ -747,12 +747,12 @@ const Register = () => {
               </div>
 
               {emailError && (
-                <div className="mt-1.5 flex items-start gap-1.5 text-rose-600 text-[11px] font-bold animate-fade-in">
+                <div className="mt-1.5 flex items-start gap-1.5 text-[#8B63B5] text-[11px] font-bold animate-fade-in">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                   <div className="leading-tight">
                     <span>{emailError}</span>
                     {hasDuplicateAccount && (
-                      <Link to="/login" className="inline-flex items-center gap-1 ml-1 text-[#0284C7] underline hover:text-[#0369A1] font-black">
+                      <Link to="/login" className="inline-flex items-center gap-1 ml-1 text-[#8B63B5] underline hover:text-[#764EA0] font-black">
                         Sign In Instead <ArrowRight className="w-3 h-3" />
                       </Link>
                     )}
@@ -801,7 +801,7 @@ const Register = () => {
             {/* Google Signup Feedback Notice (Prompting for phone if needed) */}
             {googleSuccessNotice && (
               <div className="p-3 bg-sky-50 border border-sky-200 rounded-xl text-xs text-sky-900 font-bold flex items-center gap-2 animate-fade-in">
-                <CheckCircle2 className="w-4 h-4 text-[#0284C7] shrink-0" />
+                <CheckCircle2 className="w-4 h-4 text-[#8B63B5] shrink-0" />
                 <span>{googleSuccessNotice}</span>
               </div>
             )}
@@ -823,12 +823,12 @@ const Register = () => {
             {hasDuplicateAccount && (
               <div className="p-3.5 bg-sky-50 border border-sky-200 rounded-2xl flex items-center justify-between gap-3 text-xs text-sky-950 font-bold animate-fade-in">
                 <div className="flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 text-[#0284C7] shrink-0" />
+                  <AlertCircle className="w-4 h-4 text-[#8B63B5] shrink-0" />
                   <span>An account with these details already exists.</span>
                 </div>
                 <Link
                   to="/login"
-                  className="px-3.5 py-1.5 bg-[#0284C7] hover:bg-[#0369A1] text-white rounded-xl font-black text-xs transition-colors shrink-0 flex items-center gap-1 shadow-sm"
+                  className="px-3.5 py-1.5 bg-[#8B63B5] hover:bg-[#764EA0] text-white rounded-xl font-black text-xs transition-colors shrink-0 flex items-center gap-1 shadow-sm"
                 >
                   Sign In <ArrowRight className="w-3 h-3" />
                 </Link>
@@ -839,7 +839,7 @@ const Register = () => {
             <button
               type="submit"
               disabled={loading || !isOtpVerified}
-              className={`w-full py-3.5 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs font-black uppercase tracking-wider shadow-lg shadow-sky-600/25 flex items-center justify-center gap-2 transition-all cursor-pointer mt-2 ${
+              className={`w-full py-3.5 rounded-xl bg-[#8B63B5] hover:bg-[#764EA0] text-white text-xs font-black uppercase tracking-wider shadow-lg shadow-sky-600/25 flex items-center justify-center gap-2 transition-all cursor-pointer mt-2 ${
                 !isOtpVerified ? 'opacity-60 cursor-not-allowed' : ''
               }`}
             >
@@ -874,7 +874,7 @@ const Register = () => {
             className="w-full py-3 px-4 bg-white hover:bg-slate-50 border border-slate-300 rounded-xl text-xs font-extrabold text-slate-700 shadow-xs flex items-center justify-center gap-3 transition-colors cursor-pointer"
           >
             {googleLoading ? (
-              <div className="w-4 h-4 border-2 border-[#0284C7] border-t-transparent rounded-full animate-spin" />
+              <div className="w-4 h-4 border-2 border-[#8B63B5] border-t-transparent rounded-full animate-spin" />
             ) : (
               <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
                 <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -890,7 +890,7 @@ const Register = () => {
           <div className="text-center pt-2 border-t border-slate-100">
             <p className="text-xs font-bold text-slate-600">
               Already have an account?{' '}
-              <Link to="/login" className="text-[#0284C7] hover:text-[#0369A1] font-black hover:underline ml-1">
+              <Link to="/login" className="text-[#8B63B5] hover:text-[#764EA0] font-black hover:underline ml-1">
                 Sign In
               </Link>
             </p>
@@ -901,7 +901,7 @@ const Register = () => {
         {/* RIGHT COLUMN: Promotional Hospitality Branding (lg:col-span-5) */}
         <div className="lg:col-span-5 bg-gradient-to-br from-slate-900 via-sky-950 to-slate-900 p-8 sm:p-11 text-white flex flex-col justify-between relative overflow-hidden border-t lg:border-t-0 lg:border-l border-slate-800">
           
-          <div className="absolute top-0 right-0 w-80 h-80 bg-[#0284C7]/10 rounded-full blur-3xl pointer-events-none"></div>
+          <div className="absolute top-0 right-0 w-80 h-80 bg-[#8B63B5]/10 rounded-full blur-3xl pointer-events-none"></div>
 
           <div className="space-y-6 relative z-10">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-sky-500/20 border border-sky-400/30 text-sky-300 text-xs font-extrabold uppercase tracking-wider">

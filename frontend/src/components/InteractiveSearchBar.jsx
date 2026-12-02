@@ -6,7 +6,7 @@ import {
   Navigation, LocateFixed, Loader2, AlertCircle
 } from 'lucide-react';
 import api from '../services/api';
-import { hotelService } from '../services';
+import { hotelService } from '../services/customer/hotelService';
 import { useLanguage } from '../context/LanguageContext';
 import VoiceSearchButton from './VoiceSearchButton';
 import { getUserCoordinates, reverseGeocode } from '../utils/geoUtils';
@@ -52,7 +52,7 @@ const destinationsList = [
     state: 'Rajasthan',
     desc: 'Pink city heritage forts & palaces',
     icon: Landmark,
-    color: 'bg-rose-50 text-rose-600'
+    color: 'bg-[#F4EFFA] text-[#8B63B5]'
   }
 ];
 
@@ -227,7 +227,7 @@ const InteractiveSearchBar = ({
         state: 'India',
         desc: `Explore luxury stays & hotels in ${cityName}`,
         icon: Building2,
-        color: 'bg-rose-50 text-rose-600'
+        color: 'bg-[#F4EFFA] text-[#8B63B5]'
       };
     })
     : [];
@@ -322,7 +322,7 @@ const InteractiveSearchBar = ({
       {/* Outer Capsule Pill Container with Glassmorphism */}
       <div
         className={`rounded-full transition-all duration-300 flex items-center justify-between gap-1 ${activeTab
-            ? 'border-sky-300/80 ring-4 ring-sky-500/15 shadow-[0_12px_36px_rgba(2,132,199,0.18)]'
+            ? 'border-sky-300/80 ring-4 ring-sky-500/15 shadow-[0_12px_36px_rgba(139,99,181,0.18)]'
             : 'border-white/80 shadow-[0_8px_32px_0_rgba(31,38,135,0.08)] hover:shadow-[0_12px_40px_0_rgba(31,38,135,0.15)] hover:border-white'
           } p-1.5 sm:p-2`}
         style={{
@@ -342,7 +342,7 @@ const InteractiveSearchBar = ({
             }`}
         >
           {isNearMeActive ? (
-            <Navigation className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#0284C7] shrink-0 fill-current animate-pulse" />
+            <Navigation className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#8B63B5] shrink-0 fill-current animate-pulse" />
           ) : (
             <MapPin className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-400 shrink-0" />
           )}
@@ -424,7 +424,7 @@ const InteractiveSearchBar = ({
         <button
           type="button"
           onClick={handleSearchSubmit}
-          className="rounded-full bg-[#0284C7] hover:bg-[#0369A1] text-white flex items-center justify-center font-bold px-4 sm:px-6 py-2 sm:py-2.5 text-xs sm:text-sm shadow-[0_4px_12px_rgba(2,132,199,0.25)] hover:shadow-lg active:scale-95 transition-all shrink-0 ml-1 cursor-pointer"
+          className="rounded-full bg-[#8B63B5] hover:bg-[#764EA0] text-white flex items-center justify-center font-bold px-4 sm:px-6 py-2 sm:py-2.5 text-xs sm:text-sm shadow-[0_4px_12px_rgba(139,99,181,0.25)] hover:shadow-lg active:scale-95 transition-all shrink-0 ml-1 cursor-pointer"
           title={t('find_rooms')}
         >
           <span>{t('find_rooms')}</span>
@@ -441,7 +441,7 @@ const InteractiveSearchBar = ({
               {t('popular_destinations')}
             </h4>
             <div className="flex items-center gap-2">
-              <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-rose-600 bg-rose-50 px-2 py-1 rounded-xl">
+              <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-[#8B63B5] bg-[#F4EFFA] px-2 py-1 rounded-xl">
                 <span>Voice</span>
                 <VoiceSearchButton
                   onTranscript={(city) => {
@@ -467,19 +467,19 @@ const InteractiveSearchBar = ({
             onClick={handleNearMe}
             className={`flex items-center gap-3 p-3 rounded-2xl cursor-pointer transition-all mb-3 border ${
               isNearMeActive
-                ? 'bg-sky-50 border-sky-300 ring-2 ring-sky-400/20 shadow-sm'
+                ? 'bg-[#F4EFFA] border-sky-300 ring-2 ring-sky-400/20 shadow-sm'
                 : detectingLocation
-                ? 'bg-sky-50/70 border-sky-200 animate-pulse'
-                : 'bg-gradient-to-r from-sky-50/80 to-teal-50/60 hover:from-sky-100/90 hover:to-teal-100/70 border-sky-100 hover:border-sky-200 shadow-xs'
+                ? 'bg-[#F4EFFA]/70 border-[#E4D7F5] animate-pulse'
+                : 'bg-gradient-to-r from-sky-50/80 to-teal-50/60 hover:from-sky-100/90 hover:to-teal-100/70 border-sky-100 hover:border-[#E4D7F5] shadow-xs'
             }`}
             title={t('use_current_location')}
           >
             <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-transform ${
               isNearMeActive
-                ? 'bg-[#0284C7] text-white shadow-md scale-105'
+                ? 'bg-[#8B63B5] text-white shadow-md scale-105'
                 : detectingLocation
-                ? 'bg-[#0284C7] text-white'
-                : 'bg-white text-[#0284C7] border border-sky-200 shadow-xs'
+                ? 'bg-[#8B63B5] text-white'
+                : 'bg-white text-[#8B63B5] border border-[#E4D7F5] shadow-xs'
             }`}>
               {detectingLocation ? (
                 <Loader2 className="w-5 h-5 animate-spin" />
@@ -494,12 +494,12 @@ const InteractiveSearchBar = ({
                 <h5 className="text-xs font-black text-slate-900 truncate flex items-center gap-1.5">
                   <span>{t('near_me')}</span>
                   {isNearMeActive && (
-                    <span className="text-[10px] font-extrabold text-[#0284C7] bg-sky-100 px-2 py-0.5 rounded-full">
+                    <span className="text-[10px] font-extrabold text-[#8B63B5] bg-[#F4EFFA] px-2 py-0.5 rounded-full">
                       {detectedLocation?.cityName ? detectedLocation.cityName : 'Active'}
                     </span>
                   )}
                 </h5>
-                {isNearMeActive && <Check className="w-4 h-4 text-[#0284C7] shrink-0 stroke-[3]" />}
+                {isNearMeActive && <Check className="w-4 h-4 text-[#8B63B5] shrink-0 stroke-[3]" />}
               </div>
               <p className="text-[11px] text-slate-600 font-medium truncate mt-0.5">
                 {detectingLocation
@@ -512,8 +512,8 @@ const InteractiveSearchBar = ({
           </div>
 
           {locationError && (
-            <div className="mb-2.5 p-2.5 rounded-xl bg-rose-50 border border-rose-200 flex items-start gap-2 text-rose-700 text-[11px] font-semibold">
-              <AlertCircle className="w-4 h-4 shrink-0 text-rose-500 mt-0.5" />
+            <div className="mb-2.5 p-2.5 rounded-xl bg-[#F4EFFA] border border-[#E4D7F5] flex items-start gap-2 text-[#764EA0] text-[11px] font-semibold">
+              <AlertCircle className="w-4 h-4 shrink-0 text-[#8B63B5] mt-0.5" />
               <div className="flex-1">
                 <span>{locationError}</span>
               </div>
@@ -523,7 +523,7 @@ const InteractiveSearchBar = ({
                   e.stopPropagation();
                   setLocationError(null);
                 }}
-                className="text-rose-400 hover:text-rose-600 cursor-pointer"
+                className="text-[#A47FD0] hover:text-[#8B63B5] cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -543,7 +543,7 @@ const InteractiveSearchBar = ({
                       setDestination(dest.name);
                       handleTabSwitch(null);
                     }}
-                    className={`flex items-center gap-3 p-3 rounded-2xl cursor-pointer transition-all ${isSelected ? 'bg-rose-50 border border-rose-200' : 'hover:bg-slate-50 border border-transparent'
+                    className={`flex items-center gap-3 p-3 rounded-2xl cursor-pointer transition-all ${isSelected ? 'bg-[#F4EFFA] border border-[#E4D7F5]' : 'hover:bg-slate-50 border border-transparent'
                       }`}
                   >
                     <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${dest.color}`}>
@@ -552,7 +552,7 @@ const InteractiveSearchBar = ({
                     <div className="flex-grow min-w-0">
                       <div className="flex items-center justify-between">
                         <h5 className="text-xs font-black text-slate-900 truncate">{dest.name}, {dest.state}</h5>
-                        {isSelected && <Check className="w-4 h-4 text-rose-600 shrink-0" />}
+                        {isSelected && <Check className="w-4 h-4 text-[#8B63B5] shrink-0" />}
                       </div>
                       <p className="text-[11px] text-slate-500 font-medium truncate mt-0.5">{dest.desc}</p>
                     </div>
@@ -577,7 +577,7 @@ const InteractiveSearchBar = ({
             <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider">
               Select Check-in & Check-out Dates
             </h4>
-            <span className="text-[10px] font-bold text-rose-700 bg-rose-50 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full border border-rose-200">
+            <span className="text-[10px] font-bold text-[#764EA0] bg-[#F4EFFA] px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full border border-[#E4D7F5]">
               Real-Time Dates
             </span>
           </div>
@@ -633,28 +633,28 @@ const InteractiveSearchBar = ({
               <button
                 type="button"
                 onClick={() => handleQuickPresetDays(1)}
-                className="px-3 py-1.5 rounded-full border border-slate-200 text-[11px] font-bold text-slate-700 hover:border-rose-600 hover:text-rose-600 transition-colors"
+                className="px-3 py-1.5 rounded-full border border-slate-200 text-[11px] font-bold text-slate-700 hover:border-rose-600 hover:text-[#8B63B5] transition-colors"
               >
                 1 Night Stay
               </button>
               <button
                 type="button"
                 onClick={() => handleQuickPresetDays(2)}
-                className="px-3 py-1.5 rounded-full border border-slate-200 text-[11px] font-bold text-slate-700 hover:border-rose-600 hover:text-rose-600 transition-colors"
+                className="px-3 py-1.5 rounded-full border border-slate-200 text-[11px] font-bold text-slate-700 hover:border-rose-600 hover:text-[#8B63B5] transition-colors"
               >
                 ± 2 Days Weekend
               </button>
               <button
                 type="button"
                 onClick={() => handleQuickPresetDays(3)}
-                className="px-3 py-1.5 rounded-full border border-slate-200 text-[11px] font-bold text-slate-700 hover:border-rose-600 hover:text-rose-600 transition-colors"
+                className="px-3 py-1.5 rounded-full border border-slate-200 text-[11px] font-bold text-slate-700 hover:border-rose-600 hover:text-[#8B63B5] transition-colors"
               >
                 ± 3 Days Holiday
               </button>
               <button
                 type="button"
                 onClick={() => handleQuickPresetDays(7)}
-                className="px-3 py-1.5 rounded-full border border-slate-200 text-[11px] font-bold text-slate-700 hover:border-rose-600 hover:text-rose-600 transition-colors"
+                className="px-3 py-1.5 rounded-full border border-slate-200 text-[11px] font-bold text-slate-700 hover:border-rose-600 hover:text-[#8B63B5] transition-colors"
               >
                 ± 7 Days Week
               </button>
@@ -672,7 +672,7 @@ const InteractiveSearchBar = ({
             <button
               type="button"
               onClick={handleSearchSubmit}
-              className="flex-1 py-2.5 text-xs font-black uppercase tracking-wider bg-[#0284C7] hover:bg-[#0369A1] text-white rounded-full transition-colors shadow-[0_4px_12px_rgba(2,132,199,0.25)] cursor-pointer text-center"
+              className="flex-1 py-2.5 text-xs font-black uppercase tracking-wider bg-[#8B63B5] hover:bg-[#764EA0] text-white rounded-full transition-colors shadow-[0_4px_12px_rgba(139,99,181,0.25)] cursor-pointer text-center"
             >
               Find Rooms
             </button>
@@ -867,7 +867,7 @@ const InteractiveSearchBar = ({
             <button
               type="button"
               onClick={handleSearchSubmit}
-              className="flex-1 py-2.5 text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-[0_4px_12px_rgba(2,132,199,0.25)] bg-[#0284C7] text-white rounded-full hover:bg-[#0369A1] transition-colors cursor-pointer text-center"
+              className="flex-1 py-2.5 text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-[0_4px_12px_rgba(139,99,181,0.25)] bg-[#8B63B5] text-white rounded-full hover:bg-[#764EA0] transition-colors cursor-pointer text-center"
             >
               <Search className="w-3.5 h-3.5 stroke-[3]" /> Find Rooms
             </button>

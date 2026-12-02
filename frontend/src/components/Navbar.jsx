@@ -8,9 +8,11 @@ import {
   Navigation, Loader2, AlertCircle
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { isAdminPortalAllowed } from '../config/roleConfig';
 import { useLanguage } from '../context/LanguageContext';
 import NotificationBell from './NotificationBell';
-import { hotelService, wishlistService } from '../services';
+import { hotelService } from '../services/customer/hotelService';
+import { wishlistService } from '../services/customer/wishlistService';
 import { getUserCoordinates, reverseGeocode } from '../utils/geoUtils';
 
 const destinationsList = [
@@ -47,7 +49,7 @@ const destinationsList = [
     state: 'Rajasthan',
     desc: 'Pink city heritage forts & palaces',
     icon: Landmark,
-    color: 'bg-rose-50 text-rose-600'
+    color: 'bg-[#F4EFFA] text-[#8B63B5]'
   },
   {
     name: 'Delhi NCR',
@@ -211,7 +213,7 @@ const Navbar = () => {
           state: 'India',
           desc: `Stays & suites in ${cityName}`,
           icon: Building2,
-          color: 'bg-rose-50 text-rose-600'
+          color: 'bg-[#F4EFFA] text-[#8B63B5]'
         };
       })
     : [];
@@ -328,8 +330,8 @@ const Navbar = () => {
   };
 
   const roleBadges = {
-    CUSTOMER: <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-50 text-rose-700 border border-rose-200">Customer</span>,
-    HOTEL_OWNER: <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-50 text-sky-700 border border-sky-200">Hotel Owner</span>,
+    CUSTOMER: <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#F4EFFA] text-[#764EA0] border border-[#E4D7F5]">Customer</span>,
+    HOTEL_OWNER: <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#F4EFFA] text-sky-700 border border-[#E4D7F5]">Hotel Owner</span>,
     HOTEL_STAFF: <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-50 text-indigo-700 border border-indigo-200">Hotel Staff</span>,
     ADMIN: <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-50 text-amber-700 border border-amber-200">Admin</span>,
     SUPER_ADMIN: <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-purple-50 text-purple-700 border border-purple-200">Super Admin</span>,
@@ -342,37 +344,30 @@ const Navbar = () => {
   }
 
   return (
-    <nav className="sticky top-0 left-0 right-0 z-50 bg-[#d5e7f5]/95 backdrop-blur-xl border-b border-sky-200/50 text-slate-900 transition-all duration-300 shadow-xs">
+    <nav className="sticky top-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-xl border-b border-slate-100 text-slate-900 transition-all duration-300 shadow-xs">
       <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-20">
           
           {/* Logo */}
-          <Link to="/" onClick={handleLogoClick} className="flex items-center gap-2 group shrink-0">
-            <div className="h-12 sm:h-14 w-12 sm:w-14 rounded-xl overflow-hidden shrink-0 flex items-center justify-center bg-[#d5e7f5]">
-              <video
-                autoPlay
-                loop
-                muted
-                playsInline
-                className="h-full w-full object-cover rounded-xl group-hover:scale-105 transition-transform duration-300 mix-blend-multiply brightness-[1.18] contrast-[1.25]"
-              >
-                <source src="/logo-animated.mp4" type="video/mp4" />
-                <img
-                  src="/logo.png"
-                  alt="GoOnStay Logo"
-                  className="h-12 sm:h-14 w-auto object-contain rounded-xl mix-blend-multiply"
-                />
-              </video>
+          <Link to="/" onClick={handleLogoClick} className="flex items-center gap-2.5 group shrink-0">
+            <div className="h-9 sm:h-10 w-9 sm:w-10 rounded-xl overflow-hidden shrink-0 flex items-center justify-center bg-[#F4EFFA] border border-[#E4D7F5] p-1">
+              <img
+                src="/home-logo.png"
+                alt="GoOnStay Logo"
+                width={40}
+                height={40}
+                className="h-full w-full object-contain group-hover:scale-105 transition-transform duration-300 transform-gpu"
+              />
             </div>
             <div>
               <div className="text-lg sm:text-2xl font-extrabold tracking-tight flex items-center gap-1 text-slate-900 leading-tight">
-                <span>Go<span className="text-rose-600">On</span>Stay</span>
+                <span>Go<span className="text-[#8B63B5]">On</span>Stay</span>
               </div>
-              <p className="hidden sm:block text-[10px] text-rose-600/80 uppercase tracking-widest font-bold">Premium Vacation & Hotel Stays</p>
+              <p className="hidden sm:block text-[10px] text-[#8B63B5] uppercase tracking-widest font-bold">Premium Vacation & Hotel Stays</p>
             </div>
           </Link>
 
-          {/* Center Navbar Section: Fully Interactive Airbnb Search Capsule Bar */}
+          {/* Center Navbar Section: Interactive Search Capsule Bar */}
           <div className="hidden md:flex items-center justify-center flex-1 mx-4 relative" ref={navSearchRef}>
             <div
               className={`inline-flex items-center gap-1.5 p-1 px-2.5 rounded-full border transition-all duration-500 ease-out ${
@@ -381,8 +376,8 @@ const Navbar = () => {
                   : 'opacity-100 translate-y-0 scale-100 pointer-events-auto shadow-sm hover:shadow-md'
               } ${
                 activeNavSearchTab
-                  ? 'bg-white/95 border-white ring-4 ring-rose-500/10 backdrop-blur-xl shadow-lg'
-                  : 'bg-white/70 hover:bg-white/90 backdrop-blur-xl border-white/80 hover:border-white shadow-[0_2px_15px_rgba(0,0,0,0.04)] hover:shadow-md'
+                  ? 'bg-white border-[#8B63B5]/40 ring-4 ring-[#8B63B5]/10 backdrop-blur-xl shadow-lg'
+                  : 'bg-[#F8F9FB] hover:bg-white border-slate-200 hover:border-[#E4D7F5] shadow-2xs hover:shadow-md'
               }`}
             >
               {/* Where Button */}
@@ -391,15 +386,15 @@ const Navbar = () => {
                 onClick={() => setActiveNavSearchTab(activeNavSearchTab === 'where' ? null : 'where')}
                 className={`px-3.5 py-1.5 rounded-full text-xs font-black transition-all cursor-pointer ${
                   activeNavSearchTab === 'where'
-                    ? 'bg-white shadow-md text-rose-600 border border-slate-200/80'
-                    : 'hover:bg-white/80 text-slate-800'
+                    ? 'bg-[#F4EFFA] shadow-xs text-[#8B63B5] border border-[#E4D7F5]'
+                    : 'hover:bg-white text-slate-800'
                 }`}
                 title="Choose Destination"
               >
                 <span>{t('where')}</span>
               </button>
 
-              <span className="w-px h-4 bg-slate-300/70 shrink-0"></span>
+              <span className="w-px h-4 bg-slate-200 shrink-0"></span>
 
               {/* When Button */}
               <button
@@ -407,15 +402,15 @@ const Navbar = () => {
                 onClick={() => setActiveNavSearchTab(activeNavSearchTab === 'when' ? null : 'when')}
                 className={`px-3.5 py-1.5 rounded-full text-xs font-black transition-all cursor-pointer ${
                   activeNavSearchTab === 'when'
-                    ? 'bg-white shadow-md text-rose-600 border border-slate-200/80'
-                    : 'hover:bg-white/80 text-slate-800'
+                    ? 'bg-[#F4EFFA] shadow-xs text-[#8B63B5] border border-[#E4D7F5]'
+                    : 'hover:bg-white text-slate-800'
                 }`}
                 title="Select Dates"
               >
                 <span>{t('when')}</span>
               </button>
 
-              <span className="w-px h-4 bg-slate-300/70 shrink-0"></span>
+              <span className="w-px h-4 bg-slate-200 shrink-0"></span>
 
               {/* Who Button */}
               <button
@@ -423,19 +418,19 @@ const Navbar = () => {
                 onClick={() => setActiveNavSearchTab(activeNavSearchTab === 'who' ? null : 'who')}
                 className={`px-3.5 py-1.5 rounded-full text-xs font-black transition-all cursor-pointer ${
                   activeNavSearchTab === 'who'
-                    ? 'bg-white shadow-md text-rose-600 border border-slate-200/80'
-                    : 'hover:bg-white/80 text-slate-800'
+                    ? 'bg-[#F4EFFA] shadow-xs text-[#8B63B5] border border-[#E4D7F5]'
+                    : 'hover:bg-white text-slate-800'
                 }`}
                 title="Select Guests & Rooms"
               >
                 <span>{t('who')}</span>
               </button>
 
-              {/* Search Button (Sky Blue Circle) */}
+              {/* Search Button (Purple Gradient Circle) */}
               <button
                 type="button"
                 onClick={handleNavSearchSubmit}
-                className="w-8 h-8 rounded-full bg-gradient-to-r from-[#0284C7] to-[#0369A1] hover:from-[#0369A1] hover:to-[#075985] flex items-center justify-center text-white shrink-0 ml-1 shadow-[0_2px_10px_rgba(2,132,199,0.35)] hover:scale-105 active:scale-95 transition-all cursor-pointer"
+                className="w-8 h-8 rounded-full bg-gradient-to-r from-[#8E65B8] to-[#A47FD0] hover:brightness-105 flex items-center justify-center text-white shrink-0 ml-1 shadow-md shadow-[#8E65B8]/30 hover:scale-105 active:scale-95 transition-all cursor-pointer"
                 title="Search Stays"
               >
                 <Search className="w-3.5 h-3.5 stroke-[3]" />
@@ -449,14 +444,14 @@ const Navbar = () => {
                   <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider">
                     {t('search_city_dest')}
                   </h4>
-                  <span className="text-[10px] font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded-full">
+                  <span className="text-[10px] font-bold text-[#8B63B5] bg-[#F4EFFA] px-2 py-0.5 rounded-full">
                     {t('popular_stays')}
                   </span>
                 </div>
 
                 {/* Custom City Input */}
                 <div className="relative mb-3">
-                  <MapPin className="w-4 h-4 text-rose-600 absolute left-3 top-3" />
+                  <MapPin className="w-4 h-4 text-[#8B63B5] absolute left-3 top-3" />
                   <input
                     type="text"
                     value={searchDestination}
@@ -474,19 +469,19 @@ const Navbar = () => {
                   onClick={handleNavNearMe}
                   className={`flex items-center gap-3 p-2.5 rounded-2xl cursor-pointer transition-all mb-3 border ${
                     isNavNearMeActive
-                      ? 'bg-sky-50 border-sky-300 ring-2 ring-sky-400/20 shadow-xs'
+                      ? 'bg-[#F4EFFA] border-sky-300 ring-2 ring-sky-400/20 shadow-xs'
                       : isLocatingNav
-                      ? 'bg-sky-50/70 border-sky-200 animate-pulse'
-                      : 'bg-gradient-to-r from-sky-50/80 to-teal-50/60 hover:from-sky-100/90 hover:to-teal-100/70 border-sky-100 hover:border-sky-200 shadow-xs'
+                      ? 'bg-[#F4EFFA]/70 border-[#E4D7F5] animate-pulse'
+                      : 'bg-gradient-to-r from-sky-50/80 to-teal-50/60 hover:from-sky-100/90 hover:to-teal-100/70 border-sky-100 hover:border-[#E4D7F5] shadow-xs'
                   }`}
                   title={t('use_current_location')}
                 >
                   <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
                     isNavNearMeActive
-                      ? 'bg-[#0284C7] text-white shadow-xs'
+                      ? 'bg-[#8B63B5] text-white shadow-xs'
                       : isLocatingNav
-                      ? 'bg-[#0284C7] text-white'
-                      : 'bg-white text-[#0284C7] border border-sky-200 shadow-2xs'
+                      ? 'bg-[#8B63B5] text-white'
+                      : 'bg-white text-[#8B63B5] border border-[#E4D7F5] shadow-2xs'
                   }`}>
                     {isLocatingNav ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
@@ -501,7 +496,7 @@ const Navbar = () => {
                       <h5 className="text-xs font-black text-slate-900 truncate">
                         {t('near_me')}
                       </h5>
-                      {isNavNearMeActive && <Check className="w-3.5 h-3.5 text-[#0284C7] shrink-0 stroke-[3]" />}
+                      {isNavNearMeActive && <Check className="w-3.5 h-3.5 text-[#8B63B5] shrink-0 stroke-[3]" />}
                     </div>
                     <p className="text-[10px] text-slate-500 font-medium truncate mt-0.5">
                       {isLocatingNav
@@ -514,8 +509,8 @@ const Navbar = () => {
                 </div>
 
                 {navLocationError && (
-                  <div className="mb-2 p-2 rounded-xl bg-rose-50 border border-rose-200 flex items-center gap-1.5 text-rose-700 text-[10.5px] font-semibold">
-                    <AlertCircle className="w-3.5 h-3.5 shrink-0 text-rose-500" />
+                  <div className="mb-2 p-2 rounded-xl bg-[#F4EFFA] border border-[#E4D7F5] flex items-center gap-1.5 text-[#764EA0] text-[10.5px] font-semibold">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0 text-[#8B63B5]" />
                     <span className="flex-1 truncate">{navLocationError}</span>
                     <button
                       type="button"
@@ -523,7 +518,7 @@ const Navbar = () => {
                         e.stopPropagation();
                         setNavLocationError(null);
                       }}
-                      className="text-rose-400 hover:text-rose-600"
+                      className="text-[#A47FD0] hover:text-[#8B63B5]"
                     >
                       <X className="w-3 h-3" />
                     </button>
@@ -543,7 +538,7 @@ const Navbar = () => {
                             setActiveNavSearchTab('when');
                           }}
                           className={`flex items-center gap-3 p-2.5 rounded-2xl cursor-pointer transition-all ${
-                            isSelected ? 'bg-rose-50 border border-rose-200' : 'hover:bg-slate-50 border border-transparent'
+                            isSelected ? 'bg-[#F4EFFA] border border-[#E4D7F5]' : 'hover:bg-slate-50 border border-transparent'
                           }`}
                         >
                           <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${dest.color}`}>
@@ -552,7 +547,7 @@ const Navbar = () => {
                           <div className="flex-grow min-w-0">
                             <div className="flex items-center justify-between">
                               <h5 className="text-xs font-black text-slate-900 truncate">{dest.name}, {dest.state}</h5>
-                              {isSelected && <Check className="w-4 h-4 text-rose-600 shrink-0" />}
+                              {isSelected && <Check className="w-4 h-4 text-[#8B63B5] shrink-0" />}
                             </div>
                             <p className="text-[10px] text-slate-500 font-medium truncate">{dest.desc}</p>
                           </div>
@@ -575,7 +570,7 @@ const Navbar = () => {
                   <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider">
                     Select Check-in & Check-out Dates
                   </h4>
-                  <span className="text-[10px] font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded-full">
+                  <span className="text-[10px] font-bold text-[#8B63B5] bg-[#F4EFFA] px-2 py-0.5 rounded-full">
                     Real-Time Stays
                   </span>
                 </div>
@@ -629,21 +624,21 @@ const Navbar = () => {
                     <button
                       type="button"
                       onClick={() => handleQuickPresetDays(1)}
-                      className="px-2.5 py-1 rounded-full border border-slate-200 text-[11px] font-bold text-slate-700 hover:border-rose-600 hover:text-rose-600 transition-colors"
+                      className="px-2.5 py-1 rounded-full border border-slate-200 text-[11px] font-bold text-slate-700 hover:border-rose-600 hover:text-[#8B63B5] transition-colors"
                     >
                       1 Night Stay
                     </button>
                     <button
                       type="button"
                       onClick={() => handleQuickPresetDays(2)}
-                      className="px-2.5 py-1 rounded-full border border-slate-200 text-[11px] font-bold text-slate-700 hover:border-rose-600 hover:text-rose-600 transition-colors"
+                      className="px-2.5 py-1 rounded-full border border-slate-200 text-[11px] font-bold text-slate-700 hover:border-rose-600 hover:text-[#8B63B5] transition-colors"
                     >
                       2 Nights Weekend
                     </button>
                     <button
                       type="button"
                       onClick={() => handleQuickPresetDays(7)}
-                      className="px-2.5 py-1 rounded-full border border-slate-200 text-[11px] font-bold text-slate-700 hover:border-rose-600 hover:text-rose-600 transition-colors"
+                      className="px-2.5 py-1 rounded-full border border-slate-200 text-[11px] font-bold text-slate-700 hover:border-rose-600 hover:text-[#8B63B5] transition-colors"
                     >
                       7 Nights Week
                     </button>
@@ -653,7 +648,7 @@ const Navbar = () => {
                 <button
                   type="button"
                   onClick={() => setActiveNavSearchTab('who')}
-                  className="w-full py-2.5 text-xs font-black uppercase tracking-wider bg-[#0284C7] hover:bg-[#0369A1] text-white rounded-full transition-colors shadow-[0_4px_12px_rgba(2,132,199,0.25)] cursor-pointer"
+                  className="w-full py-2.5 text-xs font-black uppercase tracking-wider bg-[#8B63B5] hover:bg-[#764EA0] text-white rounded-full transition-colors shadow-[0_4px_12px_rgba(139,99,181,0.25)] cursor-pointer"
                 >
                   Continue to Guests & Rooms
                 </button>
@@ -745,7 +740,7 @@ const Navbar = () => {
                 <button
                   type="button"
                   onClick={handleNavSearchSubmit}
-                  className="w-full py-2.5 text-xs font-black uppercase tracking-wider bg-[#0284C7] hover:bg-[#0369A1] text-white rounded-full transition-colors shadow-[0_4px_12px_rgba(2,132,199,0.25)] flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="w-full py-2.5 text-xs font-black uppercase tracking-wider bg-[#8B63B5] hover:bg-[#764EA0] text-white rounded-full transition-colors shadow-[0_4px_12px_rgba(139,99,181,0.25)] flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Search className="w-4 h-4 stroke-[3]" /> Search Available Stays
                 </button>
@@ -760,7 +755,7 @@ const Navbar = () => {
             {!user && (
               <Link
                 to="/become-host"
-                className="px-3.5 py-1.5 rounded-full text-slate-800 hover:text-rose-600 hover:bg-slate-100/60 transition-all font-extrabold text-xs tracking-tight cursor-pointer"
+                className="px-3.5 py-1.5 rounded-full text-slate-800 hover:text-[#8B63B5] hover:bg-slate-100/60 transition-all font-extrabold text-xs tracking-tight cursor-pointer"
               >
                 {t('become_host')}
               </Link>
@@ -825,36 +820,36 @@ const Navbar = () => {
                         <Link
                           to="/profile"
                           onClick={() => setMenuDropdownOpen(false)}
-                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer"
+                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-[#F4EFFA] hover:text-[#8B63B5] transition-colors cursor-pointer"
                         >
-                          <User className="w-4 h-4 text-rose-600 shrink-0" />
+                          <User className="w-4 h-4 text-[#8B63B5] shrink-0" />
                           <span>{t('manage_profile')}</span>
                         </Link>
 
                         <Link
                           to="/my-bookings"
                           onClick={() => setMenuDropdownOpen(false)}
-                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer"
+                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-[#F4EFFA] hover:text-[#8B63B5] transition-colors cursor-pointer"
                         >
-                          <CalendarCheck className="w-4 h-4 text-rose-600 shrink-0" />
+                          <CalendarCheck className="w-4 h-4 text-[#8B63B5] shrink-0" />
                           <span>{t('my_bookings')}</span>
                         </Link>
 
                         <Link
                           to="/wishlist"
                           onClick={() => setMenuDropdownOpen(false)}
-                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer"
+                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-[#F4EFFA] hover:text-[#8B63B5] transition-colors cursor-pointer"
                         >
-                          <Heart className="w-4 h-4 text-rose-600 shrink-0" />
+                          <Heart className="w-4 h-4 text-[#8B63B5] shrink-0" />
                           <span>{t('my_wishlist')}</span>
                         </Link>
 
                         <Link
                           to="/trips"
                           onClick={() => setMenuDropdownOpen(false)}
-                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-sky-50 hover:text-[#0284C7] transition-colors cursor-pointer"
+                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-[#F4EFFA] hover:text-[#8B63B5] transition-colors cursor-pointer"
                         >
-                          <Compass className="w-4 h-4 text-[#0284C7] shrink-0" />
+                          <Compass className="w-4 h-4 text-[#8B63B5] shrink-0" />
                           <span>{t('trips', 'Trips')}</span>
                         </Link>
 
@@ -866,10 +861,10 @@ const Navbar = () => {
                             setMenuDropdownOpen(false);
                             setLangModalOpen(true);
                           }}
-                          className="w-full flex items-center justify-start !justify-start gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer text-left"
+                          className="w-full flex items-center justify-start !justify-start gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-[#F4EFFA] hover:text-[#8B63B5] transition-colors cursor-pointer text-left"
                           style={{ justifyContent: 'flex-start' }}
                         >
-                          <Globe className="w-4 h-4 text-rose-600 shrink-0" />
+                          <Globe className="w-4 h-4 text-[#8B63B5] shrink-0" />
                           <span>{t('language', 'Language')}</span>
                           <span className="text-slate-400 font-medium ml-1.5">{currentLangObj.name}</span>
                         </button>
@@ -882,9 +877,9 @@ const Navbar = () => {
                         <Link
                           to="/become-host"
                           onClick={() => setMenuDropdownOpen(false)}
-                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer"
+                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-[#F4EFFA] hover:text-[#8B63B5] transition-colors cursor-pointer"
                         >
-                          <Building2 className="w-4 h-4 text-rose-600 shrink-0" />
+                          <Building2 className="w-4 h-4 text-[#8B63B5] shrink-0" />
                           <span>{t('become_host')}</span>
                         </Link>
                       )}
@@ -894,7 +889,7 @@ const Navbar = () => {
                         <Link
                           to="/owner/dashboard"
                           onClick={() => setMenuDropdownOpen(false)}
-                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-sky-700 hover:bg-sky-50 transition-colors cursor-pointer"
+                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-sky-700 hover:bg-[#F4EFFA] transition-colors cursor-pointer"
                         >
                           <Building2 className="w-4 h-4 text-sky-600 shrink-0" />
                           <span>{t('owner_portal')}</span>
@@ -912,7 +907,7 @@ const Navbar = () => {
                         </Link>
                       )}
 
-                      {(user.role === 'ADMIN' || user.role === 'SUPER_ADMIN' || user.is_superuser) && (
+                      {isAdminPortalAllowed() && (user.role === 'ADMIN' || user.role === 'SUPER_ADMIN' || user.is_superuser) && (
                         <Link
                           to="/admin/dashboard"
                           onClick={() => setMenuDropdownOpen(false)}
@@ -955,7 +950,7 @@ const Navbar = () => {
                           setMenuDropdownOpen(false);
                           handleLogout();
                         }}
-                        className="w-full flex items-center justify-start !justify-start gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer text-left"
+                        className="w-full flex items-center justify-start !justify-start gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-[#8B63B5] hover:bg-[#F4EFFA] transition-colors cursor-pointer text-left"
                         style={{ justifyContent: 'flex-start' }}
                       >
                         <LogOut className="w-4 h-4 shrink-0" />
@@ -973,26 +968,26 @@ const Navbar = () => {
                         <Link
                           to="/login"
                           onClick={() => setMenuDropdownOpen(false)}
-                          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-800 hover:bg-rose-50 hover:text-rose-600 transition-colors"
+                          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-800 hover:bg-[#F4EFFA] hover:text-[#8B63B5] transition-colors"
                         >
-                          <User className="w-4 h-4 text-rose-600 shrink-0" />
+                          <User className="w-4 h-4 text-[#8B63B5] shrink-0" />
                           <span>{t('sign_in')}</span>
                         </Link>
                         <Link
                           to="/register"
                           onClick={() => setMenuDropdownOpen(false)}
-                          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-800 hover:bg-rose-50 hover:text-rose-600 transition-colors"
+                          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-800 hover:bg-[#F4EFFA] hover:text-[#8B63B5] transition-colors"
                         >
-                          <Sparkles className="w-4 h-4 text-rose-600 shrink-0" />
+                          <Sparkles className="w-4 h-4 text-[#8B63B5] shrink-0" />
                           <span>{t('register')}</span>
                         </Link>
 
                         <Link
                           to="/trips"
                           onClick={() => setMenuDropdownOpen(false)}
-                          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-800 hover:bg-sky-50 hover:text-[#0284C7] transition-colors"
+                          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-800 hover:bg-[#F4EFFA] hover:text-[#8B63B5] transition-colors"
                         >
-                          <Compass className="w-4 h-4 text-[#0284C7] shrink-0" />
+                          <Compass className="w-4 h-4 text-[#8B63B5] shrink-0" />
                           <span>{t('trips', 'Trips')}</span>
                         </Link>
 
@@ -1004,10 +999,10 @@ const Navbar = () => {
                             setMenuDropdownOpen(false);
                             setLangModalOpen(true);
                           }}
-                          className="w-full flex items-center justify-start !justify-start gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-800 hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer text-left"
+                          className="w-full flex items-center justify-start !justify-start gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-800 hover:bg-[#F4EFFA] hover:text-[#8B63B5] transition-colors cursor-pointer text-left"
                           style={{ justifyContent: 'flex-start' }}
                         >
-                          <Globe className="w-4 h-4 text-rose-600 shrink-0" />
+                          <Globe className="w-4 h-4 text-[#8B63B5] shrink-0" />
                           <span>{t('language', 'Language')}</span>
                           <span className="text-slate-400 font-medium ml-1.5">{currentLangObj.name}</span>
                         </button>
@@ -1019,9 +1014,9 @@ const Navbar = () => {
                       <Link
                         to="/become-host"
                         onClick={() => setMenuDropdownOpen(false)}
-                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer"
+                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-[#F4EFFA] hover:text-[#8B63B5] transition-colors cursor-pointer"
                       >
-                        <Building2 className="w-4 h-4 text-rose-600 shrink-0" />
+                        <Building2 className="w-4 h-4 text-[#8B63B5] shrink-0" />
                         <span>{t('become_host')}</span>
                       </Link>
 
@@ -1097,7 +1092,7 @@ const Navbar = () => {
             <Link
               to={user && (isHotelOwner || isAdmin) ? "/owner/hotels/new" : "/become-host"}
               onClick={() => setMenuOpen(false)}
-              className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-semibold text-rose-600 hover:bg-rose-50 transition-colors"
+              className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-semibold text-[#8B63B5] hover:bg-[#F4EFFA] transition-colors"
             >
               <span>Become a Host (List Property)</span>
             </Link>
@@ -1138,7 +1133,7 @@ const Navbar = () => {
                   onClick={() => setMenuOpen(false)}
                   className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-teal-50 hover:text-teal-600"
                 >
-                  <Heart className="w-4 h-4 text-rose-600" />
+                  <Heart className="w-4 h-4 text-[#8B63B5]" />
                   <span>{t('my_wishlist')}</span>
                 </Link>
                 <Link
@@ -1170,7 +1165,7 @@ const Navbar = () => {
                     {t('owner_portal')}
                   </Link>
                 )}
-                {isAdmin && (
+                {isAdminPortalAllowed() && isAdmin && (
                   <Link
                     to="/admin/dashboard"
                     onClick={() => setMenuOpen(false)}
@@ -1184,7 +1179,7 @@ const Navbar = () => {
                     handleLogout();
                     setMenuOpen(false);
                   }}
-                  className="w-full text-left px-3 py-2 text-sm text-rose-600 font-bold"
+                  className="w-full text-left px-3 py-2 text-sm text-[#8B63B5] font-bold"
                 >
                   {t('sign_out')}
                 </button>
@@ -1291,7 +1286,7 @@ const Navbar = () => {
                             <span className={`text-xs font-extrabold ${isSelected ? 'text-white' : 'text-slate-900'}`}>
                               {lang.name}
                             </span>
-                            {isSelected && <Check className="w-4 h-4 text-rose-400" />}
+                            {isSelected && <Check className="w-4 h-4 text-[#A47FD0]" />}
                           </div>
                           <p className={`text-[11px] font-medium mt-0.5 ${isSelected ? 'text-slate-300' : 'text-slate-500'}`}>
                             {lang.native} • {lang.region}
@@ -1326,7 +1321,7 @@ const Navbar = () => {
                             <span className={`text-xs font-extrabold ${isSelected ? 'text-white' : 'text-slate-900'}`}>
                               {curr.name}
                             </span>
-                            {isSelected && <Check className="w-4 h-4 text-rose-400" />}
+                            {isSelected && <Check className="w-4 h-4 text-[#A47FD0]" />}
                           </div>
                           <p className={`text-[11px] font-mono mt-0.5 ${isSelected ? 'text-slate-300' : 'text-slate-500'}`}>
                             {curr.code} – {curr.symbol}

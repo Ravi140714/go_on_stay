@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { cleanTemporaryUrlParams } from '../utils/urlManager';
 import {
@@ -92,7 +92,7 @@ export const resolveBookingCancellationState = (b) => {
     return {
       status: 'REFUND_FAILED',
       label: 'REFUND_FAILED',
-      color: 'bg-rose-50 text-rose-800 border-rose-300',
+      color: 'bg-[#F4EFFA] text-rose-800 border-rose-300',
       isFailed: true
     };
   }
@@ -122,7 +122,7 @@ export const resolveBookingCancellationState = (b) => {
     return {
       status: 'CANCELLED',
       label: 'CANCELLED',
-      color: 'bg-rose-50 text-rose-800 border-rose-300',
+      color: 'bg-[#F4EFFA] text-rose-800 border-rose-300',
       isCancelled: true,
       isPendingRefund: pStatus === 'REFUND_PENDING' || !rStatus
     };
@@ -619,7 +619,7 @@ const MyBookings = () => {
             <button
               type="button"
               onClick={() => setSearchBookingId('')}
-              className="text-xs font-black text-rose-600 hover:text-rose-800 underline cursor-pointer ml-3 whitespace-nowrap"
+              className="text-xs font-black text-[#8B63B5] hover:text-rose-800 underline cursor-pointer ml-3 whitespace-nowrap"
             >
               Show All Bookings
             </button>
@@ -634,7 +634,7 @@ const MyBookings = () => {
               onClick={() => setActiveTab(tab)}
               className={`px-4 py-2 rounded-full text-xs font-black transition-all uppercase tracking-wider cursor-pointer ${
                 activeTab === tab
-                  ? 'bg-[#0284C7] text-white shadow-[0_4px_12px_rgba(2,132,199,0.25)]'
+                  ? 'bg-[#8B63B5] text-white shadow-[0_4px_12px_rgba(2,132,199,0.25)]'
                   : 'bg-white border border-[#E2E8F0] text-[#475569] hover:text-[#0F172A] hover:bg-[#F8FAFC]'
               }`}
             >
@@ -712,8 +712,8 @@ const MyBookings = () => {
 
                           if (state.isFailed) {
                             return (
-                              <span className="badge bg-rose-50 text-rose-800 border border-rose-300 font-black inline-flex items-center gap-1">
-                                <AlertTriangle className="w-3 h-3 text-rose-600" /> REFUND_FAILED
+                              <span className="badge bg-[#F4EFFA] text-rose-800 border border-rose-300 font-black inline-flex items-center gap-1">
+                                <AlertTriangle className="w-3 h-3 text-[#8B63B5]" /> REFUND_FAILED
                               </span>
                             );
                           }
@@ -728,8 +728,8 @@ const MyBookings = () => {
 
                           if (state.isCancelled) {
                             return (
-                              <span className="badge bg-rose-50 text-rose-800 border border-rose-300 font-black inline-flex items-center gap-1">
-                                <RotateCcw className="w-3 h-3 text-rose-600" /> CANCELLED
+                              <span className="badge bg-[#F4EFFA] text-rose-800 border border-rose-300 font-black inline-flex items-center gap-1">
+                                <RotateCcw className="w-3 h-3 text-[#8B63B5]" /> CANCELLED
                               </span>
                             );
                           }
@@ -782,19 +782,19 @@ const MyBookings = () => {
                           state.isRefunded
                             ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
                             : state.isFailed
-                            ? 'bg-rose-50 border-rose-200 text-rose-950'
+                            ? 'bg-[#F4EFFA] border-[#E4D7F5] text-rose-950'
                             : state.isProcessing
                             ? 'bg-purple-50 border-purple-200 text-purple-950'
                             : 'bg-amber-50/80 border-amber-200 text-amber-950'
                         }`}>
                           <div className="flex items-center justify-between font-black flex-wrap gap-2">
                             <span className="flex items-center gap-1.5">
-                              <RotateCcw className={`w-3.5 h-3.5 ${state.isRefunded ? 'text-emerald-700' : state.isFailed ? 'text-rose-600' : 'text-amber-600'}`} />
+                              <RotateCcw className={`w-3.5 h-3.5 ${state.isRefunded ? 'text-emerald-700' : state.isFailed ? 'text-[#8B63B5]' : 'text-amber-600'}`} />
                               Cancellation Workflow Status:
                             </span>
                             <span className={`px-2.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider ${
                               state.isRefunded ? 'bg-emerald-100 text-emerald-900 border border-emerald-300' :
-                              state.isFailed ? 'bg-rose-100 text-rose-900 border border-rose-300' :
+                              state.isFailed ? 'bg-[#EAE0F6] text-rose-900 border border-rose-300' :
                               state.isProcessing ? 'bg-purple-100 text-purple-900 border border-purple-300' :
                               'bg-amber-100 text-amber-900 border border-amber-300'
                             }`}>
@@ -807,7 +807,7 @@ const MyBookings = () => {
 
                           <div className="flex flex-wrap gap-x-6 gap-y-1 font-semibold text-slate-700 text-[11px] pt-1.5 border-t border-slate-200/60">
                             <span>Total Paid: <strong className="text-slate-900">₹{b.total_amount}</strong></span>
-                            <span>Cancellation Fee ({b.cancellation_fee_percentage || 0}%): <strong className="text-rose-600">₹{b.cancellation_charge || '0.00'}</strong></span>
+                            <span>Cancellation Fee ({b.cancellation_fee_percentage || 0}%): <strong className="text-slate-900">₹{b.cancellation_charge || '0.00'}</strong></span>
                             <span>Refundable: <strong className="text-emerald-700 font-black">₹{b.refundable_amount || b.refund_amount || b.total_amount || '0.00'}</strong></span>
                           </div>
 
@@ -864,12 +864,12 @@ const MyBookings = () => {
 
                           {/* Refund Failed Status Banner */}
                           {state.isFailed && (
-                            <div className="p-2.5 rounded-xl bg-rose-100/70 border border-rose-300 text-rose-950 text-[11px] flex items-center justify-between font-bold flex-wrap gap-2">
+                            <div className="p-2.5 rounded-xl bg-[#EAE0F6]/70 border border-rose-300 text-rose-950 text-[11px] flex items-center justify-between font-bold flex-wrap gap-2">
                               <span className="flex items-center gap-1.5">
-                                <AlertTriangle className="w-4 h-4 text-rose-700 shrink-0" />
+                                <AlertTriangle className="w-4 h-4 text-[#764EA0] shrink-0" />
                                 ⚠️ Refund processing encountered a payment gateway error. Super Admin has been notified to retry the transaction.
                               </span>
-                              <span className="text-[10px] font-mono text-rose-800 bg-white/80 px-2 py-0.5 rounded border border-rose-200 font-extrabold">
+                              <span className="text-[10px] font-mono text-rose-800 bg-white/80 px-2 py-0.5 rounded border border-[#E4D7F5] font-extrabold">
                                 Status: FAILED
                               </span>
                             </div>
@@ -1052,7 +1052,7 @@ const MyBookings = () => {
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600">
+                <div className="w-10 h-10 rounded-2xl bg-[#F4EFFA] border border-[#E4D7F5] flex items-center justify-center text-[#8B63B5]">
                   <AlertTriangle className="w-5 h-5" />
                 </div>
                 <div>
@@ -1127,7 +1127,7 @@ const MyBookings = () => {
                           )}
                         </div>
                         <div className="text-right">
-                          <span className="font-extrabold text-rose-600 mr-2">Fee: {slab.cancellation_charge_percentage ?? slab.charge_percentage ?? 0}%</span>
+                          <span className="font-extrabold text-[#8B63B5] mr-2">Fee: {slab.cancellation_charge_percentage ?? slab.charge_percentage ?? 0}%</span>
                           <span className="font-black text-emerald-700">Refund: {slab.refund_percentage}%</span>
                         </div>
                       </div>
@@ -1172,7 +1172,7 @@ const MyBookings = () => {
                     value={cancelReason}
                     onChange={(e) => setCancelReason(e.target.value)}
                     placeholder="e.g. Change in travel plans, flight delayed..."
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold outline-none focus:border-rose-500 focus:bg-white transition-all"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold outline-none focus:border-[#8B63B5] focus:bg-white transition-all"
                   />
                 </div>
               </div>
@@ -1329,7 +1329,7 @@ const MyBookings = () => {
                         setSelectedBookingForDetails(null);
                         handleOpenCancelModal(b);
                       }}
-                      className="px-4 py-2 rounded-full border border-rose-200 text-rose-600 font-extrabold hover:bg-rose-50 transition-colors cursor-pointer"
+                      className="px-4 py-2 rounded-full border border-[#E4D7F5] text-[#8B63B5] font-extrabold hover:bg-[#F4EFFA] transition-colors cursor-pointer"
                     >
                       Cancel Stay
                     </button>

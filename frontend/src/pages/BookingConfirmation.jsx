@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import { cleanTemporaryUrlParams } from '../utils/urlManager';
 import {
@@ -212,7 +212,7 @@ const BookingConfirmation = () => {
                 G
               </div>
               <div>
-                <h2 className="text-2xl font-black text-slate-900 tracking-tight">Go<span className="text-rose-500">On</span>Stay</h2>
+                <h2 className="text-2xl font-black text-slate-900 tracking-tight">Go<span className="text-[#8B63B5]">On</span>Stay</h2>
                 <p className="text-[11px] text-slate-500 uppercase tracking-widest font-extrabold">Official Stay Reservation & Tax Invoice</p>
               </div>
             </div>
@@ -236,7 +236,7 @@ const BookingConfirmation = () => {
 
             <div>
               <span className="text-slate-400 block text-[10px] uppercase font-extrabold">Payment Status</span>
-              <span className={`font-black text-sm uppercase ${booking.payment_status === 'REFUNDED' ? 'text-rose-600' : 'text-emerald-700'}`}>
+              <span className={`font-black text-sm uppercase ${booking.payment_status === 'REFUNDED' ? 'text-[#8B63B5]' : 'text-emerald-700'}`}>
                 {booking.payment_status} {booking.payment_status === 'REFUNDED' ? '(REFUNDED)' : '(PAID)'}
               </span>
             </div>
@@ -279,7 +279,7 @@ const BookingConfirmation = () => {
 
               <div className="flex flex-wrap gap-x-6 gap-y-1 font-semibold text-slate-700 text-[11px] pt-1.5 border-t border-slate-200/60">
                 <span>Total Paid: <strong className="text-slate-900">₹{booking.total_amount}</strong></span>
-                <span>Cancellation Fee ({booking.cancellation_fee_percentage || 0}%): <strong className="text-rose-600">₹{booking.cancellation_charge || '0.00'}</strong></span>
+                <span>Cancellation Fee ({booking.cancellation_fee_percentage || 0}%): <strong className="text-[#8B63B5]">₹{booking.cancellation_charge || '0.00'}</strong></span>
                 <span>Refundable: <strong className="text-emerald-700 font-black">₹{booking.refundable_amount || booking.total_amount}</strong></span>
               </div>
 
@@ -481,8 +481,8 @@ const BookingConfirmation = () => {
 
           {/* Official Footer / Security Certificate */}
           <div className="pt-4 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between text-[11px] text-slate-500 font-semibold gap-3">
-            <div className="flex items-center gap-1.5 text-rose-700 font-bold">
-              <ShieldCheck className="w-4 h-4 text-rose-600" />
+            <div className="flex items-center gap-1.5 text-[#764EA0] font-bold">
+              <ShieldCheck className="w-4 h-4 text-[#8B63B5]" />
               Verified 256-Bit Encrypted Payment Certificate • GoOnStay Official Invoice
             </div>
             <div>

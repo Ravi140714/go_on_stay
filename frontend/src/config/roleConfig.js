@@ -31,10 +31,25 @@ export const hasRole = (user, allowedRoles = []) => {
   });
 };
 
+export const isAdminPortalAllowed = () => {
+  if (typeof window === 'undefined') return false;
+  return window.location.port === '5174';
+};
+
+export const isAdminAccount = (user) => {
+  if (!user) return false;
+  const roleUpper = (user.role || '').toUpperCase();
+  if (ADMIN_ROLES.includes(roleUpper)) return true;
+  if (!roleUpper) {
+    return Boolean(user.is_superuser) || Boolean(user.is_staff);
+  }
+  return false;
+};
+
 export const getDefaultDashboardRoute = (user) => {
   if (!user) return '/login';
   const role = (user.role || '').toUpperCase();
-  if (user.is_superuser || ADMIN_ROLES.includes(role)) {
+  if ((user.is_superuser || ADMIN_ROLES.includes(role)) && isAdminPortalAllowed()) {
     return '/admin/dashboard';
   }
   if (OWNER_ROLES.includes(role)) {
