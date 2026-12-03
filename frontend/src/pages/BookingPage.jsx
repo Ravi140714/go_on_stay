@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useLocation, useNavigate } from 'react-router-dom';
 import { cleanTemporaryUrlParams } from '../utils/urlManager';
 import {
@@ -505,7 +505,7 @@ const BookingPage = () => {
                 <Utensils className="w-5 h-5 text-teal-600" /> {t('select_meal_plan')}
               </h2>
 
-              <div role="radiogroup" aria-label={t('select_meal_plan') || 'Meal Plan Options'} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div role="radiogroup" aria-label={t('select_meal_plan') || 'Meal Plan Options'} className="grid grid-cols-2 gap-2.5 sm:gap-3">
                 
                 {/* Room Only */}
                 <div
@@ -519,17 +519,17 @@ const BookingPage = () => {
                       setSelectedMealPlan('ROOM_ONLY');
                     }
                   }}
-                  className={`p-4 rounded-2xl border-2 cursor-pointer transition-all ${
+                  className={`p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border-2 cursor-pointer transition-all overflow-hidden ${
                     selectedMealPlan === 'ROOM_ONLY'
                       ? 'border-teal-600 bg-teal-50/50 ring-2 ring-teal-600/20'
                       : 'border-slate-200 bg-white hover:border-slate-300'
                   }`}
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-black text-slate-900">{t('room_only')}</span>
-                    <span className="text-xs font-bold text-slate-500">{t('standard_tariff')}</span>
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-xs sm:text-sm font-black text-slate-900 truncate">{t('room_only')}</span>
+                    <span className="hidden sm:inline text-xs font-bold text-slate-500 shrink-0">{t('standard_tariff')}</span>
                   </div>
-                  <p className="text-xs text-slate-500 mt-1">{t('room_only_desc')}</p>
+                  <p className="text-[11px] sm:text-xs text-slate-500 mt-1 line-clamp-2">{t('room_only_desc')}</p>
                   <div className="mt-2 text-xs font-black text-teal-600">₹0 / {t('night')}</div>
                 </div>
 

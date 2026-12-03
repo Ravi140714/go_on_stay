@@ -146,76 +146,76 @@ const OwnerOverviewBento = ({
   return (
     <div className="space-y-6">
       {/* Row 1: 4 Pastel KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-5">
         <button
           type="button"
           onClick={() => onSelectTab?.('PROPERTIES')}
-          className="text-left bg-[#C8B6E2] hover:brightness-[0.98] rounded-2xl p-5 flex items-center justify-between shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer hover:-translate-y-0.5"
+          className="text-left bg-[#C8B6E2] hover:brightness-[0.98] rounded-2xl p-3.5 sm:p-5 flex items-center justify-between gap-2 shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer hover:-translate-y-0.5 overflow-hidden"
         >
-          <div>
-            <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+          <div className="min-w-0 flex-1">
+            <h3 className="text-xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
               {hotels.length}
             </h3>
-            <p className="text-xs font-semibold text-slate-700 mt-1">
-              Listed Properties ({approvedHotelsCount} Live)
+            <p className="text-[11px] sm:text-xs font-semibold text-slate-700 mt-1 leading-snug">
+              Listed Properties
             </p>
           </div>
-          <div className="w-11 h-11 rounded-xl bg-white/50 flex items-center justify-center text-[#8B63B5]">
-            <Building2 className="w-5 h-5" />
+          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-white/50 flex items-center justify-center text-[#8B63B5] shrink-0">
+            <Building2 className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
         </button>
 
         <button
           type="button"
           onClick={() => onSelectTab?.('ROOM_OCCUPANCY')}
-          className="text-left bg-[#9CE8C0] hover:brightness-[0.98] rounded-2xl p-5 flex items-center justify-between shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer hover:-translate-y-0.5"
+          className="text-left bg-[#9CE8C0] hover:brightness-[0.98] rounded-2xl p-3.5 sm:p-5 flex items-center justify-between gap-2 shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer hover:-translate-y-0.5 overflow-hidden"
         >
-          <div>
-            <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+          <div className="min-w-0 flex-1">
+            <h3 className="text-xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
               {totalRooms}
             </h3>
-            <p className="text-xs font-semibold text-slate-700 mt-1">
+            <p className="text-[11px] sm:text-xs font-semibold text-slate-700 mt-1 leading-snug">
               Room Categories
             </p>
           </div>
-          <div className="w-11 h-11 rounded-xl bg-white/50 flex items-center justify-center text-emerald-700">
-            <BedDouble className="w-5 h-5" />
+          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-white/50 flex items-center justify-center text-emerald-700 shrink-0">
+            <BedDouble className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
         </button>
 
         <button
           type="button"
           onClick={() => onSelectTab?.('BOOKED_ROOMS')}
-          className="text-left bg-[#FAD6A5] hover:brightness-[0.98] rounded-2xl p-5 flex items-center justify-between shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer hover:-translate-y-0.5"
+          className="text-left bg-[#FAD6A5] hover:brightness-[0.98] rounded-2xl p-3.5 sm:p-5 flex items-center justify-between gap-2 shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer hover:-translate-y-0.5 overflow-hidden"
         >
-          <div>
-            <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+          <div className="min-w-0 flex-1">
+            <h3 className="text-xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
               {bookings.length}
             </h3>
-            <p className="text-xs font-semibold text-slate-700 mt-1">
-              Reservations ({confirmedBookings.length} Confirmed)
+            <p className="text-[11px] sm:text-xs font-semibold text-slate-700 mt-1 leading-snug">
+              Reservations
             </p>
           </div>
-          <div className="w-11 h-11 rounded-xl bg-white/50 flex items-center justify-center text-indigo-700">
-            <CalendarCheck className="w-5 h-5" />
+          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-white/50 flex items-center justify-center text-indigo-700 shrink-0">
+            <CalendarCheck className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
         </button>
 
         <button
           type="button"
           onClick={() => onSelectTab?.('SETTLEMENTS')}
-          className="text-left bg-[#FADBD8] hover:brightness-[0.98] rounded-2xl p-5 flex items-center justify-between shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer hover:-translate-y-0.5"
+          className="text-left bg-[#FADBD8] hover:brightness-[0.98] rounded-2xl p-3.5 sm:p-5 flex items-center justify-between gap-2 shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer hover:-translate-y-0.5 overflow-hidden"
         >
-          <div>
-            <h3 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
+          <div className="min-w-0 flex-1">
+            <h3 className="text-lg sm:text-2xl font-extrabold text-slate-900 tracking-tight truncate">
               ₹{Number(netEarnings || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
             </h3>
-            <p className="text-xs font-semibold text-slate-700 mt-1">
+            <p className="text-[11px] sm:text-xs font-semibold text-slate-700 mt-1 leading-snug">
               Net Host Earnings
             </p>
           </div>
-          <div className="w-11 h-11 rounded-xl bg-white/50 flex items-center justify-center text-amber-700">
-            <Wallet className="w-5 h-5" />
+          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-white/50 flex items-center justify-center text-amber-700 shrink-0">
+            <Wallet className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
         </button>
       </div>
@@ -223,7 +223,7 @@ const OwnerOverviewBento = ({
       {/* Row 2: Left Ring + Breakdown | Right Reservation Statistic Curve */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div className="lg:col-span-4 space-y-5">
-          <div className="bg-white rounded-2xl p-6 border border-slate-100 shadow-xs flex flex-col items-center justify-center text-center">
+          <div className="bg-white rounded-2xl p-4 sm:p-6 border border-slate-100 shadow-xs flex flex-col items-center justify-center text-center">
             <div className="relative w-24 h-24 flex items-center justify-center">
               <svg className="w-24 h-24 -rotate-90" viewBox="0 0 88 88">
                 <circle cx="44" cy="44" r="36" fill="none" stroke="#F4EFFA" strokeWidth="8" />
@@ -293,7 +293,7 @@ const OwnerOverviewBento = ({
         </div>
 
         {/* Right: Reservation Statistic Area Chart */}
-        <div className="lg:col-span-8 bg-white rounded-2xl p-6 border border-slate-100 shadow-xs flex flex-col justify-between">
+        <div className="lg:col-span-8 bg-white rounded-2xl p-4 sm:p-6 border border-slate-100 shadow-xs flex flex-col justify-between">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <h3 className="text-base font-bold text-slate-900">Reservation Statistic</h3>
@@ -322,7 +322,7 @@ const OwnerOverviewBento = ({
           </div>
 
           <div className="relative mt-4">
-            <svg viewBox={`0 0 ${chartGeom.width} ${chartGeom.height}`} className="w-full h-52 overflow-visible">
+            <svg viewBox={`0 0 ${chartGeom.width} ${chartGeom.height}`} className="w-full h-44 sm:h-52 overflow-visible">
               <defs>
                 <linearGradient id="ownerPurpleGrad" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="#8B63B5" stopOpacity="0.28" />
@@ -486,7 +486,7 @@ const OwnerOverviewBento = ({
         </div>
 
         <div className="lg:col-span-7 space-y-5">
-          <div className="bg-white rounded-2xl p-6 border border-slate-100 shadow-xs grid grid-cols-1 sm:grid-cols-2 gap-6">
+          <div className="bg-white rounded-2xl p-4 sm:p-6 border border-slate-100 shadow-xs grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
             <div className="flex items-center gap-4">
               <div className="relative w-20 h-20 flex items-center justify-center shrink-0">
                 <svg className="w-20 h-20 -rotate-90" viewBox="0 0 88 88">
@@ -534,7 +534,7 @@ const OwnerOverviewBento = ({
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl p-6 border border-slate-100 shadow-xs space-y-4">
+          <div className="bg-white rounded-2xl p-4 sm:p-6 border border-slate-100 shadow-xs space-y-4">
             <div className="flex items-center justify-between">
               <h4 className="text-sm font-bold text-slate-900">Your Properties & Guest Feedback</h4>
               <button

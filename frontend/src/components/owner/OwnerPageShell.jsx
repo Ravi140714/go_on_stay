@@ -97,10 +97,10 @@ const OwnerPageShell = ({
         setMobileOpen={setMobileOpen}
       />
 
-      <div className="flex-1 min-w-0 min-h-screen flex flex-col py-5 px-4 sm:px-6 lg:px-7 gap-5">
+      <div className="flex-1 min-w-0 min-h-screen flex flex-col py-3 sm:py-5 px-3.5 sm:px-6 lg:px-7 gap-3.5 sm:gap-5">
         {/* Topbar */}
-        <div className="bg-white border border-slate-100 px-4 sm:px-6 py-3.5 rounded-2xl shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="bg-white border border-slate-100 px-3 sm:px-6 py-2.5 sm:py-3.5 rounded-2xl shadow-xs flex flex-row items-center justify-between gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             <button
               type="button"
               onClick={() => navigate(backTo)}
@@ -112,7 +112,7 @@ const OwnerPageShell = ({
             </button>
             <div className="min-w-0">
               {breadcrumb.length > 0 && (
-                <div className="flex items-center gap-1 text-[11px] font-semibold text-slate-400 mb-0.5 flex-wrap">
+                <div className="hidden sm:flex items-center gap-1 text-[11px] font-semibold text-slate-400 mb-0.5 flex-wrap">
                   {breadcrumb.map((item, idx) => (
                     <React.Fragment key={item.label}>
                       {idx > 0 && <ChevronRight className="w-3 h-3 text-slate-300" />}
@@ -131,11 +131,11 @@ const OwnerPageShell = ({
                   ))}
                 </div>
               )}
-              <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">
+              <h1 className="text-sm sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">
                 {title}
               </h1>
               {subtitle && (
-                <p className="text-xs text-slate-500 truncate">{subtitle}</p>
+                <p className="hidden sm:block text-xs text-slate-500 truncate">{subtitle}</p>
               )}
             </div>
           </div>

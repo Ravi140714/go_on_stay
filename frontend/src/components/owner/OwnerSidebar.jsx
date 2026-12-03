@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   ChevronDown, ChevronRight, PanelLeftClose, LogOut, X, LayoutDashboard
 } from 'lucide-react';
@@ -27,6 +27,15 @@ const OwnerSidebar = ({
     }
   });
   const [expandedGroups, setExpandedGroups] = useState({});
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [mobileOpen]);
 
   const toggleCollapse = () => {
     setIsCollapsed((prev) => {
@@ -319,7 +328,7 @@ const OwnerSidebar = ({
             className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs"
             onClick={() => setMobileOpen && setMobileOpen(false)}
           />
-          <aside className="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] bg-white border-r border-slate-100 flex flex-col shadow-2xl font-sans select-none">
+          <aside className="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] bg-white border-r border-slate-100 flex flex-col shadow-2xl font-sans select-none rounded-r-2xl overflow-hidden">
             {renderContent(true)}
           </aside>
         </div>

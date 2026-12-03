@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import L from '../utils/leafletPatch';
 import 'leaflet/dist/leaflet.css';
@@ -95,7 +95,8 @@ const HotelMapView = ({
             };
 
             if (autoSearchOnMove) {
-              if (typeof onBoundsChange === 'function') {
+              const size = mapInstanceRef.current.getSize();
+              if (size && size.x > 0 && size.y > 0 && typeof onBoundsChange === 'function') {
                 onBoundsChange(boundsData);
               }
               setHasMovedSinceLastSearch(false);
@@ -126,7 +127,8 @@ const HotelMapView = ({
                 east: b.getEast(),
                 west: b.getWest(),
                 center: [c.lat, c.lng],
-                zoom: mapInstanceRef.current.getZoom()
+                zoom: mapInstanceRef.current.getZoom(),
+                isProgrammatic: true
               });
             }
           } catch (e) {

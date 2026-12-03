@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import { cleanTemporaryUrlParams } from '../utils/urlManager';
 import {
@@ -402,7 +402,7 @@ const BookingConfirmation = () => {
               Itemized Payment & Tax Breakdown (भुगतान विवरण)
             </span>
 
-            <div className="border border-slate-200 rounded-2xl overflow-hidden text-xs">
+            <div className="border border-slate-200 rounded-2xl overflow-x-auto text-xs">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-slate-100 border-b border-slate-200 text-slate-700 font-extrabold uppercase text-[10px]">

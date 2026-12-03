@@ -327,8 +327,14 @@ const HotelSearch = () => {
     }
   };
 
-  // Sync search input when router state changes
+  const isFirstLocationSyncRef = useRef(true);
+
+  // Sync search input when router state changes (skip initial mount)
   useEffect(() => {
+    if (isFirstLocationSyncRef.current) {
+      isFirstLocationSyncRef.current = false;
+      return;
+    }
     if (incomingState.city || incomingState.destination) {
       const newCity = incomingState.city || incomingState.destination;
       setSearchCityInput(newCity);
@@ -356,7 +362,8 @@ const HotelSearch = () => {
       }
 
       // Pass selected city directly to backend API query parameters
-      const activeCity = (qCityParam || qSearchParam || '').trim();
+      const rawCity = (qCityParam || qSearchParam || '').trim();
+      const activeCity = rawCity.split(',')[0].trim();
       if (activeCity && activeCity.toLowerCase() !== 'all destinations' && activeCity.toLowerCase() !== 'all cities') {
         params.city = activeCity;
         params.search = activeCity;
@@ -379,6 +386,7 @@ const HotelSearch = () => {
   // Callback when Leaflet Map bounds change (dragged, panned, zoomed)
   const handleMapBoundsChange = useCallback((boundsData) => {
     if (!boundsData || !boundsData.center || !isValidLatLng(boundsData.center)) return;
+    if (boundsData.isProgrammatic) return;
     setMapBounds(boundsData);
     setHasUserMovedMap(true);
 

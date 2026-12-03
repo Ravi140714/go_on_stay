@@ -45,6 +45,26 @@ const AddEditRoom = () => {
 
   const [loading, setLoading] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
+  const [selectedFloor, setSelectedFloor] = useState(1);
+  const [roomsOnFloor, setRoomsOnFloor] = useState(1);
+
+  const mergeFloorRoomNumbers = (existingStr, floor, count) => {
+    const safeFloor = Math.min(5, Math.max(1, Number(floor) || 1));
+    const safeCount = Math.min(20, Math.max(1, Number(count) || 1));
+    const floorPrefix = String(safeFloor);
+    const existingList = (existingStr || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .filter((num) => !(num.length === 3 && num.startsWith(floorPrefix)));
+    const startNum = safeFloor * 100 + 1;
+    const newFloorRooms = Array.from({ length: safeCount }, (_, i) => String(startNum + i));
+    const combined = [...existingList, ...newFloorRooms];
+    return {
+      roomNumbersStr: combined.join(', '),
+      totalCount: combined.length,
+    };
+  };
 
   useEffect(() => {
     fetchHotelDetails();
@@ -223,7 +243,7 @@ const AddEditRoom = () => {
     >
       <div className="max-w-4xl mx-auto space-y-6">
         <form onSubmit={handleSubmit} className="card-white p-6 sm:p-8 space-y-8">
-          
+
           {/* Room Title & Room Type */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="sm:col-span-2">
@@ -237,11 +257,10 @@ const AddEditRoom = () => {
                 value={formData.title}
                 onChange={handleChange}
                 placeholder="e.g. Deluxe King Suite with Pool View"
-                className={`w-full px-4 py-2.5 bg-slate-50 border rounded-xl text-sm font-semibold focus:bg-white outline-none transition-all ${
-                  fieldErrors.title
-                    ? 'border-rose-500 ring-2 ring-rose-500/20'
-                    : 'border-slate-300 focus:border-[#8B63B5] focus:ring-2 focus:ring-sky-500/20'
-                }`}
+                className={`w-full px-4 py-2.5 bg-slate-50 border rounded-xl text-sm font-semibold focus:bg-white outline-none transition-all ${fieldErrors.title
+                  ? 'border-rose-500 ring-2 ring-rose-500/20'
+                  : 'border-slate-300 focus:border-[#8B63B5] focus:ring-2 focus:ring-sky-500/20'
+                  }`}
               />
               <FieldError error={fieldErrors.title} />
             </div>
@@ -273,62 +292,88 @@ const AddEditRoom = () => {
               </label>
               <input
                 type="number"
-                step="0.01"
+                step="1"
                 required
                 name="price_per_night"
                 value={formData.price_per_night}
                 onChange={handleChange}
                 placeholder="2500.00"
-                className={`w-full px-4 py-2.5 bg-slate-50 border rounded-xl text-sm font-bold text-[#8B63B5] focus:bg-white outline-none transition-all ${
-                  fieldErrors.price_per_night
-                    ? 'border-rose-500 ring-2 ring-rose-500/20'
-                    : 'border-slate-300 focus:border-[#8B63B5] focus:ring-2 focus:ring-sky-500/20'
-                }`}
+                className={`w-full px-4 py-2.5 bg-slate-50 border rounded-xl text-sm font-bold text-[#8B63B5] focus:bg-white outline-none transition-all ${fieldErrors.price_per_night
+                  ? 'border-rose-500 ring-2 ring-rose-500/20'
+                  : 'border-slate-300 focus:border-[#8B63B5] focus:ring-2 focus:ring-sky-500/20'
+                  }`}
               />
               <FieldError error={fieldErrors.price_per_night} />
             </div>
 
-            <div>
-              <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-1.5">
-                Total Physical Rooms Count
-              </label>
-              <input
-                type="number"
-                required
-                min="1"
-                name="total_rooms"
-                value={formData.total_rooms}
-                onChange={handleChange}
-                placeholder="5"
-                className={`w-full px-4 py-2.5 bg-slate-50 border rounded-xl text-sm font-bold focus:bg-white outline-none transition-all ${
-                  fieldErrors.total_rooms
-                    ? 'border-rose-500 ring-2 ring-rose-500/20'
-                    : 'border-slate-300 focus:border-[#8B63B5] focus:ring-2 focus:ring-sky-500/20'
-                }`}
-              />
-              <FieldError error={fieldErrors.total_rooms} />
-            </div>
           </div>
 
           {/* Specific Room / Villa Numbers Configuration */}
           <div>
             <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-1">
-              Room / Villa Numbers (Comma-separated list)
+              Room / Villa Numbers
             </label>
-            <p className="text-[11px] text-slate-500 mb-1.5 font-semibold">
-              Enter specific numbers or names for each room/villa so customers can pick room numbers during reservation (e.g. 101, 102, 103 or Villa-1, Villa-2).
-            </p>
+
+            <div className="grid grid-cols-2 gap-3 mb-2.5">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">FLOOR </label>
+                <select
+                  value={selectedFloor}
+                  onChange={(e) => {
+                    const nextFloor = Number(e.target.value);
+                    setSelectedFloor(nextFloor);
+                    setFormData((prev) => {
+                      const { roomNumbersStr, totalCount } = mergeFloorRoomNumbers(prev.room_numbers, nextFloor, roomsOnFloor);
+                      return {
+                        ...prev,
+                        room_numbers: roomNumbersStr,
+                        total_rooms: totalCount,
+                      };
+                    });
+                  }}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm font-bold text-slate-900 focus:bg-white focus:border-[#8B63B5] outline-none"
+                >
+                  <option value={1}>1st Floor (101+)</option>
+                  <option value={2}>2nd Floor (201+)</option>
+                  <option value={3}>3rd Floor (301+)</option>
+                  <option value={4}>4th Floor (401+)</option>
+                  <option value={5}>5th Floor (501+)</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">TOTAL ROOMS (MAX 20)</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={20}
+                  value={roomsOnFloor}
+                  onChange={(e) => {
+                    const raw = parseInt(e.target.value, 10);
+                    const nextCount = Number.isNaN(raw) ? 1 : Math.min(20, Math.max(1, raw));
+                    setRoomsOnFloor(nextCount);
+                    setFormData((prev) => {
+                      const { roomNumbersStr, totalCount } = mergeFloorRoomNumbers(prev.room_numbers, selectedFloor, nextCount);
+                      return {
+                        ...prev,
+                        room_numbers: roomNumbersStr,
+                        total_rooms: totalCount,
+                      };
+                    });
+                  }}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm font-bold text-slate-900 focus:bg-white focus:border-[#8B63B5] outline-none"
+                />
+              </div>
+            </div>
             <input
               type="text"
               name="room_numbers"
               value={formData.room_numbers}
               onChange={handleChange}
               placeholder="e.g. 101, 102, 103, 104, 105 or Villa-1, Villa-2"
-              className={`w-full px-4 py-2.5 bg-slate-50 border rounded-xl text-sm font-mono font-bold text-slate-900 focus:bg-white outline-none transition-all ${
-                fieldErrors.room_numbers
-                  ? 'border-rose-500 ring-2 ring-rose-500/20'
-                  : 'border-slate-300 focus:border-[#8B63B5] focus:ring-2 focus:ring-sky-500/20'
-              }`}
+              className={`w-full px-4 py-2.5 bg-slate-50 border rounded-xl text-sm font-mono font-bold text-slate-900 focus:bg-white outline-none transition-all ${fieldErrors.room_numbers
+                ? 'border-rose-500 ring-2 ring-rose-500/20'
+                : 'border-slate-300 focus:border-[#8B63B5] focus:ring-2 focus:ring-sky-500/20'
+                }`}
             />
             <FieldError error={fieldErrors.room_numbers} />
           </div>
@@ -614,7 +659,7 @@ const AddEditRoom = () => {
             >
               {t('cancel', 'Cancel')}
             </button>
-            
+
             <button
               type="submit"
               disabled={loading}

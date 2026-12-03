@@ -207,15 +207,15 @@ const Navbar = () => {
 
   const activeDestinations = dynamicCities.length > 0
     ? dynamicCities.map((cityName) => {
-        const found = destinationsList.find((d) => d.name.toLowerCase() === cityName.toLowerCase());
-        return found || {
-          name: cityName,
-          state: 'India',
-          desc: `Stays & suites in ${cityName}`,
-          icon: Building2,
-          color: 'bg-[#F4EFFA] text-[#8B63B5]'
-        };
-      })
+      const found = destinationsList.find((d) => d.name.toLowerCase() === cityName.toLowerCase());
+      return found || {
+        name: cityName,
+        state: 'India',
+        desc: `Stays & suites in ${cityName}`,
+        icon: Building2,
+        color: 'bg-[#F4EFFA] text-[#8B63B5]'
+      };
+    })
     : [];
 
   useEffect(() => {
@@ -266,10 +266,21 @@ const Navbar = () => {
     };
   }, [menuDropdownOpen]);
 
-  // Close dropdowns when route changes
+  // Close dropdowns & mobile menu when route changes
   useEffect(() => {
     setMenuDropdownOpen(false);
+    setMenuOpen(false);
   }, [location.pathname]);
+
+  // Prevent background scrolling when mobile menu is open
+  useEffect(() => {
+    if (!menuOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [menuOpen]);
 
   const handleSearchCheckInChange = (newVal) => {
     const today = getTodayStr();
@@ -347,7 +358,7 @@ const Navbar = () => {
     <nav className="sticky top-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-xl border-b border-slate-100 text-slate-900 transition-all duration-300 shadow-xs">
       <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-20">
-          
+
           {/* Logo */}
           <Link to="/" onClick={handleLogoClick} className="flex items-center gap-2.5 group shrink-0">
             <div className="h-9 sm:h-10 w-9 sm:w-10 rounded-xl overflow-hidden shrink-0 flex items-center justify-center bg-[#F4EFFA] border border-[#E4D7F5] p-1">
@@ -370,25 +381,22 @@ const Navbar = () => {
           {/* Center Navbar Section: Interactive Search Capsule Bar */}
           <div className="hidden md:flex items-center justify-center flex-1 mx-4 relative" ref={navSearchRef}>
             <div
-              className={`inline-flex items-center gap-1.5 p-1 px-2.5 rounded-full border transition-all duration-500 ease-out ${
-                location.pathname === '/' && !isScrolled
+              className={`inline-flex items-center gap-1.5 p-1 px-2.5 rounded-full border transition-all duration-500 ease-out ${location.pathname === '/' && !isScrolled
                   ? 'opacity-0 -translate-y-4 scale-90 pointer-events-none'
                   : 'opacity-100 translate-y-0 scale-100 pointer-events-auto shadow-sm hover:shadow-md'
-              } ${
-                activeNavSearchTab
+                } ${activeNavSearchTab
                   ? 'bg-white border-[#8B63B5]/40 ring-4 ring-[#8B63B5]/10 backdrop-blur-xl shadow-lg'
                   : 'bg-[#F8F9FB] hover:bg-white border-slate-200 hover:border-[#E4D7F5] shadow-2xs hover:shadow-md'
-              }`}
+                }`}
             >
               {/* Where Button */}
               <button
                 type="button"
                 onClick={() => setActiveNavSearchTab(activeNavSearchTab === 'where' ? null : 'where')}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-black transition-all cursor-pointer ${
-                  activeNavSearchTab === 'where'
+                className={`px-3.5 py-1.5 rounded-full text-xs font-black transition-all cursor-pointer ${activeNavSearchTab === 'where'
                     ? 'bg-[#F4EFFA] shadow-xs text-[#8B63B5] border border-[#E4D7F5]'
                     : 'hover:bg-white text-slate-800'
-                }`}
+                  }`}
                 title="Choose Destination"
               >
                 <span>{t('where')}</span>
@@ -400,11 +408,10 @@ const Navbar = () => {
               <button
                 type="button"
                 onClick={() => setActiveNavSearchTab(activeNavSearchTab === 'when' ? null : 'when')}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-black transition-all cursor-pointer ${
-                  activeNavSearchTab === 'when'
+                className={`px-3.5 py-1.5 rounded-full text-xs font-black transition-all cursor-pointer ${activeNavSearchTab === 'when'
                     ? 'bg-[#F4EFFA] shadow-xs text-[#8B63B5] border border-[#E4D7F5]'
                     : 'hover:bg-white text-slate-800'
-                }`}
+                  }`}
                 title="Select Dates"
               >
                 <span>{t('when')}</span>
@@ -416,11 +423,10 @@ const Navbar = () => {
               <button
                 type="button"
                 onClick={() => setActiveNavSearchTab(activeNavSearchTab === 'who' ? null : 'who')}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-black transition-all cursor-pointer ${
-                  activeNavSearchTab === 'who'
+                className={`px-3.5 py-1.5 rounded-full text-xs font-black transition-all cursor-pointer ${activeNavSearchTab === 'who'
                     ? 'bg-[#F4EFFA] shadow-xs text-[#8B63B5] border border-[#E4D7F5]'
                     : 'hover:bg-white text-slate-800'
-                }`}
+                  }`}
                 title="Select Guests & Rooms"
               >
                 <span>{t('who')}</span>
@@ -467,22 +473,20 @@ const Navbar = () => {
                 {/* NEAR ME OPTION */}
                 <div
                   onClick={handleNavNearMe}
-                  className={`flex items-center gap-3 p-2.5 rounded-2xl cursor-pointer transition-all mb-3 border ${
-                    isNavNearMeActive
+                  className={`flex items-center gap-3 p-2.5 rounded-2xl cursor-pointer transition-all mb-3 border ${isNavNearMeActive
                       ? 'bg-[#F4EFFA] border-sky-300 ring-2 ring-sky-400/20 shadow-xs'
                       : isLocatingNav
-                      ? 'bg-[#F4EFFA]/70 border-[#E4D7F5] animate-pulse'
-                      : 'bg-gradient-to-r from-sky-50/80 to-teal-50/60 hover:from-sky-100/90 hover:to-teal-100/70 border-sky-100 hover:border-[#E4D7F5] shadow-xs'
-                  }`}
+                        ? 'bg-[#F4EFFA]/70 border-[#E4D7F5] animate-pulse'
+                        : 'bg-gradient-to-r from-sky-50/80 to-teal-50/60 hover:from-sky-100/90 hover:to-teal-100/70 border-sky-100 hover:border-[#E4D7F5] shadow-xs'
+                    }`}
                   title={t('use_current_location')}
                 >
-                  <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
-                    isNavNearMeActive
+                  <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${isNavNearMeActive
                       ? 'bg-[#8B63B5] text-white shadow-xs'
                       : isLocatingNav
-                      ? 'bg-[#8B63B5] text-white'
-                      : 'bg-white text-[#8B63B5] border border-[#E4D7F5] shadow-2xs'
-                  }`}>
+                        ? 'bg-[#8B63B5] text-white'
+                        : 'bg-white text-[#8B63B5] border border-[#E4D7F5] shadow-2xs'
+                    }`}>
                     {isLocatingNav ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
                     ) : isNavNearMeActive ? (
@@ -502,8 +506,8 @@ const Navbar = () => {
                       {isLocatingNav
                         ? t('detecting_location')
                         : isNavNearMeActive
-                        ? `${t('showing_stays_near')} ${searchDestination}`
-                        : t('stays_near_you')}
+                          ? `${t('showing_stays_near')} ${searchDestination}`
+                          : t('stays_near_you')}
                     </p>
                   </div>
                 </div>
@@ -537,9 +541,8 @@ const Navbar = () => {
                             setSearchDestination(dest.name);
                             setActiveNavSearchTab('when');
                           }}
-                          className={`flex items-center gap-3 p-2.5 rounded-2xl cursor-pointer transition-all ${
-                            isSelected ? 'bg-[#F4EFFA] border border-[#E4D7F5]' : 'hover:bg-slate-50 border border-transparent'
-                          }`}
+                          className={`flex items-center gap-3 p-2.5 rounded-2xl cursor-pointer transition-all ${isSelected ? 'bg-[#F4EFFA] border border-[#E4D7F5]' : 'hover:bg-slate-50 border border-transparent'
+                            }`}
                         >
                           <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${dest.color}`}>
                             <IconComp className="w-4 h-4" />
@@ -578,7 +581,7 @@ const Navbar = () => {
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1 cursor-pointer" onClick={() => {
                     const el = document.getElementById('navbar_search_checkin');
-                    if (el && el.showPicker) { try { el.showPicker(); } catch (e) {} }
+                    if (el && el.showPicker) { try { el.showPicker(); } catch (e) { } }
                   }}>
                     <label htmlFor="navbar_search_checkin" className="text-[10px] font-extrabold text-slate-600 uppercase tracking-wider block cursor-pointer">
                       Check-in
@@ -588,8 +591,8 @@ const Navbar = () => {
                       type="date"
                       min={getTodayStr()}
                       value={searchCheckIn}
-                      onClick={(e) => { try { e.target.showPicker(); } catch (err) {} }}
-                      onFocus={(e) => { try { e.target.showPicker(); } catch (err) {} }}
+                      onClick={(e) => { try { e.target.showPicker(); } catch (err) { } }}
+                      onFocus={(e) => { try { e.target.showPicker(); } catch (err) { } }}
                       onChange={(e) => handleSearchCheckInChange(e.target.value)}
                       className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-rose-600 cursor-pointer"
                     />
@@ -597,7 +600,7 @@ const Navbar = () => {
 
                   <div className="space-y-1 cursor-pointer" onClick={() => {
                     const el = document.getElementById('navbar_search_checkout');
-                    if (el && el.showPicker) { try { el.showPicker(); } catch (e) {} }
+                    if (el && el.showPicker) { try { el.showPicker(); } catch (e) { } }
                   }}>
                     <label htmlFor="navbar_search_checkout" className="text-[10px] font-extrabold text-slate-600 uppercase tracking-wider block cursor-pointer">
                       Check-out
@@ -607,8 +610,8 @@ const Navbar = () => {
                       type="date"
                       min={getTomorrowStr(searchCheckIn, 1)}
                       value={searchCheckOut}
-                      onClick={(e) => { try { e.target.showPicker(); } catch (err) {} }}
-                      onFocus={(e) => { try { e.target.showPicker(); } catch (err) {} }}
+                      onClick={(e) => { try { e.target.showPicker(); } catch (err) { } }}
+                      onFocus={(e) => { try { e.target.showPicker(); } catch (err) { } }}
                       onChange={(e) => handleSearchCheckOutChange(e.target.value)}
                       className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-rose-600 cursor-pointer"
                     />
@@ -657,7 +660,7 @@ const Navbar = () => {
 
             {activeNavSearchTab === 'who' && (
               <div className="absolute top-full right-0 mt-3 w-80 bg-white rounded-3xl p-5 shadow-2xl border border-slate-200 z-50 animate-in fade-in zoom-in-95 duration-200 text-left space-y-4">
-                
+
                 {/* Adults */}
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                   <div>
@@ -714,7 +717,7 @@ const Navbar = () => {
                 <div className="flex items-center justify-between pb-1">
                   <div>
                     <h5 className="text-xs font-black text-slate-900">Rooms</h5>
-                    <p className="text-[10px] font-semibold text-slate-400">Total rooms</p>
+                    <p className="text-[10px] font-semibold text-slate-400"></p>
                   </div>
                   <div className="flex items-center gap-2.5">
                     <button
@@ -790,11 +793,10 @@ const Navbar = () => {
                 aria-label="Toggle user navigation menu"
                 aria-expanded={menuDropdownOpen}
                 aria-haspopup="true"
-                className={`w-9 h-9 rounded-full flex items-center justify-center transition-all cursor-pointer shadow-2xs ${
-                  menuDropdownOpen
+                className={`w-9 h-9 rounded-full flex items-center justify-center transition-all cursor-pointer shadow-2xs ${menuDropdownOpen
                     ? 'bg-slate-900 text-white shadow-md ring-2 ring-slate-900'
                     : 'bg-white hover:bg-[#F8FAFC] text-[#475569] hover:text-slate-900 border border-[#E2E8F0]'
-                }`}
+                  }`}
                 title="Menu"
               >
                 <Menu className="w-4 h-4 stroke-[1.75]" aria-hidden="true" />
@@ -1086,64 +1088,55 @@ const Navbar = () => {
 
         {/* Mobile Dropdown Menu */}
         {menuOpen && (
-          <div className="md:hidden border-t border-white/60 py-4 px-2 space-y-2 animate-fade-in bg-white/85 backdrop-blur-xl shadow-lg rounded-b-2xl">
-            
-            {/* Become Host Mobile Menu Link */}
-            <Link
-              to={user && (isHotelOwner || isAdmin) ? "/owner/hotels/new" : "/become-host"}
-              onClick={() => setMenuOpen(false)}
-              className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-semibold text-[#8B63B5] hover:bg-[#F4EFFA] transition-colors"
-            >
-              <span>Become a Host (List Property)</span>
-            </Link>
-
-            <Link
-              to="/"
-              onClick={() => setMenuOpen(false)}
-              className="block px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-teal-50 hover:text-teal-600"
-            >
-              Stays
-            </Link>
-            <Link
-              to="/search"
-              onClick={() => setMenuOpen(false)}
-              className="block px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-teal-50 hover:text-teal-600"
-            >
-              Explore Hotels
-            </Link>
-            <Link
-              to="/offers"
-              onClick={() => setMenuOpen(false)}
-              className="block px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-teal-50 hover:text-teal-600"
-            >
-              Offers
-            </Link>
+          <div className="md:hidden border-t border-slate-100 py-3 px-2 space-y-1.5 animate-fade-in bg-white/95 backdrop-blur-xl shadow-lg rounded-b-2xl max-h-[calc(100vh-5rem)] overflow-y-auto">
+            {user && (
+              <div className="px-3 py-2.5 border-b border-slate-100 flex items-center justify-between gap-2 mb-1">
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-slate-900 truncate">
+                    {user?.full_name || `${user?.first_name || ''} ${user?.last_name || ''}`.trim() || user?.username}
+                  </div>
+                  <div className="text-xs text-slate-400 truncate mt-0.5">{user?.email}</div>
+                </div>
+                <span className="px-2.5 py-0.5 text-[10px] font-bold bg-[#F4EFFA] text-[#8B63B5] rounded-full shrink-0 capitalize">
+                  {user?.role?.toLowerCase().replace('_', ' ') || 'Customer'}
+                </span>
+              </div>
+            )}
 
             {user ? (
               <>
                 <Link
+                  to="/profile"
+                  onClick={() => setMenuOpen(false)}
+                  className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  <User className="w-4 h-4 text-[#8B63B5] shrink-0" />
+                  <span>{t('manage_profile', 'Manage Profile')}</span>
+                </Link>
+                <Link
                   to="/my-bookings"
                   onClick={() => setMenuOpen(false)}
-                  className="block px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-teal-50 hover:text-teal-600"
+                  className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-50"
                 >
-                  {t('my_bookings')}
+                  <CalendarCheck className="w-4 h-4 text-[#8B63B5] shrink-0" />
+                  <span>{t('my_bookings', 'My Bookings')}</span>
                 </Link>
                 <Link
                   to="/wishlist"
                   onClick={() => setMenuOpen(false)}
-                  className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-teal-50 hover:text-teal-600"
+                  className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-50"
                 >
-                  <Heart className="w-4 h-4 text-[#8B63B5]" />
-                  <span>{t('my_wishlist')}</span>
+                  <Heart className="w-4 h-4 text-[#8B63B5] shrink-0" />
+                  <span>{t('my_wishlist', 'My Wishlist')}</span>
                 </Link>
                 <Link
-                  to="/profile"
+                  to="/trips"
                   onClick={() => setMenuOpen(false)}
-                  className="block px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-teal-50 hover:text-teal-600"
+                  className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-50"
                 >
-                  {t('my_profile')}
+                  <Compass className="w-4 h-4 text-[#8B63B5] shrink-0" />
+                  <span>{t('trips', 'Trips')}</span>
                 </Link>
-                {/* Language - Just like all other items Mobile */}
                 <button
                   type="button"
                   onClick={() => {
@@ -1151,47 +1144,114 @@ const Navbar = () => {
                     setMenuOpen(false);
                     setLangModalOpen(true);
                   }}
-                  className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-teal-50 hover:text-teal-600 text-left cursor-pointer"
+                  className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-50 text-left cursor-pointer"
                 >
-                  <Globe className="w-4 h-4 text-slate-600 shrink-0" />
-                  <span>{t('language', 'Language')}</span>
+                  <span className="flex items-center gap-3">
+                    <Globe className="w-4 h-4 text-[#8B63B5] shrink-0" />
+                    <span>{t('language', 'Language')}</span>
+                  </span>
+                  <span className="text-xs font-medium text-slate-400">
+                    {currentLang === 'hi' ? 'हिन्दी' : currentLang === 'gu' ? 'ગુજરાતી' : 'English (IN)'}
+                  </span>
                 </button>
-                {isHotelOwner && (
-                  <Link
-                    to="/owner/dashboard"
-                    onClick={() => setMenuOpen(false)}
-                    className="block px-3 py-2 rounded-lg text-sm text-teal-700 font-bold"
-                  >
-                    {t('owner_portal')}
-                  </Link>
-                )}
+
+                <div className="my-1 border-t border-slate-100" />
+
+                <Link
+                  to="/owner/dashboard"
+                  onClick={() => setMenuOpen(false)}
+                  className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  <Building2 className="w-4 h-4 text-sky-600 shrink-0" />
+                  <span>{t('owner_portal', 'Hotel Owner Portal')}</span>
+                </Link>
+                <Link
+                  to="/staff/dashboard"
+                  onClick={() => setMenuOpen(false)}
+                  className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  <Building2 className="w-4 h-4 text-indigo-600 shrink-0" />
+                  <span>Hotel Staff Desk</span>
+                </Link>
                 {isAdminPortalAllowed() && isAdmin && (
                   <Link
                     to="/admin/dashboard"
                     onClick={() => setMenuOpen(false)}
-                    className="block px-3 py-2 rounded-lg text-sm text-cyan-700 font-bold"
+                    className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-50"
                   >
-                    {t('admin_portal')}
+                    <ShieldCheck className="w-4 h-4 text-cyan-600 shrink-0" />
+                    <span>{t('admin_portal', 'Admin Portal')}</span>
                   </Link>
                 )}
+
+                <div className="my-1 border-t border-slate-100" />
+
+                <Link
+                  to="/help-support"
+                  onClick={() => setMenuOpen(false)}
+                  className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  <Sparkles className="w-4 h-4 text-[#8B63B5] shrink-0" />
+                  <span>{t('help_support', 'Help & Support')}</span>
+                </Link>
+                <Link
+                  to="/about-us"
+                  onClick={() => setMenuOpen(false)}
+                  className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  <Compass className="w-4 h-4 text-slate-600 shrink-0" />
+                  <span>{t('about_goonstay', 'About GoOnStay')}</span>
+                </Link>
+
+                <div className="my-1 border-t border-slate-100" />
+
                 <button
                   onClick={() => {
                     handleLogout();
                     setMenuOpen(false);
                   }}
-                  className="w-full text-left px-3 py-2 text-sm text-[#8B63B5] font-bold"
+                  className="w-full flex items-center gap-3 text-left px-3 py-2 rounded-lg text-sm text-[#8B63B5] font-bold hover:bg-[#F4EFFA] cursor-pointer"
                 >
-                  {t('sign_out')}
+                  <LogOut className="w-4 h-4 shrink-0" />
+                  <span>{t('sign_out', 'Sign Out')}</span>
                 </button>
               </>
             ) : (
               <div className="pt-2 flex flex-col gap-2">
                 <Link
+                  to="/"
+                  onClick={() => setMenuOpen(false)}
+                  className="block px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Stays
+                </Link>
+                <Link
+                  to="/search"
+                  onClick={() => setMenuOpen(false)}
+                  className="block px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Explore Hotels
+                </Link>
+                <Link
+                  to="/offers"
+                  onClick={() => setMenuOpen(false)}
+                  className="block px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Offers
+                </Link>
+                <Link
+                  to="/become-host"
+                  onClick={() => setMenuOpen(false)}
+                  className="block px-3 py-2 rounded-lg text-sm font-semibold text-[#8B63B5] hover:bg-[#F4EFFA]"
+                >
+                  Become a Host (List Property)
+                </Link>
+                <Link
                   to="/login"
                   onClick={() => setMenuOpen(false)}
                   className="w-full py-2.5 text-center rounded-xl bg-slate-100 text-sm font-bold text-slate-900"
                 >
-                  {t('sign_in')}
+                  {t('sign_in', 'Sign In')}
                 </Link>
                 <Link
                   to="/register"
@@ -1219,7 +1279,7 @@ const Navbar = () => {
             onClick={(e) => e.stopPropagation()}
             className="bg-white w-full max-w-3xl rounded-3xl shadow-2xl overflow-hidden border border-slate-200 flex flex-col max-h-[85vh] my-auto animate-in zoom-in-95 duration-200"
           >
-            
+
             {/* Modal Header */}
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
               <div className="flex items-center gap-6" role="tablist" aria-label="Settings selection">
@@ -1228,11 +1288,10 @@ const Navbar = () => {
                   role="tab"
                   aria-selected={activeLangTab === 'language'}
                   onClick={() => setActiveLangTab('language')}
-                  className={`text-sm font-extrabold pb-1 transition-all border-b-2 cursor-pointer ${
-                    activeLangTab === 'language'
+                  className={`text-sm font-extrabold pb-1 transition-all border-b-2 cursor-pointer ${activeLangTab === 'language'
                       ? 'text-slate-900 border-slate-900'
                       : 'text-slate-400 border-transparent hover:text-slate-700'
-                  }`}
+                    }`}
                 >
                   Language and region
                 </button>
@@ -1240,11 +1299,10 @@ const Navbar = () => {
                   role="tab"
                   aria-selected={activeLangTab === 'currency'}
                   onClick={() => setActiveLangTab('currency')}
-                  className={`text-sm font-extrabold pb-1 transition-all border-b-2 cursor-pointer ${
-                    activeLangTab === 'currency'
+                  className={`text-sm font-extrabold pb-1 transition-all border-b-2 cursor-pointer ${activeLangTab === 'currency'
                       ? 'text-slate-900 border-slate-900'
                       : 'text-slate-400 border-transparent hover:text-slate-700'
-                  }`}
+                    }`}
                 >
                   Currency
                 </button>
@@ -1276,11 +1334,10 @@ const Navbar = () => {
                             changeLanguage(lang.id);
                             setLangModalOpen(false);
                           }}
-                          className={`p-3.5 rounded-2xl cursor-pointer transition-all border ${
-                            isSelected
+                          className={`p-3.5 rounded-2xl cursor-pointer transition-all border ${isSelected
                               ? 'border-slate-900 bg-slate-900 text-white shadow-md'
                               : 'border-slate-200/80 hover:bg-slate-50 text-slate-800'
-                          }`}
+                            }`}
                         >
                           <div className="flex items-center justify-between">
                             <span className={`text-xs font-extrabold ${isSelected ? 'text-white' : 'text-slate-900'}`}>
@@ -1311,11 +1368,10 @@ const Navbar = () => {
                             changeCurrency(curr.code);
                             setLangModalOpen(false);
                           }}
-                          className={`p-3.5 rounded-2xl cursor-pointer transition-all border ${
-                            isSelected
+                          className={`p-3.5 rounded-2xl cursor-pointer transition-all border ${isSelected
                               ? 'border-slate-900 bg-slate-900 text-white shadow-md'
                               : 'border-slate-200/80 hover:bg-slate-50 text-slate-800'
-                          }`}
+                            }`}
                         >
                           <div className="flex items-center justify-between">
                             <span className={`text-xs font-extrabold ${isSelected ? 'text-white' : 'text-slate-900'}`}>

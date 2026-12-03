@@ -8,7 +8,7 @@
  * - ZERO references, links, buttons, or badges to the other 4 departments.
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Hotel, LogOut, User, Shield, CheckCircle2, ChevronRight, Menu, X, Bell
@@ -28,6 +28,15 @@ export const StaffPortalLayout = ({
   const navigate = useNavigate();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [mobileMenuOpen]);
 
   // Active configuration for this isolated portal
   const config = departmentConfig || getDepartmentConfig(department);

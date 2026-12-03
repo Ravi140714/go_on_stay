@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Menu, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 
@@ -23,6 +23,22 @@ const AdminSidebar = ({
     }
   });
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setMobileOpen(false);
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [mobileOpen]);
 
   const toggleCollapse = () => {
     setIsCollapsed((prev) => {
@@ -157,7 +173,7 @@ const AdminSidebar = ({
       <button
         type="button"
         onClick={() => setMobileOpen(true)}
-        className="md:hidden fixed bottom-5 left-5 z-40 w-12 h-12 rounded-2xl bg-gradient-to-r from-[#8E65B8] to-[#A47FD0] text-white shadow-lg shadow-[#8E65B8]/30 flex items-center justify-center cursor-pointer"
+        className="md:hidden fixed bottom-5 left-5 z-50 w-12 h-12 rounded-2xl bg-gradient-to-r from-[#8E65B8] to-[#A47FD0] text-white shadow-lg shadow-[#8E65B8]/30 flex items-center justify-center cursor-pointer"
         aria-label="Open Admin Menu"
       >
         <Menu className="w-5 h-5" />
@@ -170,7 +186,7 @@ const AdminSidebar = ({
             className="fixed inset-0 bg-slate-900/30 backdrop-blur-xs"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="relative z-10 w-64 max-w-[80vw] bg-white h-full flex flex-col shadow-2xl border-r border-slate-100">
+          <aside className="relative z-10 w-64 max-w-[80vw] bg-white h-full flex flex-col shadow-2xl border-r border-slate-100 overflow-y-auto">
             <div className="flex items-center justify-between px-4 py-4 border-b border-slate-100">
               <div className="flex items-center gap-2.5">
                 <img src="/home-logo.png" alt="GoOnStay Logo" className="w-8 h-8 object-contain" />

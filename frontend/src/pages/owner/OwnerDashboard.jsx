@@ -1586,7 +1586,7 @@ const OwnerDashboard = () => {
       />
 
       {/* Main Right Content Panel */}
-      <div className="flex-1 min-w-0 min-h-screen overflow-x-hidden flex flex-col py-4 sm:py-5 px-3 sm:px-6 lg:px-7 gap-4 sm:gap-5">
+      <div className="flex-1 min-w-0 min-h-screen overflow-x-hidden flex flex-col py-2.5 sm:py-5 px-2 sm:px-6 lg:px-7 gap-3 sm:gap-5">
 
         {/* Floating Rounded Header Card */}
         {(() => {
@@ -1606,26 +1606,35 @@ const OwnerDashboard = () => {
             activeTab === 'SETTING_NOTIFICATIONS' ? 'Notifications' : 'Hotel Owner Dashboard';
 
           return (
-            <div className="bg-white border border-slate-100 px-4 sm:px-6 py-3.5 rounded-2xl shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div>
-                  <div className={`inline-flex items-center gap-2 px-3 py-0.5 rounded-full bg-[#F4EFFA] border border-[#E4D7F5] text-[#8B63B5] text-[10px] font-bold uppercase tracking-wider ${activeTab === 'OVERVIEW' ? 'mb-1' : ''}`}>
+            <div className="bg-white border border-slate-100 px-3 sm:px-6 py-2.5 sm:py-3.5 rounded-2xl shadow-xs flex flex-row items-center justify-between gap-2 sm:gap-3">
+              <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+                <button
+                  type="button"
+                  onClick={() => setMobileSidebarOpen(true)}
+                  className="lg:hidden p-2 rounded-xl bg-slate-50 text-slate-600 hover:text-[#8B63B5] hover:bg-[#F4EFFA] border border-slate-200/80 transition-colors cursor-pointer shrink-0"
+                  title="Open menu"
+                  aria-label="Open menu"
+                >
+                  <Menu className="w-4 h-4" />
+                </button>
+                <div className="min-w-0 flex-1">
+                  <div className={`hidden sm:inline-flex items-center gap-2 px-3 py-0.5 rounded-full bg-[#F4EFFA] border border-[#E4D7F5] text-[#8B63B5] text-[10px] font-bold uppercase tracking-wider ${activeTab === 'OVERVIEW' ? 'mb-1' : ''}`}>
                     <Building2 className="w-3.5 h-3.5 text-[#8B63B5]" />
                     <span>{activeTab === 'OVERVIEW' ? 'Hotel Partner Portal' : currentTabLabel}</span>
                   </div>
-                  <h1 className="text-lg sm:text-xl font-extrabold text-[#0F172A] tracking-tight leading-tight">
+                  <h1 className="text-[13px] sm:text-xl font-extrabold text-[#0F172A] tracking-tight leading-tight">
                     {currentTabLabel}
                   </h1>
                 </div>
               </div>
 
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2 sm:gap-3 shrink-0">
                 <NotificationBell />
                 {['/owner/dashboard', '/owner/dashboard/overview', '/owner/dashboard/dashboard', '/owner/dashboard/home', '/owner/dashboard/properties'].includes(location.pathname.replace(/\/+$/, '').toLowerCase()) && (
                   <Link
                     to="/owner/hotels/new"
                     style={{ color: '#ffffff' }}
-                    className="bg-[#8B63B5] hover:bg-[#764EA0] text-white !text-white font-black text-xs py-2.5 px-4.5 rounded-full shadow-md shadow-[#8E65B8]/25 inline-flex items-center justify-center gap-1.5 transition-all whitespace-nowrap shrink-0 leading-none"
+                    className="bg-[#8B63B5] hover:bg-[#764EA0] text-white !text-white font-black text-[11px] sm:text-xs py-2 sm:py-2.5 px-3 sm:px-4.5 rounded-full shadow-md shadow-[#8E65B8]/25 inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-all whitespace-nowrap shrink-0 leading-none"
                   >
                     <Plus className="w-4 h-4 stroke-[3] text-white shrink-0" />
                     <span className="text-white !text-white font-black" style={{ color: '#ffffff' }}>Add New Hotel</span>
@@ -1732,12 +1741,12 @@ const OwnerDashboard = () => {
               </div>
             ) : (
               <div>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
                   {hotels.slice((hotelPage - 1) * 10, hotelPage * 10).map((hotel) => (
                     <div key={hotel.id} className="card-white overflow-hidden flex flex-col group hover:shadow-lg transition-all border border-slate-200">
 
                       {/* Image Header */}
-                      <div className="relative h-48 bg-slate-200">
+                      <div className="relative h-28 sm:h-48 bg-slate-200">
                         <img
                           src={hotel.primary_image || 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80'}
                           alt={hotel.name}
@@ -1782,7 +1791,7 @@ const OwnerDashboard = () => {
                       </div>
 
                       {/* Action Bar */}
-                      <div className="p-4 bg-slate-50 border-t border-slate-100 grid grid-cols-3 gap-2">
+                      <div className="p-2.5 sm:p-4 bg-slate-50 border-t border-slate-100 grid grid-cols-2 sm:grid-cols-3 gap-1.5 sm:gap-2">
                         <Link
                           to={`/owner/hotels/${hotel.id}/rooms`}
                           className="bg-gradient-to-r from-[#8E65B8] to-[#A47FD0] hover:brightness-105 text-white font-bold rounded-full shadow-sm shadow-[#8E65B8]/25 py-2.5 px-2 text-[11px] font-extrabold inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 leading-none"
@@ -2370,7 +2379,7 @@ const OwnerDashboard = () => {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 text-xs">
+                <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-3.5 text-xs">
                   <div className="p-4 rounded-2xl bg-[#C8B6E2] space-y-1">
                     <div className="flex items-center justify-between text-slate-800">
                       <p className="font-bold uppercase tracking-wider text-[10px]">Gross Bookings</p>
@@ -2711,7 +2720,7 @@ const OwnerDashboard = () => {
                 </div>
 
                 {/* Mobile Cards View (Stacked Vertically without Horizontal Scrolling) */}
-                <div className="block lg:hidden divide-y divide-slate-100 p-3 sm:p-4 space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:hidden gap-2.5 sm:gap-3 p-2.5 sm:p-4">
                   {filteredItems.length === 0 ? (
                     <div className="p-8 text-center text-slate-500 font-bold">
                       <Wallet className="w-8 h-8 text-slate-300 mx-auto mb-2" />
@@ -2856,7 +2865,7 @@ const OwnerDashboard = () => {
             </div>
 
             {/* Top 4 Performance Metric Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-5">
 
               {/* Gross Revenue */}
               <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-xs hover:shadow-md transition-all space-y-3 relative overflow-hidden group">
@@ -3426,7 +3435,7 @@ const OwnerDashboard = () => {
                 </div>
 
                 {/* Mobile Cards View (Stacked Vertically without Horizontal Scrolling) */}
-                <div className="block lg:hidden divide-y divide-slate-100 p-3 sm:p-4 space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:hidden gap-2.5 sm:gap-3 p-2.5 sm:p-4">
                   {visibleReservations.map((b) => {
                     const isCancel = isCancellationBooking(b);
                     const isRefunded = (b.payment_status || '').toUpperCase() === 'REFUNDED' ||
@@ -3596,7 +3605,7 @@ const OwnerDashboard = () => {
                               </div>
 
                               {/* Unit Badges Grid */}
-                              <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3 pt-1">
+                              <div className="grid grid-cols-4 md:grid-cols-6 gap-1.5 sm:gap-3 pt-1">
                                 {roomNums.map((numStr) => {
                                   // Check if this room number is booked in active bookings (closest check-in first)
                                   const matchingBooking = roomBookings
@@ -3606,31 +3615,31 @@ const OwnerDashboard = () => {
                                   return (
                                     <div
                                       key={numStr}
-                                      className={`p-3 rounded-xl border flex flex-col justify-between transition-all ${matchingBooking
+                                      className={`p-1.5 sm:p-3 rounded-lg sm:rounded-xl border flex flex-col justify-between transition-all overflow-hidden ${matchingBooking
                                         ? 'bg-rose-50 border-rose-300 text-rose-900 shadow-sm'
                                         : 'bg-emerald-50 border-emerald-300 text-emerald-900'
                                         }`}
                                     >
                                       <div className="flex items-center justify-between">
-                                        <span className="font-mono font-black text-xs">{numStr}</span>
+                                        <span className="font-mono font-black text-[11px] sm:text-xs">{numStr}</span>
                                         {matchingBooking ? (
-                                          <span className="w-2.5 h-2.5 rounded-full bg-rose-600 animate-pulse"></span>
+                                          <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-rose-600 animate-pulse shrink-0"></span>
                                         ) : (
-                                          <span className="w-2.5 h-2.5 rounded-full bg-emerald-600"></span>
+                                          <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-emerald-600 shrink-0"></span>
                                         )}
                                       </div>
 
-                                      <div className="mt-2 text-[10px]">
+                                      <div className="mt-1 sm:mt-2 text-[8px] sm:text-[10px] min-w-0">
                                         {matchingBooking ? (
-                                          <div>
-                                            <p className="font-extrabold text-rose-700 uppercase tracking-wider">RESERVED</p>
+                                          <div className="min-w-0">
+                                            <p className="font-extrabold text-rose-700 uppercase tracking-tight sm:tracking-wider truncate">RESERVED</p>
                                             <p className="font-bold text-slate-800 truncate">{matchingBooking.guest_name || 'Guest'}</p>
-                                            <p className="text-[9px] text-slate-500 whitespace-nowrap">{formatDisplayDate(matchingBooking.check_in)} → {formatDisplayDate(matchingBooking.check_out)}</p>
+                                            <p className="text-[8px] sm:text-[9px] text-slate-500 truncate">{formatDisplayDate(matchingBooking.check_in)} → {formatDisplayDate(matchingBooking.check_out)}</p>
                                           </div>
                                         ) : (
-                                          <div>
-                                            <p className="font-extrabold text-emerald-700 uppercase tracking-wider">AVAILABLE</p>
-                                            <p className="text-[9px] text-emerald-600 font-medium">Open for Booking</p>
+                                          <div className="min-w-0">
+                                            <p className="font-extrabold text-emerald-700 uppercase tracking-tight sm:tracking-wider truncate">AVAILABLE</p>
+                                            <p className="text-[8px] sm:text-[9px] text-emerald-600 font-medium truncate">Open for Booking</p>
                                           </div>
                                         )}
                                       </div>
@@ -3719,7 +3728,7 @@ const OwnerDashboard = () => {
               </div>
 
               {/* KPI Summary Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
                 {/* Average Rating */}
                 <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-4">
                   <div className="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-500 shrink-0">
