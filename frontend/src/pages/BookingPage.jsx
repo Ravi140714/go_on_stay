@@ -269,13 +269,43 @@ const BookingPage = () => {
     showToast('Coupon removed.', 'info');
   };
 
-  const taxes = grossSubtotal * 0.18; // 18% GST
-  const discount = appliedCoupon
-    ? (appliedCoupon.discount_amount !== undefined
+  const [priceQuote, setPriceQuote] = useState(null);
+
+  useEffect(() => {
+    if (!roomId || !checkIn || !checkOut || checkOut <= checkIn) return;
+    let cancelled = false;
+    api
+      .post('/bookings/price-quote/', {
+        room_id: roomId,
+        check_in: checkIn,
+        check_out: checkOut,
+        rooms: roomsCount,
+        guests: guestsCount,
+        meal_plan: selectedMealPlan,
+        coupon_code: appliedCoupon?.code || undefined,
+      })
+      .then((res) => {
+        if (!cancelled && res?.data) {
+          setPriceQuote(res.data);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setPriceQuote(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [roomId, checkIn, checkOut, roomsCount, guestsCount, selectedMealPlan, appliedCoupon?.code]);
+
+  const taxes = priceQuote?.gst_amount ?? priceQuote?.tax_amount ?? grossSubtotal * 0.18;
+  const discount =
+    priceQuote?.discount_amount ??
+    (appliedCoupon
+      ? appliedCoupon.discount_amount !== undefined
         ? parseFloat(appliedCoupon.discount_amount)
-        : Math.min((grossSubtotal * parseFloat(appliedCoupon.discount_percentage)) / 100, parseFloat(appliedCoupon.max_discount_amount || 999999)))
-    : 0;
-  const totalAmount = Math.max(0, grossSubtotal + taxes - discount);
+        : Math.min((grossSubtotal * parseFloat(appliedCoupon.discount_percentage)) / 100, parseFloat(appliedCoupon.max_discount_amount || 999999))
+      : 0);
+  const totalAmount = priceQuote?.total_amount ?? Math.max(0, grossSubtotal + taxes - discount);
 
   const handleCreatePendingBooking = async (e) => {
     e.preventDefault();

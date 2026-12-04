@@ -1,12 +1,15 @@
-﻿import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import {
   Building2, User, Mail, Phone, Lock, CheckCircle2, ShieldCheck,
   Star, Sparkles, ArrowRight, ArrowLeft, CreditCard, QrCode, Landmark,
   Zap, Award, Check, RefreshCw, ChevronDown, AlertCircle, Search,
-  Upload, Camera, X
+  Upload, Camera, X, MapPin
 } from 'lucide-react';
 import api from '../services/api';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import { uploadImageToCloudinary } from '../utils/cloudinaryUpload';
 import { authService, ownerHotelService } from '../services';
 import { ENDPOINTS } from '../config/apiEndpoints';
 import { useAuth } from '../context/AuthContext';
@@ -110,6 +113,11 @@ const BecomeHost = () => {
   const { register, becomeHost, showToast } = useAuth();
 
   const [step, setStep] = useState(1);
+  const [addressSuggestions, setAddressSuggestions] = useState([]);
+  const [addressSearchError, setAddressSearchError] = useState('');
+  const locationMapRef = useRef(null);
+  const locationMapInstanceRef = useRef(null);
+  const locationMarkerRef = useRef(null);
 
   // Step 1: Owner & Property Details
   const [formData, setFormData] = useState({
@@ -117,10 +125,84 @@ const BecomeHost = () => {
     last_name: '',
     email: '',
     phone_number: '',
+    alternate_phone: '',
     property_type: 'HOTEL',
     hotel_name: '',
+    hotel_description: '',
+    total_floors: '',
+    total_rooms: '',
+    establishment_year: '',
+    hotel_contact_number: '',
+    hotel_email: '',
+    country: 'India',
+    state: 'Rajasthan',
     city: 'Udaipur',
+    area: '',
     address: '',
+    landmark: '',
+    pincode: '',
+    latitude: '24.5854',
+    longitude: '73.7125',
+    amenities: [],
+    rooms: [
+      {
+        id: Date.now(),
+        room_type: 'DELUXE',
+        room_name: '',
+        room_description: '',
+        num_rooms: '',
+        room_size: '',
+        bed_type: 'Queen',
+        num_beds: 1,
+        max_adults: 2,
+        max_children: 1,
+        extra_bed_available: false,
+        facilities: [],
+        base_price: '',
+        discount: '',
+        extra_adult_charge: '',
+        extra_child_charge: '',
+        extra_bed_charge: '',
+      },
+    ],
+    hotel_photos: {},
+    room_photos: {},
+    bathroom_photos: {},
+    hotel_video: null,
+    check_in_time: '',
+    check_out_time: '',
+    early_check_in: 'NO',
+    late_check_out: 'NO',
+    check_in_24h: 'NO',
+    cancellation_policy: '',
+    cancellation_description: '',
+    children_allowed: 'YES',
+    min_child_age: '',
+    max_children: '',
+    pets_allowed: 'NO',
+    pet_charges: '',
+    couples_allowed: 'YES',
+    smoking_allowed: 'NO',
+    smoking_area: 'NO',
+    other_guest_rules: '',
+    id_proof_required: 'YES',
+    accepted_id_types: [],
+    pay_at_hotel: 'NO',
+    advance_payment_required: 'NO',
+    security_deposit_required: 'NO',
+    additional_charges_desc: '',
+    account_type: 'SAVINGS',
+    branch_name: '',
+    pan_holder_name: '',
+    pan_number: '',
+    pan_document: null,
+    gst_registered: 'NO',
+    gst_number: '',
+    gst_business_name: '',
+    gst_certificate: null,
+    business_registration_doc: null,
+    ownership_proof_doc: null,
+    rent_lease_doc: null,
     username: '',
     password: '',
     password_confirm: '',
@@ -133,6 +215,117 @@ const BecomeHost = () => {
     ifsc_code: '',
     upi_id: '',
   });
+
+  useEffect(() => {
+    if (step !== 2 || !locationMapRef.current) return;
+    if (locationMapInstanceRef.current) {
+      const lat = parseFloat(formData.latitude) || 24.5854;
+      const lng = parseFloat(formData.longitude) || 73.7125;
+      locationMapInstanceRef.current.setView([lat, lng], 14);
+      if (locationMarkerRef.current) {
+        locationMarkerRef.current.setLatLng([lat, lng]);
+      }
+      return;
+    }
+    const lat = parseFloat(formData.latitude) || 24.5854;
+    const lng = parseFloat(formData.longitude) || 73.7125;
+    const map = L.map(locationMapRef.current).setView([lat, lng], 14);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
+    }).addTo(map);
+    const marker = L.marker([lat, lng], { draggable: true }).addTo(map);
+    marker.on('dragend', () => {
+      const pos = marker.getLatLng();
+      setFormData((prev) => ({
+        ...prev,
+        latitude: pos.lat.toFixed(6),
+        longitude: pos.lng.toFixed(6),
+      }));
+    });
+    map.on('click', (e) => {
+      marker.setLatLng(e.latlng);
+      setFormData((prev) => ({
+        ...prev,
+        latitude: e.latlng.lat.toFixed(6),
+        longitude: e.latlng.lng.toFixed(6),
+      }));
+    });
+    locationMapInstanceRef.current = map;
+    locationMarkerRef.current = marker;
+    setTimeout(() => {
+      if (locationMapInstanceRef.current) {
+        locationMapInstanceRef.current.invalidateSize();
+      }
+    }, 150);
+    return () => {
+      map.remove();
+      locationMapInstanceRef.current = null;
+      locationMarkerRef.current = null;
+    };
+  }, [step]);
+
+  useEffect(() => {
+    if (step !== 2 || !locationMapInstanceRef.current || !locationMarkerRef.current) return;
+    const lat = parseFloat(formData.latitude);
+    const lng = parseFloat(formData.longitude);
+    if (Number.isFinite(lat) && Number.isFinite(lng)) {
+      locationMapInstanceRef.current.setView([lat, lng], 15);
+      locationMarkerRef.current.setLatLng([lat, lng]);
+    }
+  }, [step, formData.latitude, formData.longitude]);
+
+  useEffect(() => {
+    if (step !== 2) return;
+    const address = (formData.address || '').trim();
+    const area = (formData.area || '').trim();
+    const city = (formData.city || '').trim();
+    const state = (formData.state || '').trim();
+    const country = (formData.country || '').trim();
+
+    const candidates = [
+      address ? [address, area, city, state, country] : null,
+      address ? [address, city, state, country] : null,
+      area ? [area, city, state, country] : null,
+      city ? [city, state, country] : null,
+      state ? [state, country] : null,
+      country ? [country] : null,
+    ]
+      .filter(Boolean)
+      .map((parts) => parts.filter(Boolean).join(', '))
+      .filter((q, idx, arr) => q.length > 0 && arr.indexOf(q) === idx);
+
+    if (candidates.length === 0) return;
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      for (const q of candidates) {
+        if (cancelled) return;
+        try {
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=1`
+          );
+          const data = await res.json();
+          if (!cancelled && Array.isArray(data) && data.length > 0) {
+            const lat = parseFloat(data[0].lat).toFixed(6);
+            const lng = parseFloat(data[0].lon).toFixed(6);
+            setFormData((prev) => ({
+              ...prev,
+              latitude: lat,
+              longitude: lng,
+            }));
+            return;
+          }
+        } catch {
+          // try next fallback query
+        }
+      }
+    }, 600);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [step, formData.country, formData.state, formData.city, formData.area, formData.address]);
 
   // Step 2: Subscription & Payment
   const [selectedPlan, setSelectedPlan] = useState(null);
@@ -266,7 +459,7 @@ const BecomeHost = () => {
     e.preventDefault();
     setPhoneTouched(true);
 
-    if (!formData.first_name || !formData.last_name || !formData.email || !formData.hotel_name || !formData.address) {
+    if (!formData.first_name || !formData.last_name || !formData.email || !formData.hotel_name) {
       showToast('Please fill out all required personal & hotel property details.', 'error');
       return;
     }
@@ -417,7 +610,7 @@ const BecomeHost = () => {
             setPaymentPaid(true);
             setShowPaymentModal(false);
             showToast(`🎉 Payment of ₹${targetPlan.price.toLocaleString()} Successful! Ref: ${txnId}`, 'success');
-            setStep(3);
+            setStep(9);
             window.scrollTo({ top: 0, behavior: 'smooth' });
           } catch (verifyErr) {
             console.error('Host payment verification error:', verifyErr);
@@ -761,64 +954,67 @@ const BecomeHost = () => {
             List Your Hotel & Start Hosting Guests
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 font-semibold max-w-xl mx-auto">
-            Join thousands of luxury hotel owners on GoOnStay. Complete 3 quick steps to activate your host profile and list your property.
+            Join thousands of luxury hotel owners on GoOnStay. Complete 9 quick steps to activate your host profile and list your property.
           </p>
 
           {/* Stepper Progress Bar */}
-          <div className="pt-6 max-w-2xl mx-auto">
-            <div className="flex items-center justify-between relative">
-              <div className="absolute top-1/2 left-0 right-0 h-1 bg-slate-200 -translate-y-1/2 z-0"></div>
+          <div className="pt-6 max-w-5xl mx-auto overflow-x-auto pb-2">
+            <div className="relative min-w-[640px] px-4">
+              {/* Connecting line aligned with bottom indicator circles */}
+              <div className="absolute bottom-3 left-8 right-8 h-1 bg-blue-200/80 rounded-full z-0"></div>
               <div
-                className="absolute top-1/2 left-0 h-1 bg-[#8B63B5] -translate-y-1/2 z-0 transition-all duration-500"
-                style={{ width: step === 1 ? '0%' : step === 2 ? '50%' : '100%' }}
+                className="absolute bottom-3 left-8 h-1 bg-teal-400 rounded-full z-0 transition-all duration-500"
+                style={{ width: `calc((100% - 4rem) * ${(step - 1) / 8})` }}
               ></div>
 
-              {/* Step 1 Pill */}
-              <div className="relative z-10 flex flex-col items-center gap-1.5">
-                <div
-                  className={`w-10 h-10 rounded-full font-black text-xs flex items-center justify-center transition-all ${
-                    step >= 1
-                      ? 'bg-[#8B63B5] text-white ring-4 ring-rose-100 shadow-md'
-                      : 'bg-slate-200 text-slate-600'
-                  }`}
-                >
-                  {step > 1 ? <Check className="w-5 h-5 stroke-[3]" /> : '1'}
-                </div>
-                <span className={`text-[11px] font-black uppercase tracking-wider ${step === 1 ? 'text-[#8B63B5]' : 'text-slate-500'}`}>
-                  Hotel Details
-                </span>
-              </div>
-
-              {/* Step 2 Pill */}
-              <div className="relative z-10 flex flex-col items-center gap-1.5">
-                <div
-                  className={`w-10 h-10 rounded-full font-black text-xs flex items-center justify-center transition-all ${
-                    step >= 2
-                      ? 'bg-[#8B63B5] text-white ring-4 ring-rose-100 shadow-md'
-                      : 'bg-slate-200 text-slate-600'
-                  }`}
-                >
-                  {step > 2 ? <Check className="w-5 h-5 stroke-[3]" /> : '2'}
-                </div>
-                <span className={`text-[11px] font-black uppercase tracking-wider ${step === 2 ? 'text-[#8B63B5]' : 'text-slate-500'}`}>
-                  Plan & Payment
-                </span>
-              </div>
-
-              {/* Step 3 Pill */}
-              <div className="relative z-10 flex flex-col items-center gap-1.5">
-                <div
-                  className={`w-10 h-10 rounded-full font-black text-xs flex items-center justify-center transition-all ${
-                    step === 3
-                      ? 'bg-[#8B63B5] text-white ring-4 ring-rose-100 shadow-md'
-                      : 'bg-slate-200 text-slate-600'
-                  }`}
-                >
-                  3
-                </div>
-                <span className={`text-[11px] font-black uppercase tracking-wider ${step === 3 ? 'text-[#8B63B5]' : 'text-slate-500'}`}>
-                  Security & Password
-                </span>
+              <div className="grid grid-cols-9 gap-1 relative z-10">
+                {[
+                  { num: 1, label: 'Basic', Icon: User },
+                  { num: 2, label: 'Location', Icon: MapPin },
+                  { num: 3, label: 'Amenities', Icon: Sparkles },
+                  { num: 4, label: 'Rooms', Icon: Building2 },
+                  { num: 5, label: 'Photos', Icon: Camera },
+                  { num: 6, label: 'Policies', Icon: ShieldCheck },
+                  { num: 7, label: 'Finance', Icon: Landmark },
+                  { num: 8, label: 'Plan & Pay', Icon: CreditCard },
+                  { num: 9, label: 'Security', Icon: Lock },
+                ].map(({ num, label, Icon }) => {
+                  const isCompleted = step > num;
+                  const isActive = step === num;
+                  return (
+                    <div key={num} className="flex flex-col items-center gap-2">
+                      <Icon
+                        className={`w-5 h-5 sm:w-6 sm:h-6 transition-colors ${
+                          isActive
+                            ? 'text-slate-900 stroke-[2.4]'
+                            : 'text-blue-400/75 stroke-[1.75]'
+                        }`}
+                      />
+                      <span
+                        className={`text-[10px] sm:text-xs text-center whitespace-nowrap transition-colors ${
+                          isActive
+                            ? 'font-bold text-slate-900'
+                            : 'font-medium text-slate-600'
+                        }`}
+                      >
+                        {label}
+                      </span>
+                      <div
+                        className={`w-6 h-6 rounded-full flex items-center justify-center transition-all ${
+                          isCompleted
+                            ? 'bg-emerald-300/90 text-emerald-950'
+                            : 'bg-slate-200/90 text-slate-500'
+                        }`}
+                      >
+                        {isCompleted ? (
+                          <Check className="w-3.5 h-3.5 stroke-[3]" />
+                        ) : (
+                          <span className="w-2 h-0.5 bg-slate-500 rounded-full" />
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -1097,20 +1293,104 @@ const BecomeHost = () => {
                 </div>
               </div>
 
-              {/* Property Address */}
+              {/* Hotel Description */}
               <div>
                 <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1.5">
-                  Full Property Address <span className="text-[#8B63B5]">*</span>
+                  Hotel Description <span className="text-[#8B63B5]">*</span>
                 </label>
-                <input
-                  type="text"
+                <textarea
                   required
-                  name="address"
-                  value={formData.address}
+                  rows={3}
+                  name="hotel_description"
+                  value={formData.hotel_description}
                   onChange={handleInputChange}
-                  placeholder="Plot 45, Pichola Lake Road, Udaipur"
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-rose-600 focus:bg-white"
+                  placeholder="Describe your property, key highlights, and guest experience..."
+                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-rose-600 focus:bg-white resize-y"
                 />
+              </div>
+
+              {/* Floors, Rooms & Establishment Year */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1.5">
+                    Total Floors <span className="text-[#8B63B5]">*</span>
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min={1}
+                    max={100}
+                    name="total_floors"
+                    value={formData.total_floors}
+                    onChange={handleInputChange}
+                    placeholder="e.g. 4"
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-rose-600 focus:bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1.5">
+                    Total Rooms <span className="text-[#8B63B5]">*</span>
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min={1}
+                    max={1000}
+                    name="total_rooms"
+                    value={formData.total_rooms}
+                    onChange={handleInputChange}
+                    placeholder="e.g. 24"
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-rose-600 focus:bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1.5">
+                    Establishment Year <span className="text-[#8B63B5]">*</span>
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min={1900}
+                    max={new Date().getFullYear()}
+                    name="establishment_year"
+                    value={formData.establishment_year}
+                    onChange={handleInputChange}
+                    placeholder="e.g. 2018"
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-rose-600 focus:bg-white"
+                  />
+                </div>
+              </div>
+
+              {/* Hotel Contact Number & Hotel Email */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1.5">
+                    Hotel Contact Number <span className="text-[#8B63B5]">*</span>
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    name="hotel_contact_number"
+                    value={formData.hotel_contact_number}
+                    onChange={handleInputChange}
+                    placeholder="0294-2412345 or 9876543210"
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-rose-600 focus:bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1.5">
+                    Hotel Email <span className="text-[#8B63B5]">*</span>
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    name="hotel_email"
+                    value={formData.hotel_email}
+                    onChange={handleInputChange}
+                    placeholder="reservations@royalpalace.com"
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-rose-600 focus:bg-white"
+                  />
+                </div>
               </div>
 
               {/* Submit Step 1 Button */}
@@ -1140,6 +1420,1453 @@ const BecomeHost = () => {
 
         {/* STEP 2: SUBSCRIPTION PLAN & PAYMENT */}
         {step === 2 && (
+          <div className="card-white p-6 sm:p-8 space-y-6 border border-slate-200 shadow-lg rounded-3xl animate-fade-in">
+            <div className="border-b border-slate-100 pb-4">
+              <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
+                <MapPin className="w-5 h-5 text-[#8B63B5]" /> Step 2: Property Location & Map Coordinates
+              </h2>
+              <p className="text-xs text-slate-500 font-semibold mt-1">
+                Enter your property&apos;s complete address and pin the exact coordinates.
+              </p>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!formData.country || !formData.state || !formData.city || !formData.area.trim() || !formData.address.trim() || !/^\d{6}$/.test(String(formData.pincode || '').trim())) {
+                  showToast('Please complete all required location fields and enter a valid 6-digit pincode.', 'error');
+                  return;
+                }
+                setStep(3);
+              }}
+              className="space-y-5"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1.5">
+                    Country <span className="text-[#8B63B5]">*</span>
+                  </label>
+                  <select
+                    required
+                    name="country"
+                    value={formData.country}
+                    onChange={handleInputChange}
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-rose-600 focus:bg-white"
+                  >
+                    <option value="India">India</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1.5">
+                    State <span className="text-[#8B63B5]">*</span>
+                  </label>
+                  <select
+                    required
+                    name="state"
+                    value={formData.state}
+                    onChange={handleInputChange}
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-rose-600 focus:bg-white"
+                  >
+                    <option value="Rajasthan">Rajasthan</option>
+                    <option value="Gujarat">Gujarat</option>
+                    <option value="Maharashtra">Maharashtra</option>
+                    <option value="Goa">Goa</option>
+                    <option value="Delhi">Delhi</option>
+                    <option value="Karnataka">Karnataka</option>
+                    <option value="Kerala">Kerala</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1.5">
+                    City <span className="text-[#8B63B5]">*</span>
+                  </label>
+                  <select
+                    required
+                    name="city"
+                    value={formData.city}
+                    onChange={handleInputChange}
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-rose-600 focus:bg-white"
+                  >
+                    {(
+                      {
+                        Rajasthan: ['Udaipur', 'Jaipur', 'Jodhpur', 'Jaisalmer', 'Mount Abu'],
+                        Gujarat: ['Ahmedabad', 'Surat', 'Vadodara', 'Rajkot', 'Dwarka'],
+                        Maharashtra: ['Mumbai', 'Pune', 'Lonavala', 'Mahabaleshwar', 'Nashik'],
+                        Goa: ['North Goa', 'South Goa', 'Panaji', 'Calangute'],
+                        Delhi: ['New Delhi', 'South Delhi', 'Connaught Place'],
+                        Karnataka: ['Bengaluru', 'Mysuru', 'Coorg', 'Hampi'],
+                        Kerala: ['Kochi', 'Munnar', 'Alleppey', 'Thiruvananthapuram'],
+                      }[formData.state] || ['Udaipur']
+                    ).map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1.5">
+                    Area / Locality <span className="text-[#8B63B5]">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    name="area"
+                    value={formData.area}
+                    onChange={handleInputChange}
+                    placeholder="e.g. Pichola Lake Area, Navrangpura"
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-rose-600 focus:bg-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1.5">
+                    Pincode <span className="text-[#8B63B5]">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    inputMode="numeric"
+                    maxLength={6}
+                    name="pincode"
+                    value={formData.pincode}
+                    onChange={handleInputChange}
+                    placeholder="e.g. 313001"
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-rose-600 focus:bg-white"
+                  />
+                </div>
+              </div>
+
+              <div className="relative">
+                <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1.5">
+                  Full Property Address <span className="text-[#8B63B5]">*</span>
+                </label>
+                <textarea
+                  required
+                  rows={2}
+                  name="address"
+                  value={formData.address}
+                  onChange={async (e) => {
+                    handleInputChange(e);
+                    const q = e.target.value.trim();
+                    setAddressSearchError('');
+                    if (q.length < 4) {
+                      setAddressSuggestions([]);
+                      return;
+                    }
+                    try {
+                      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=5`);
+                      const data = await res.json();
+                      if (Array.isArray(data) && data.length > 0) {
+                        setAddressSuggestions(data);
+                      } else {
+                        setAddressSuggestions([]);
+                        setAddressSearchError('No matching address found. Try adding city or landmark.');
+                      }
+                    } catch {
+                      setAddressSuggestions([]);
+                    }
+                  }}
+                  placeholder="Type address e.g. Uttamnagar Road, Nikol, Ahmedabad"
+                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-rose-600 focus:bg-white"
+                />
+                {addressSearchError && (
+                  <p className="text-[11px] font-bold text-amber-700 mt-1">{addressSearchError}</p>
+                )}
+                {addressSuggestions.length > 0 && (
+                  <div className="absolute z-30 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl max-h-48 overflow-y-auto">
+                    {addressSuggestions.map((item) => (
+                      <button
+                        key={item.place_id}
+                        type="button"
+                        onClick={() => {
+                          const lat = parseFloat(item.lat).toFixed(6);
+                          const lng = parseFloat(item.lon).toFixed(6);
+                          setFormData((prev) => ({
+                            ...prev,
+                            address: item.display_name,
+                            latitude: lat,
+                            longitude: lng,
+                          }));
+                          setAddressSuggestions([]);
+                          setAddressSearchError('');
+                          if (locationMapInstanceRef.current && locationMarkerRef.current) {
+                            locationMapInstanceRef.current.setView([parseFloat(lat), parseFloat(lng)], 16);
+                            locationMarkerRef.current.setLatLng([parseFloat(lat), parseFloat(lng)]);
+                          }
+                        }}
+                        className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-[#F4EFFA] hover:text-[#764EA0] border-b border-slate-100 last:border-b-0 cursor-pointer"
+                      >
+                        {item.display_name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <label className="block text-xs font-black uppercase tracking-wider text-slate-800">
+                  Pin Exact Hotel Location on Map (Drag Marker or Click Map)
+                </label>
+                <div ref={locationMapRef} className="w-full h-56 rounded-2xl border border-slate-200 z-10 overflow-hidden" />
+              </div>
+
+              <div>
+                <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1.5">
+                  Nearby Landmark <span className="text-slate-400 font-semibold normal-case">(Optional)</span>
+                </label>
+                <input
+                  type="text"
+                  name="landmark"
+                  value={formData.landmark}
+                  onChange={handleInputChange}
+                  placeholder="e.g. Near City Palace Gate"
+                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-rose-600 focus:bg-white"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1.5">
+                    Latitude <span className="text-[#8B63B5]">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    readOnly
+                    name="latitude"
+                    value={formData.latitude}
+                    placeholder="24.5854"
+                    className="w-full px-4 py-2.5 bg-slate-100 border border-slate-300 rounded-xl text-xs font-mono font-bold text-slate-600 outline-none cursor-not-allowed"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1.5">
+                    Longitude <span className="text-[#8B63B5]">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    readOnly
+                    name="longitude"
+                    value={formData.longitude}
+                    placeholder="73.7125"
+                    className="w-full px-4 py-2.5 bg-slate-100 border border-slate-300 rounded-xl text-xs font-mono font-bold text-slate-600 outline-none cursor-not-allowed"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-4 flex items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => setStep(1)}
+                  className="px-6 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold uppercase tracking-wider cursor-pointer"
+                >
+                  Previous
+                </button>
+                <button
+                  type="submit"
+                  className="btn-rose py-3 px-8 text-xs uppercase tracking-wider font-extrabold rounded-xl shadow-md shadow-rose-600/25 flex items-center gap-2 cursor-pointer"
+                >
+                  <span>Save & Continue</span>
+                  <ArrowRight className="w-4 h-4 stroke-[3]" />
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        {step === 3 && (
+          <div className="card-white p-6 sm:p-8 space-y-6 border border-slate-200 shadow-lg rounded-3xl animate-fade-in">
+            <div className="border-b border-slate-100 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
+                  <Sparkles className="w-5 h-5 text-[#8B63B5]" /> Step 3: Property Amenities
+                </h2>
+                <p className="text-xs text-slate-500 font-semibold mt-1">
+                  Select all facilities and services available at your property.
+                </p>
+              </div>
+              <span className="px-3 py-1 rounded-full bg-[#F4EFFA] text-[#8B63B5] text-xs font-black self-start sm:self-auto">
+                {formData.amenities.length} Selected
+              </span>
+            </div>
+
+            <div className="space-y-6">
+              {[
+                {
+                  title: 'General Amenities',
+                  items: ['Free Wi-Fi', 'Air Conditioning', 'Lift / Elevator', 'Power Backup', '24-Hour Front Desk', 'Housekeeping', 'Room Service', 'Laundry Service'],
+                },
+                {
+                  title: 'Food & Dining',
+                  items: ['Restaurant', 'Complimentary Breakfast', 'Room Dining', 'Cafe', 'Bar', 'Kitchen'],
+                },
+                {
+                  title: 'Parking & Transport',
+                  items: ['Free Parking', 'Paid Parking', 'Valet Parking', 'Airport Transfers', 'Car Rental'],
+                },
+                {
+                  title: 'Recreation & Wellness',
+                  items: ['Swimming Pool', 'Gym / Fitness Centre', 'Spa', 'Indoor Games', 'Outdoor Activities', 'Garden'],
+                },
+                {
+                  title: 'Safety & Security',
+                  items: ['CCTV Surveillance', '24-Hour Security', 'Fire Extinguishers', 'Smoke Detectors', 'First Aid Kit', 'Emergency Exit'],
+                },
+                {
+                  title: 'Business Facilities',
+                  items: ['Conference Room', 'Meeting Room', 'Business Centre', 'Banquet Hall'],
+                },
+                {
+                  title: 'Accessibility',
+                  items: ['Wheelchair Access', 'Accessible Washroom', 'Accessible Parking'],
+                },
+                {
+                  title: 'Family Facilities',
+                  items: ['Kids Play Area', 'Family Rooms', "Children's Activities"],
+                },
+              ].map((cat) => (
+                <div key={cat.title} className="space-y-2.5">
+                  <h3 className="text-xs font-black uppercase tracking-wider text-slate-700">{cat.title}</h3>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+                    {cat.items.map((item) => {
+                      const isSelected = formData.amenities.includes(item);
+                      return (
+                        <button
+                          key={item}
+                          type="button"
+                          onClick={() => {
+                            setFormData((prev) => ({
+                              ...prev,
+                              amenities: isSelected
+                                ? prev.amenities.filter((a) => a !== item)
+                                : [...prev.amenities, item],
+                            }));
+                          }}
+                          className={`px-3 py-2.5 rounded-xl border text-left text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+                            isSelected
+                              ? 'border-[#8B63B5] bg-[#F4EFFA] text-[#764EA0] shadow-xs'
+                              : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300'
+                          }`}
+                        >
+                          <span
+                            className={`w-4 h-4 rounded flex items-center justify-center shrink-0 border ${
+                              isSelected ? 'bg-[#8B63B5] border-[#8B63B5] text-white' : 'bg-white border-slate-300'
+                            }`}
+                          >
+                            {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
+                          </span>
+                          <span className="truncate">{item}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="pt-4 flex items-center justify-between gap-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setStep(2)}
+                className="px-6 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold uppercase tracking-wider cursor-pointer"
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                onClick={() => setStep(4)}
+                className="btn-rose py-3 px-8 text-xs uppercase tracking-wider font-extrabold rounded-xl shadow-md shadow-rose-600/25 flex items-center gap-2 cursor-pointer"
+              >
+                <span>Save & Continue</span>
+                <ArrowRight className="w-4 h-4 stroke-[3]" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {step === 4 && (
+          <div className="card-white p-6 sm:p-8 space-y-6 border border-slate-200 shadow-lg rounded-3xl animate-fade-in">
+            <div className="border-b border-slate-100 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
+                  <Building2 className="w-5 h-5 text-[#8B63B5]" /> Step 4: Room Categories & Pricing
+                </h2>
+                <p className="text-xs text-slate-500 font-semibold mt-1">
+                  Configure room categories, inventory, facilities, and nightly pricing.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    rooms: [
+                      ...prev.rooms,
+                      {
+                        id: Date.now() + Math.random(),
+                        room_type: 'STANDARD',
+                        room_name: '',
+                        room_description: '',
+                        num_rooms: '',
+                        room_size: '',
+                        bed_type: 'Queen',
+                        num_beds: 1,
+                        max_adults: 2,
+                        max_children: 1,
+                        extra_bed_available: false,
+                        facilities: [],
+                        base_price: '',
+                        discount: '',
+                        extra_adult_charge: '',
+                        extra_child_charge: '',
+                        extra_bed_charge: '',
+                      },
+                    ],
+                  }))
+                }
+                className="px-4 py-2 rounded-xl bg-[#F4EFFA] hover:bg-[#EAE0F5] text-[#8B63B5] border border-[#E4D7F5] text-xs font-black cursor-pointer shrink-0"
+              >
+                + Add Room Category
+              </button>
+            </div>
+
+            {(() => {
+              const declaredTotal = Number(formData.total_rooms) || 0;
+              const sumRooms = formData.rooms.reduce((acc, r) => acc + (Number(r.num_rooms) || 0), 0);
+              const mismatch = declaredTotal > 0 && sumRooms !== declaredTotal;
+              return (
+                <div className={`p-3 rounded-xl border text-xs font-bold flex items-center justify-between ${mismatch ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-emerald-50 border-emerald-200 text-emerald-800'}`}>
+                  <span>Category Inventory Total: {sumRooms} rooms</span>
+                  {declaredTotal > 0 && <span>Declared Hotel Total: {declaredTotal} rooms</span>}
+                </div>
+              );
+            })()}
+
+            <div className="space-y-6">
+              {formData.rooms.map((room, idx) => {
+                const base = Number(room.base_price) || 0;
+                const disc = Number(room.discount) || 0;
+                const finalPrice = Math.max(0, base - disc);
+                const updateRoom = (patch) => {
+                  setFormData((prev) => ({
+                    ...prev,
+                    rooms: prev.rooms.map((r, i) => (i === idx ? { ...r, ...patch } : r)),
+                  }));
+                };
+                return (
+                  <div key={room.id || idx} className="p-4 sm:p-5 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-4">
+                    <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                      <h3 className="text-sm font-black text-slate-900">Room Category #{idx + 1}</h3>
+                      {formData.rooms.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (window.confirm('Remove this room category?')) {
+                              setFormData((prev) => ({
+                                ...prev,
+                                rooms: prev.rooms.filter((_, i) => i !== idx),
+                              }));
+                            }
+                          }}
+                          className="text-xs font-bold text-rose-600 hover:underline cursor-pointer"
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-black uppercase text-slate-700 mb-1">Room Type *</label>
+                        <select
+                          value={room.room_type}
+                          onChange={(e) => updateRoom({ room_type: e.target.value })}
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5]"
+                        >
+                          <option value="STANDARD">Standard</option>
+                          <option value="DELUXE">Deluxe</option>
+                          <option value="PREMIUM">Premium</option>
+                          <option value="SUITE">Suite</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-black uppercase text-slate-700 mb-1">Room Name *</label>
+                        <input
+                          type="text"
+                          value={room.room_name}
+                          onChange={(e) => updateRoom({ room_name: e.target.value })}
+                          placeholder="e.g. Deluxe King Room"
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-black uppercase text-slate-700 mb-1">Number of Rooms *</label>
+                        <input
+                          type="number"
+                          min={1}
+                          value={room.num_rooms}
+                          onChange={(e) => updateRoom({ num_rooms: e.target.value })}
+                          placeholder="e.g. 10"
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5]"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-black uppercase text-slate-700 mb-1">Room Description *</label>
+                      <textarea
+                        rows={2}
+                        value={room.room_description}
+                        onChange={(e) => updateRoom({ room_description: e.target.value })}
+                        placeholder="Describe room view, comfort, and layout..."
+                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5]"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-black uppercase text-slate-700 mb-1">Size (sq. ft.) *</label>
+                        <input
+                          type="number"
+                          min={50}
+                          value={room.room_size}
+                          onChange={(e) => updateRoom({ room_size: e.target.value })}
+                          placeholder="280"
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-black uppercase text-slate-700 mb-1">Bed Type *</label>
+                        <select
+                          value={room.bed_type}
+                          onChange={(e) => updateRoom({ bed_type: e.target.value })}
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5]"
+                        >
+                          <option value="Single">Single</option>
+                          <option value="Double">Double</option>
+                          <option value="Queen">Queen</option>
+                          <option value="King">King</option>
+                          <option value="Twin">Twin</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-black uppercase text-slate-700 mb-1">Beds *</label>
+                        <input
+                          type="number"
+                          min={1}
+                          value={room.num_beds}
+                          onChange={(e) => updateRoom({ num_beds: e.target.value })}
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-black uppercase text-slate-700 mb-1">Max Adults *</label>
+                        <input
+                          type="number"
+                          min={1}
+                          value={room.max_adults}
+                          onChange={(e) => updateRoom({ max_adults: e.target.value })}
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-black uppercase text-slate-700 mb-1">Max Children</label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={room.max_children}
+                          onChange={(e) => updateRoom({ max_children: e.target.value })}
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5]"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <label className="text-[11px] font-black uppercase text-slate-700">Extra Bed Available:</label>
+                      <select
+                        value={room.extra_bed_available ? 'YES' : 'NO'}
+                        onChange={(e) => updateRoom({ extra_bed_available: e.target.value === 'YES' })}
+                        className="px-3 py-1.5 bg-white border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5]"
+                      >
+                        <option value="NO">No</option>
+                        <option value="YES">Yes</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-black uppercase text-slate-700 mb-1.5">Room Facilities</label>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        {[
+                          'Air Conditioning', 'Television', 'Free Wi-Fi', 'Attached Bathroom',
+                          'Balcony', 'Wardrobe', 'Mini Fridge', 'Work Desk',
+                          'Electric Kettle', 'Room Heater', 'Telephone', 'Hair Dryer',
+                        ].map((fac) => {
+                          const checked = room.facilities.includes(fac);
+                          return (
+                            <label key={fac} className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() =>
+                                  updateRoom({
+                                    facilities: checked
+                                      ? room.facilities.filter((f) => f !== fac)
+                                      : [...room.facilities, fac],
+                                  })
+                                }
+                                className="rounded accent-[#8B63B5]"
+                              />
+                              <span className="truncate">{fac}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-200">
+                      <div>
+                        <label className="block text-[11px] font-black uppercase text-slate-700 mb-1">Base Price / Night (₹) *</label>
+                        <input
+                          type="number"
+                          min={1}
+                          value={room.base_price}
+                          onChange={(e) => updateRoom({ base_price: e.target.value })}
+                          placeholder="2500"
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-black uppercase text-slate-700 mb-1">Discount (₹ Optional)</label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={room.discount}
+                          onChange={(e) => updateRoom({ discount: e.target.value })}
+                          placeholder="0"
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-black uppercase text-slate-700 mb-1">Final Price (₹)</label>
+                        <div className="w-full px-3 py-2 bg-emerald-50 border border-emerald-200 rounded-xl text-xs font-black text-emerald-700">
+                          ₹{finalPrice.toLocaleString('en-IN')}
+                        </div>
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-black uppercase text-slate-700 mb-1">Extra Adult Charge (₹)</label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={room.extra_adult_charge}
+                          onChange={(e) => updateRoom({ extra_adult_charge: e.target.value })}
+                          placeholder="Optional"
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-black uppercase text-slate-700 mb-1">Extra Child Charge (₹)</label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={room.extra_child_charge}
+                          onChange={(e) => updateRoom({ extra_child_charge: e.target.value })}
+                          placeholder="Optional"
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-black uppercase text-slate-700 mb-1">Extra Bed Charge (₹)</label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={room.extra_bed_charge}
+                          onChange={(e) => updateRoom({ extra_bed_charge: e.target.value })}
+                          placeholder="Optional"
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5]"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="pt-4 flex items-center justify-between gap-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setStep(3)}
+                className="px-6 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold uppercase tracking-wider cursor-pointer"
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const invalid = formData.rooms.some((r) => !r.room_name.trim() || !(Number(r.num_rooms) > 0) || !(Number(r.base_price) > 0));
+                  if (invalid) {
+                    showToast('Please enter Room Name, valid Number of Rooms, and Base Price for all room categories.', 'error');
+                    return;
+                  }
+                  const declaredTotal = Number(formData.total_rooms) || 0;
+                  const sumRooms = formData.rooms.reduce((acc, r) => acc + (Number(r.num_rooms) || 0), 0);
+                  if (declaredTotal > 0 && sumRooms !== declaredTotal) {
+                    showToast(`Total category rooms (${sumRooms}) must match Total Rooms (${declaredTotal}) from Basic Info.`, 'error');
+                    return;
+                  }
+                  setStep(5);
+                }}
+                className="btn-rose py-3 px-8 text-xs uppercase tracking-wider font-extrabold rounded-xl shadow-md shadow-rose-600/25 flex items-center gap-2 cursor-pointer"
+              >
+                <span>Save & Continue</span>
+                <ArrowRight className="w-4 h-4 stroke-[3]" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {step === 5 && (() => {
+          const HOTEL_PHOTO_CATS = [
+            'Hotel Exterior',
+            'Hotel Entrance',
+            'Reception / Lobby',
+            'Restaurant / Dining Area',
+            'Swimming Pool',
+            'Gym / Fitness Area',
+            'Garden / Outdoor Area',
+            'Other Hotel Facilities',
+          ];
+          const totalHotelPhotos = HOTEL_PHOTO_CATS.reduce(
+            (sum, cat) => sum + ((formData.hotel_photos?.[cat] || []).length),
+            0
+          );
+
+          const handleUploadFiles = async (files, onSuccess) => {
+            const validTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+            const list = Array.from(files || []);
+            for (const file of list) {
+              if (!validTypes.includes(file.type)) {
+                showToast(`Unsupported format for ${file.name}. Use JPG, JPEG, PNG, or WEBP.`, 'error');
+                continue;
+              }
+              try {
+                const res = await uploadImageToCloudinary(file, { category: 'hotels' });
+                const url = typeof res === 'string' ? res : res?.secure_url || res?.url;
+                if (url) onSuccess({ url, name: file.name });
+              } catch (err) {
+                console.warn('Cloudinary upload unavailable, using local file preview:', err);
+                const localUrl = URL.createObjectURL(file);
+                onSuccess({ url: localUrl, file, name: file.name, isLocal: true });
+              }
+            }
+          };
+
+          return (
+            <div className="card-white p-6 sm:p-8 space-y-6 border border-slate-200 shadow-lg rounded-3xl animate-fade-in">
+              <div className="border-b border-slate-100 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
+                    <Camera className="w-5 h-5 text-[#8B63B5]" /> Step 5: Photos &amp; Videos
+                  </h2>
+                  <p className="text-xs text-slate-500 font-semibold mt-1">
+                    Upload at least 5 hotel photos (mandatory). Room/bathroom photos and video are optional.
+                  </p>
+                </div>
+                <span className={`px-3 py-1 rounded-full text-xs font-black self-start sm:self-auto ${totalHotelPhotos >= 5 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200'}`}>
+                  {totalHotelPhotos}/5 Hotel Photos
+                </span>
+              </div>
+
+              {/* 1. Hotel Photos */}
+              <div className="space-y-4">
+                <h3 className="text-sm font-black text-slate-900">1. Hotel Photos (Minimum 5 Required)</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {HOTEL_PHOTO_CATS.map((cat) => {
+                    const imgs = formData.hotel_photos?.[cat] || [];
+                    return (
+                      <div key={cat} className="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-black text-slate-800">{cat}</span>
+                          <label className="px-3 py-1.5 rounded-xl bg-[#F4EFFA] hover:bg-[#EAE0F5] text-[#8B63B5] text-[11px] font-black cursor-pointer">
+                            + Browse
+                            <input
+                              type="file"
+                              multiple
+                              accept=".jpg,.jpeg,.png,.webp"
+                              className="hidden"
+                              onChange={(e) => {
+                                handleUploadFiles(e.target.files, (item) => {
+                                  setFormData((prev) => ({
+                                    ...prev,
+                                    hotel_photos: {
+                                      ...prev.hotel_photos,
+                                      [cat]: [...(prev.hotel_photos?.[cat] || []), item],
+                                    },
+                                  }));
+                                });
+                                e.target.value = '';
+                              }}
+                            />
+                          </label>
+                        </div>
+                        {imgs.length > 0 && (
+                          <div className="grid grid-cols-3 gap-2">
+                            {imgs.map((img, i) => (
+                              <div key={img.url + i} className="relative rounded-xl overflow-hidden border border-slate-200 h-20 bg-white">
+                                <img src={img.url} alt={cat} className="w-full h-full object-cover" />
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setFormData((prev) => ({
+                                      ...prev,
+                                      hotel_photos: {
+                                        ...prev.hotel_photos,
+                                        [cat]: (prev.hotel_photos?.[cat] || []).filter((_, idx) => idx !== i),
+                                      },
+                                    }))
+                                  }
+                                  className="absolute top-1 right-1 w-5 h-5 rounded-full bg-slate-900/75 text-white flex items-center justify-center text-[10px] cursor-pointer"
+                                  title="Remove"
+                                >
+                                  <X className="w-3 h-3" />
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 2. Room Category & Bathroom Photos */}
+              <div className="space-y-4 pt-2 border-t border-slate-100">
+                <h3 className="text-sm font-black text-slate-900">2. Room Category &amp; Bathroom Photos</h3>
+                <div className="space-y-3">
+                  {formData.rooms.map((room, rIdx) => {
+                    const rKey = String(room.id || rIdx);
+                    const rImgs = formData.room_photos?.[rKey] || [];
+                    const bImgs = formData.bathroom_photos?.[rKey] || [];
+                    return (
+                      <div key={rKey} className="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-3">
+                        <div className="text-xs font-black text-slate-900">
+                          {room.room_name || `Room Category #${rIdx + 1}`} ({room.room_type})
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div className="p-3 rounded-xl bg-white border border-slate-200 space-y-2">
+                            <div className="flex items-center justify-between">
+                              <span className="text-[11px] font-bold text-slate-700">Room Photos ({rImgs.length})</span>
+                              <label className="text-[11px] font-black text-[#8B63B5] cursor-pointer">
+                                + Upload
+                                <input
+                                  type="file"
+                                  multiple
+                                  accept=".jpg,.jpeg,.png,.webp"
+                                  className="hidden"
+                                  onChange={(e) => {
+                                    handleUploadFiles(e.target.files, (item) => {
+                                      setFormData((prev) => ({
+                                        ...prev,
+                                        room_photos: {
+                                          ...prev.room_photos,
+                                          [rKey]: [...(prev.room_photos?.[rKey] || []), item],
+                                        },
+                                      }));
+                                    });
+                                    e.target.value = '';
+                                  }}
+                                />
+                              </label>
+                            </div>
+                            {rImgs.length > 0 && (
+                              <div className="grid grid-cols-3 gap-1.5">
+                                {rImgs.map((img, i) => (
+                                  <div key={img.url + i} className="relative rounded-lg overflow-hidden h-16 border border-slate-200">
+                                    <img src={img.url} alt="Room" className="w-full h-full object-cover" />
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setFormData((prev) => ({
+                                          ...prev,
+                                          room_photos: {
+                                            ...prev.room_photos,
+                                            [rKey]: (prev.room_photos?.[rKey] || []).filter((_, idx) => idx !== i),
+                                          },
+                                        }))
+                                      }
+                                      className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-slate-900/75 text-white flex items-center justify-center cursor-pointer"
+                                    >
+                                      <X className="w-2.5 h-2.5" />
+                                    </button>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="p-3 rounded-xl bg-white border border-slate-200 space-y-2">
+                            <div className="flex items-center justify-between">
+                              <span className="text-[11px] font-bold text-slate-700">Bathroom Photos ({bImgs.length})</span>
+                              <label className="text-[11px] font-black text-[#8B63B5] cursor-pointer">
+                                + Upload
+                                <input
+                                  type="file"
+                                  multiple
+                                  accept=".jpg,.jpeg,.png,.webp"
+                                  className="hidden"
+                                  onChange={(e) => {
+                                    handleUploadFiles(e.target.files, (item) => {
+                                      setFormData((prev) => ({
+                                        ...prev,
+                                        bathroom_photos: {
+                                          ...prev.bathroom_photos,
+                                          [rKey]: [...(prev.bathroom_photos?.[rKey] || []), item],
+                                        },
+                                      }));
+                                    });
+                                    e.target.value = '';
+                                  }}
+                                />
+                              </label>
+                            </div>
+                            {bImgs.length > 0 && (
+                              <div className="grid grid-cols-3 gap-1.5">
+                                {bImgs.map((img, i) => (
+                                  <div key={img.url + i} className="relative rounded-lg overflow-hidden h-16 border border-slate-200">
+                                    <img src={img.url} alt="Bathroom" className="w-full h-full object-cover" />
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setFormData((prev) => ({
+                                          ...prev,
+                                          bathroom_photos: {
+                                            ...prev.bathroom_photos,
+                                            [rKey]: (prev.bathroom_photos?.[rKey] || []).filter((_, idx) => idx !== i),
+                                          },
+                                        }))
+                                      }
+                                      className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-slate-900/75 text-white flex items-center justify-center cursor-pointer"
+                                    >
+                                      <X className="w-2.5 h-2.5" />
+                                    </button>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 3. Hotel Video (Optional) */}
+              <div className="space-y-2 pt-2 border-t border-slate-100">
+                <h3 className="text-sm font-black text-slate-900">
+                  3. Hotel Video <span className="text-slate-400 font-semibold text-xs">(Optional)</span>
+                </h3>
+                <div className="p-4 rounded-2xl border border-dashed border-slate-300 bg-slate-50 flex flex-col sm:flex-row items-center justify-between gap-3">
+                  <span className="text-xs font-semibold text-slate-600">
+                    {formData.hotel_video ? `Selected: ${formData.hotel_video.name}` : 'Upload a walkthrough video (MP4/WEBM, optional).'}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <label className="px-4 py-2 rounded-xl bg-white border border-slate-300 text-xs font-bold text-slate-700 cursor-pointer hover:bg-slate-100">
+                      {formData.hotel_video ? 'Replace Video' : 'Browse Video'}
+                      <input
+                        type="file"
+                        accept="video/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) {
+                            setFormData((prev) => ({
+                              ...prev,
+                              hotel_video: { url: URL.createObjectURL(file), name: file.name },
+                            }));
+                          }
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
+                    {formData.hotel_video && (
+                      <button
+                        type="button"
+                        onClick={() => setFormData((prev) => ({ ...prev, hotel_video: null }))}
+                        className="px-3 py-2 rounded-xl bg-rose-50 text-rose-600 text-xs font-bold cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-4 flex items-center justify-between gap-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setStep(4)}
+                  className="px-6 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold uppercase tracking-wider cursor-pointer"
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (totalHotelPhotos < 5) {
+                      showToast('Please upload at least 5 hotel photos to continue.', 'error');
+                      return;
+                    }
+                    setStep(6);
+                  }}
+                  className="btn-rose py-3 px-8 text-xs uppercase tracking-wider font-extrabold rounded-xl shadow-md shadow-rose-600/25 flex items-center gap-2 cursor-pointer"
+                >
+                  <span>Save &amp; Continue</span>
+                  <ArrowRight className="w-4 h-4 stroke-[3]" />
+                </button>
+              </div>
+            </div>
+          );
+        })()}
+
+        {step === 6 && (
+          <div className="card-white p-6 sm:p-8 space-y-6 border border-slate-200 shadow-lg rounded-3xl animate-fade-in">
+            <div className="border-b border-slate-100 pb-4">
+              <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
+                <ShieldCheck className="w-5 h-5 text-[#8B63B5]" /> Step 6: Property Policies &amp; Rules
+              </h2>
+              <p className="text-xs text-slate-500 font-semibold mt-1">
+                Configure check-in/check-out timings, cancellation policy, guest rules, and ID requirements.
+              </p>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!formData.check_in_time || !formData.check_out_time || !formData.cancellation_policy) {
+                  showToast('Please select Check-in Time, Check-out Time, and Cancellation Policy.', 'error');
+                  return;
+                }
+                setStep(7);
+              }}
+              className="space-y-6"
+            >
+              {/* 1. Check-in & Check-out */}
+              <div className="space-y-3">
+                <h3 className="text-sm font-black text-slate-900">1. Check-in &amp; Check-out Policies</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-black uppercase text-slate-700 mb-1">Check-in Time *</label>
+                    <input
+                      type="time"
+                      required
+                      name="check_in_time"
+                      value={formData.check_in_time}
+                      onChange={handleInputChange}
+                      className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5] focus:bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-black uppercase text-slate-700 mb-1">Check-out Time *</label>
+                    <input
+                      type="time"
+                      required
+                      name="check_out_time"
+                      value={formData.check_out_time}
+                      onChange={handleInputChange}
+                      className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5] focus:bg-white"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {[
+                    { name: 'early_check_in', label: 'Early Check-in Allowed' },
+                    { name: 'late_check_out', label: 'Late Check-out Allowed' },
+                    { name: 'check_in_24h', label: '24-Hour Check-in' },
+                  ].map((f) => (
+                    <div key={f.name}>
+                      <label className="block text-[11px] font-black uppercase text-slate-700 mb-1">{f.label}</label>
+                      <select
+                        name={f.name}
+                        value={formData[f.name]}
+                        onChange={handleInputChange}
+                        className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5]"
+                      >
+                        <option value="YES">Yes</option>
+                        <option value="NO">No</option>
+                      </select>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* 2. Cancellation Policy */}
+              <div className="space-y-3 pt-2 border-t border-slate-100">
+                <h3 className="text-sm font-black text-slate-900">2. Cancellation Policy</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-black uppercase text-slate-700 mb-1">Policy Type *</label>
+                    <select
+                      required
+                      name="cancellation_policy"
+                      value={formData.cancellation_policy}
+                      onChange={handleInputChange}
+                      className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5]"
+                    >
+                      <option value="">Select Cancellation Policy</option>
+                      <option value="FREE_CANCELLATION">Free Cancellation</option>
+                      <option value="PARTIAL_REFUND">Partial Refund</option>
+                      <option value="NON_REFUNDABLE">Non-Refundable</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-black uppercase text-slate-700 mb-1">Policy Description</label>
+                    <input
+                      type="text"
+                      name="cancellation_description"
+                      value={formData.cancellation_description}
+                      onChange={handleInputChange}
+                      placeholder="Explain cancellation terms for guests..."
+                      className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5]"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* 3. Guest Policies */}
+              <div className="space-y-3 pt-2 border-t border-slate-100">
+                <h3 className="text-sm font-black text-slate-900">3. Guest Policies</h3>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  {[
+                    { name: 'children_allowed', label: 'Children Allowed' },
+                    { name: 'pets_allowed', label: 'Pets Allowed' },
+                    { name: 'couples_allowed', label: 'Couples Allowed' },
+                    { name: 'smoking_allowed', label: 'Smoking Allowed' },
+                  ].map((f) => (
+                    <div key={f.name}>
+                      <label className="block text-[11px] font-black uppercase text-slate-700 mb-1">{f.label}</label>
+                      <select
+                        name={f.name}
+                        value={formData[f.name]}
+                        onChange={handleInputChange}
+                        className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5]"
+                      >
+                        <option value="YES">Yes</option>
+                        <option value="NO">No</option>
+                      </select>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="pt-4 flex items-center justify-between gap-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setStep(5)}
+                  className="px-6 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold uppercase tracking-wider cursor-pointer"
+                >
+                  Previous
+                </button>
+                <button
+                  type="submit"
+                  className="btn-rose py-3 px-8 text-xs uppercase tracking-wider font-extrabold rounded-xl shadow-md shadow-rose-600/25 flex items-center gap-2 cursor-pointer"
+                >
+                  <span>Save &amp; Continue</span>
+                  <ArrowRight className="w-4 h-4 stroke-[3]" />
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        {step === 7 && (() => {
+          const uploadDoc = async (file, fieldName) => {
+            if (!file) return;
+            try {
+              const res = await uploadImageToCloudinary(file, { category: 'documents' });
+              const url = typeof res === 'string' ? res : res?.secure_url || res?.url;
+              if (url) {
+                setFormData((prev) => ({ ...prev, [fieldName]: { url, name: file.name } }));
+              }
+            } catch {
+              showToast(`Failed to upload ${file.name}.`, 'error');
+            }
+          };
+
+          return (
+            <div className="card-white p-6 sm:p-8 space-y-6 border border-slate-200 shadow-lg rounded-3xl animate-fade-in">
+              <div className="border-b border-slate-100 pb-4">
+                <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
+                  <Landmark className="w-5 h-5 text-[#8B63B5]" /> Step 7: Finance &amp; Legal Verification
+                </h2>
+                <p className="text-xs text-slate-500 font-semibold mt-1">
+                  Provide bank account, PAN, GST (if applicable), and legal verification documents.
+                </p>
+              </div>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!formData.account_holder_name.trim() || !formData.bank_name.trim() || !formData.account_number.trim() || !formData.ifsc_code.trim() || !formData.branch_name.trim()) {
+                    showToast('Please fill out all required bank account details.', 'error');
+                    return;
+                  }
+                  if (formData.account_number !== formData.confirm_account_number) {
+                    showToast('Account Number and Confirm Account Number must match.', 'error');
+                    return;
+                  }
+                  if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(formData.ifsc_code.trim().toUpperCase())) {
+                    showToast('Please enter a valid 11-character IFSC code (e.g. SBIN0001234).', 'error');
+                    return;
+                  }
+                  if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(formData.pan_number.trim().toUpperCase())) {
+                    showToast('Please enter a valid 10-character PAN number (e.g. ABCDE1234F).', 'error');
+                    return;
+                  }
+                  if (formData.gst_registered === 'YES' && !/^[A-Z0-9]{15}$/.test(formData.gst_number.trim().toUpperCase())) {
+                    showToast('Please enter a valid 15-character GSTIN.', 'error');
+                    return;
+                  }
+                  setStep(8);
+                }}
+                className="space-y-6"
+              >
+                {/* 1. Bank Account Details */}
+                <div className="space-y-3">
+                  <h3 className="text-sm font-black text-slate-900">1. Bank Account Details</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-black uppercase text-slate-700 mb-1">Account Type *</label>
+                      <select
+                        name="account_type"
+                        value={formData.account_type}
+                        onChange={handleInputChange}
+                        className="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5]"
+                      >
+                        <option value="SAVINGS">Savings Account</option>
+                        <option value="CURRENT">Current Account</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-black uppercase text-slate-700 mb-1">Account Holder Name *</label>
+                      <input
+                        type="text"
+                        required
+                        name="account_holder_name"
+                        value={formData.account_holder_name}
+                        onChange={handleInputChange}
+                        placeholder="As per bank passbook"
+                        className="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-black uppercase text-slate-700 mb-1">Bank Name *</label>
+                      <input
+                        type="text"
+                        required
+                        name="bank_name"
+                        value={formData.bank_name}
+                        onChange={handleInputChange}
+                        placeholder="e.g. HDFC Bank"
+                        className="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5]"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-black uppercase text-slate-700 mb-1">Account Number *</label>
+                      <input
+                        type="password"
+                        required
+                        name="account_number"
+                        value={formData.account_number}
+                        onChange={handleInputChange}
+                        placeholder="Enter account number"
+                        className="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-black uppercase text-slate-700 mb-1">Confirm Account Number *</label>
+                      <input
+                        type="text"
+                        required
+                        name="confirm_account_number"
+                        value={formData.confirm_account_number}
+                        onChange={handleInputChange}
+                        placeholder="Re-enter account number"
+                        className="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5]"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-black uppercase text-slate-700 mb-1">IFSC Code *</label>
+                      <input
+                        type="text"
+                        required
+                        name="ifsc_code"
+                        value={formData.ifsc_code}
+                        onChange={handleInputChange}
+                        placeholder="e.g. HDFC0001234"
+                        className="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-mono font-bold uppercase outline-none focus:border-[#8B63B5]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-black uppercase text-slate-700 mb-1">Branch Name *</label>
+                      <input
+                        type="text"
+                        required
+                        name="branch_name"
+                        value={formData.branch_name}
+                        onChange={handleInputChange}
+                        placeholder="e.g. Navrangpura Branch"
+                        className="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5]"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* 2. PAN Details */}
+                <div className="space-y-3 pt-2 border-t border-slate-100">
+                  <h3 className="text-sm font-black text-slate-900">2. PAN Details</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-black uppercase text-slate-700 mb-1">PAN Holder Name *</label>
+                      <input
+                        type="text"
+                        required
+                        name="pan_holder_name"
+                        value={formData.pan_holder_name}
+                        onChange={handleInputChange}
+                        placeholder="Name on PAN Card"
+                        className="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-black uppercase text-slate-700 mb-1">PAN Number *</label>
+                      <input
+                        type="text"
+                        required
+                        maxLength={10}
+                        name="pan_number"
+                        value={formData.pan_number}
+                        onChange={handleInputChange}
+                        placeholder="e.g. ABCDE1234F"
+                        className="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-mono font-bold uppercase outline-none focus:border-[#8B63B5]"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3. GST Details */}
+                <div className="space-y-3 pt-2 border-t border-slate-100">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-black text-slate-900">3. GST Details</h3>
+                    <select
+                      name="gst_registered"
+                      value={formData.gst_registered}
+                      onChange={handleInputChange}
+                      className="px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5]"
+                    >
+                      <option value="NO">Not GST Registered</option>
+                      <option value="YES">GST Registered</option>
+                    </select>
+                  </div>
+                  {formData.gst_registered === 'YES' && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-black uppercase text-slate-700 mb-1">GST Number *</label>
+                        <input
+                          type="text"
+                          required
+                          maxLength={15}
+                          name="gst_number"
+                          value={formData.gst_number}
+                          onChange={handleInputChange}
+                          placeholder="15-digit GSTIN"
+                          className="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-mono font-bold uppercase outline-none focus:border-[#8B63B5]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-black uppercase text-slate-700 mb-1">GST Business Name *</label>
+                        <input
+                          type="text"
+                          required
+                          name="gst_business_name"
+                          value={formData.gst_business_name}
+                          onChange={handleInputChange}
+                          placeholder="Registered legal business name"
+                          className="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5]"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* 4. Document Uploads */}
+                <div className="space-y-3 pt-2 border-t border-slate-100">
+                  <h3 className="text-sm font-black text-slate-900">4. Legal Document Uploads</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {[
+                      { key: 'pan_document', label: 'PAN Card Document' },
+                      ...(formData.gst_registered === 'YES' ? [{ key: 'gst_certificate', label: 'GST Certificate' }] : []),
+                      { key: 'business_registration_doc', label: 'Business Registration (Optional)' },
+                      { key: 'ownership_proof_doc', label: 'Property Ownership Proof' },
+                      { key: 'rent_lease_doc', label: 'Rent / Lease Agreement (Optional)' },
+                    ].map((doc) => (
+                      <div key={doc.key} className="p-3 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-slate-800 truncate">{doc.label}</div>
+                          {formData[doc.key]?.name && (
+                            <div className="text-[10px] font-semibold text-emerald-700 truncate">{formData[doc.key].name}</div>
+                          )}
+                        </div>
+                        <label className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-[11px] font-bold text-slate-700 cursor-pointer shrink-0">
+                          {formData[doc.key] ? 'Replace' : 'Upload'}
+                          <input
+                            type="file"
+                            accept=".jpg,.jpeg,.png,.webp,.pdf"
+                            className="hidden"
+                            onChange={(e) => {
+                              uploadDoc(e.target.files?.[0], doc.key);
+                              e.target.value = '';
+                            }}
+                          />
+                        </label>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="pt-4 flex items-center justify-between gap-3 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setStep(6)}
+                    className="px-6 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold uppercase tracking-wider cursor-pointer"
+                  >
+                    Previous
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn-rose py-3 px-8 text-xs uppercase tracking-wider font-extrabold rounded-xl shadow-md shadow-rose-600/25 flex items-center gap-2 cursor-pointer"
+                  >
+                    <span>Save &amp; Continue</span>
+                    <ArrowRight className="w-4 h-4 stroke-[3]" />
+                  </button>
+                </div>
+              </form>
+            </div>
+          );
+        })()}
+
+        {step === 8 && (
           <div className="space-y-8 animate-fade-in">
             
             <div className="text-center space-y-2">
@@ -1293,7 +3020,7 @@ const BecomeHost = () => {
         )}
 
         {/* STEP 3: SECURITY & PASSWORD SETUP */}
-        {step === 3 && (
+        {step === 9 && (
           !paymentPaid ? (
             <div className="card-white p-8 border border-amber-200 bg-amber-50/60 rounded-3xl text-center space-y-4 animate-fade-in">
               <div className="w-14 h-14 bg-amber-100 border border-amber-200 rounded-full flex items-center justify-center mx-auto text-amber-700">
@@ -1305,7 +3032,7 @@ const BecomeHost = () => {
               </p>
               <button
                 type="button"
-                onClick={() => setStep(2)}
+                onClick={() => setStep(8)}
                 className="btn-rose py-3 px-8 text-xs uppercase tracking-wider font-extrabold rounded-xl shadow-md cursor-pointer inline-flex items-center gap-2"
               >
                 <ArrowLeft className="w-4 h-4" />
@@ -1684,7 +3411,7 @@ const BecomeHost = () => {
               <div className="flex items-center justify-between pt-4 border-t border-slate-100">
                 <button
                   type="button"
-                  onClick={() => setStep(2)}
+                  onClick={() => setStep(8)}
                   className="btn-secondary text-xs font-extrabold flex items-center gap-1.5 px-4 py-2 rounded-full cursor-pointer"
                 >
                   <ArrowLeft className="w-4 h-4" /> Back to Plans

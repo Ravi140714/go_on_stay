@@ -478,41 +478,8 @@ const OwnerTaskManagement = ({ hotels = [], createTrigger = 0 }) => {
 
       {/* 3. Interactive Filter & Search Controls */}
       <div className="card-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-4">
-        
-        {/* Status Tab Pills */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-          {TASK_STATUSES.map(status => {
-            const isActive = statusFilter === status.id;
-            let count = 0;
-            if (status.id === 'ALL') count = stats.total;
-            else if (status.id === 'PENDING') count = stats.pending;
-            else if (status.id === 'IN_PROGRESS') count = stats.inProgress;
-            else if (status.id === 'COMPLETED') count = stats.completed;
-
-            return (
-              <button
-                key={status.id}
-                type="button"
-                onClick={() => setStatusFilter(status.id)}
-                className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap cursor-pointer flex items-center gap-2 ${
-                  isActive
-                    ? 'bg-[#8B63B5] text-white shadow-xs'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70 hover:text-slate-900'
-                }`}
-              >
-                <span>{status.label}</span>
-                <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-                  isActive ? 'bg-white/25 text-white' : 'bg-slate-200 text-slate-700'
-                }`}>
-                  {count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
         {/* Filter Controls Row */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-2 border-t border-slate-100">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           
           {/* Search Bar */}
           <div className="relative sm:col-span-2">

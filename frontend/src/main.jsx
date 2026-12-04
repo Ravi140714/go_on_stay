@@ -4,6 +4,15 @@ import './index.css'
 import App from './App.jsx'
 import ErrorBoundary from './components/ErrorBoundary'
 
+try {
+  localStorage.removeItem('pending_cancellations');
+  Object.keys(localStorage)
+    .filter((k) => k.startsWith('goonstay_host_sub_'))
+    .forEach((k) => localStorage.removeItem(k));
+} catch {
+  // ignore storage errors
+}
+
 // Register Firebase Messaging Service Worker as early as possible
 // This enables background push notifications even when the app tab is not active.
 if ('serviceWorker' in navigator) {

@@ -1611,7 +1611,7 @@ const OwnerDashboard = () => {
                 <button
                   type="button"
                   onClick={() => setMobileSidebarOpen(true)}
-                  className="lg:hidden p-2 rounded-xl bg-slate-50 text-slate-600 hover:text-[#8B63B5] hover:bg-[#F4EFFA] border border-slate-200/80 transition-colors cursor-pointer shrink-0"
+                  className="md:!hidden p-2 rounded-xl bg-slate-50 text-slate-600 hover:text-[#8B63B5] hover:bg-[#F4EFFA] border border-slate-200/80 transition-colors cursor-pointer shrink-0"
                   title="Open menu"
                   aria-label="Open menu"
                 >
@@ -1741,12 +1741,12 @@ const OwnerDashboard = () => {
               </div>
             ) : (
               <div>
-                <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
                   {hotels.slice((hotelPage - 1) * 10, hotelPage * 10).map((hotel) => (
                     <div key={hotel.id} className="card-white overflow-hidden flex flex-col group hover:shadow-lg transition-all border border-slate-200">
 
                       {/* Image Header */}
-                      <div className="relative h-28 sm:h-48 bg-slate-200">
+                      <div className="relative h-32 sm:h-40 bg-slate-200">
                         <img
                           src={hotel.primary_image || 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80'}
                           alt={hotel.name}
@@ -1884,17 +1884,6 @@ const OwnerDashboard = () => {
                 </button>
               </div>
             </div>
-
-            {/* Backend Capability Notice (Per Rule 6) */}
-            {!subscriptionData?.backendSupported && (
-              <div className="p-4 bg-[#F4EFFA]/70 border border-[#E4D7F5]/90 rounded-2xl flex items-start gap-3">
-                <ShieldAlert className="w-4 h-4 text-[#8B63B5] shrink-0 mt-0.5" />
-                <div className="text-xs text-sky-900 leading-relaxed">
-                  <span className="font-black">Backend API Notice: </span>
-                  The backend does not expose a native <code className="bg-sky-100 text-[#764EA0] px-1 py-0.5 rounded font-mono text-[11px]">GET /payments/host-subscriptions/</code> endpoint. Your subscription status and Razorpay payments are verified live and tracked via payment gateway orders.
-                </div>
-              </div>
-            )}
 
             {/* 1. CURRENT ACTIVE PLAN CARD */}
             <div className="card-white p-6 sm:p-8 rounded-2xl border-2 border-sky-500/30 bg-gradient-to-br from-white via-white to-sky-50/30 shadow-sm relative overflow-hidden">

@@ -352,19 +352,6 @@ const Sidebar = ({
             >
               {user?.username?.charAt(0).toUpperCase() || 'A'}
             </button>
-            <button
-              type="button"
-              onClick={logout}
-              className={`p-1.5 rounded-lg transition-colors shrink-0 cursor-pointer outline-none focus:outline-none ${
-                isLuxury
-                  ? 'text-slate-400 hover:text-rose-400 hover:bg-rose-950/40'
-                  : 'text-slate-400 hover:text-rose-600 hover:bg-rose-50'
-              }`}
-              title={t('logout')}
-              aria-label={t('logout')}
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
           </>
         ) : (
           <div

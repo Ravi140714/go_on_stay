@@ -427,9 +427,10 @@ const NotificationBell = () => {
         >
           <Bell className="w-3.5 h-3.5 text-[#475569]" aria-hidden="true" />
           {unreadCount > 0 && (
-            <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#8B63B5] text-white text-[9px] font-black flex items-center justify-center animate-bounce shadow-md shadow-[#8B63B5]/40" aria-hidden="true">
-              {unreadCount > 9 ? '9+' : unreadCount}
-            </span>
+            <span
+              className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#8B63B5] ring-2 ring-white shadow-sm"
+              aria-hidden="true"
+            />
           )}
         </button>
       )}

@@ -42,9 +42,9 @@ const HotelMapView = ({
     if (!mapContainerRef.current) return;
 
     if (!mapInstanceRef.current) {
-      const cityKey = (activeCity || '').trim().toLowerCase();
+      const cityKey = String(typeof activeCity === 'string' ? activeCity : activeCity?.name || activeCity?.city || '').trim().toLowerCase();
       const initialCenter = isValidLatLng(CITY_COORDINATES[cityKey]) ? CITY_COORDINATES[cityKey] : [23.0225, 72.5714]; // Default Ahmedabad / India center
-      const initialZoom = isValidLatLng(CITY_COORDINATES[cityKey]) ? 12 : 11;
+      const initialZoom = isValidLatLng(CITY_COORDINATES[cityKey]) ? 10 : 10;
 
       const map = L.map(mapContainerRef.current, {
         center: initialCenter,
@@ -162,7 +162,7 @@ const HotelMapView = ({
   // Center on city when activeCity prop changes explicitly
   useEffect(() => {
     if (!mapInstanceRef.current) return;
-    const cityKey = (activeCity || '').trim().toLowerCase();
+    const cityKey = String(typeof activeCity === 'string' ? activeCity : activeCity?.name || activeCity?.city || '').trim().toLowerCase();
 
     if (cityKey && cityKey !== lastActiveCityRef.current) {
       lastActiveCityRef.current = cityKey;

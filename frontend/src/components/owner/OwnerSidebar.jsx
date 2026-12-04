@@ -144,7 +144,7 @@ const OwnerSidebar = ({
         {/* Navigation Groups */}
         <div
           className={`flex-1 overflow-y-auto no-scrollbar [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
-            collapsedMode ? 'px-1.5 py-3 flex flex-col items-center space-y-1.5' : 'p-3 space-y-3'
+            collapsedMode ? 'px-1.5 py-2 flex flex-col items-center space-y-0.5' : 'p-3 space-y-3'
           }`}
         >
           {menuGroups.map((group, gIdx) => {
@@ -155,8 +155,8 @@ const OwnerSidebar = ({
 
             if (collapsedMode) {
               return (
-                <div key={groupId} className="w-full flex flex-col items-center space-y-1">
-                  {gIdx > 0 && <div className="w-6 my-1.5 border-t border-slate-100" />}
+                <div key={groupId} className="w-full flex flex-col items-center space-y-0.5">
+                  {gIdx > 0 && <div className="w-6 my-1 border-t border-slate-100" />}
                   {filteredItems.map((item) => {
                     const Icon = item.icon || LayoutDashboard;
                     const isActive = activeTab === item.id || item.subItems?.some((s) => s.id === activeTab);
@@ -166,7 +166,7 @@ const OwnerSidebar = ({
                         type="button"
                         onClick={() => handleItemSelect(item.id, item.filter)}
                         title={item.label}
-                        className={`w-10 h-10 flex items-center justify-center rounded-xl cursor-pointer transition-all duration-150 ${
+                        className={`w-9 h-9 flex items-center justify-center rounded-xl cursor-pointer transition-all duration-150 ${
                           isActive
                             ? 'bg-gradient-to-r from-[#8E65B8] to-[#A47FD0] text-white shadow-md shadow-[#8E65B8]/25'
                             : 'text-slate-600 hover:text-[#8B63B5] hover:bg-[#F4EFFA]'
@@ -188,7 +188,7 @@ const OwnerSidebar = ({
                     onClick={() => toggleGroup(groupId)}
                     className="w-full flex items-center justify-between px-3 pt-1 pb-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 hover:text-slate-700 text-left cursor-pointer"
                   >
-                    <span>{group.title}</span>
+                    <span className="whitespace-nowrap">{group.title}</span>
                     <ChevronDown
                       className={`w-3.5 h-3.5 transition-transform duration-200 ${
                         isExpanded ? 'rotate-0' : '-rotate-90'
@@ -219,7 +219,7 @@ const OwnerSidebar = ({
                                   isActive ? 'text-white' : 'text-slate-600'
                                 }`}
                               />
-                              <span className="truncate text-left">{item.label}</span>
+                              <span className="truncate whitespace-nowrap text-left">{item.label}</span>
                             </div>
                           </button>
 
@@ -315,7 +315,7 @@ const OwnerSidebar = ({
   return (
     <>
       <aside
-        className={`hidden lg:flex sticky top-0 z-40 h-screen flex-col shrink-0 bg-white border-r border-slate-100 text-slate-800 font-sans select-none transition-all duration-300 ${
+        className={`hidden lg:flex sticky top-0 z-40 h-screen flex-col shrink-0 bg-white border-r border-slate-100 text-slate-800 font-sans select-none overflow-hidden ${
           isCollapsed ? 'w-[64px]' : 'w-64'
         }`}
       >

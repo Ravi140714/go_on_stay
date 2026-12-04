@@ -716,7 +716,7 @@ const AdminHotelDetails = () => {
                             />
                           </td>
                           <td className="py-3.5 px-4">
-                            <StatusBadge status={b.status || 'PENDING'} />
+                            <StatusBadge status={b.booking_status || b.status || 'PENDING'} />
                           </td>
                         </tr>
                       );

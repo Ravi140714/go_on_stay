@@ -160,7 +160,7 @@ const OwnerOverviewBento = ({
               Listed Properties
             </p>
           </div>
-          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-white/50 flex items-center justify-center text-[#8B63B5] shrink-0">
+          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-transparent border-2 border-[#8B63B5] flex items-center justify-center text-[#8B63B5] shrink-0">
             <Building2 className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
         </button>
@@ -178,7 +178,7 @@ const OwnerOverviewBento = ({
               Room Categories
             </p>
           </div>
-          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-white/50 flex items-center justify-center text-emerald-700 shrink-0">
+          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-transparent border-2 border-emerald-700 flex items-center justify-center text-emerald-700 shrink-0">
             <BedDouble className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
         </button>
@@ -196,7 +196,7 @@ const OwnerOverviewBento = ({
               Reservations
             </p>
           </div>
-          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-white/50 flex items-center justify-center text-indigo-700 shrink-0">
+          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-transparent border-2 border-indigo-700 flex items-center justify-center text-indigo-700 shrink-0">
             <CalendarCheck className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
         </button>
@@ -214,7 +214,7 @@ const OwnerOverviewBento = ({
               Net Host Earnings
             </p>
           </div>
-          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-white/50 flex items-center justify-center text-amber-700 shrink-0">
+          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-transparent border-2 border-amber-700 flex items-center justify-center text-amber-700 shrink-0">
             <Wallet className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
         </button>
@@ -305,10 +305,6 @@ const OwnerOverviewBento = ({
               <div>
                 <span className="text-lg font-extrabold text-slate-900">{bookings.length}</span>
                 <span className="text-xs text-slate-400 font-semibold ml-1.5">Total</span>
-              </div>
-              <div>
-                <span className="text-lg font-extrabold text-[#8B63B5]">{confirmedBookings.length}</span>
-                <span className="text-xs text-slate-400 font-semibold ml-1.5">Confirmed</span>
               </div>
               <button
                 type="button"

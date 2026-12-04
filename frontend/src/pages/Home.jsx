@@ -687,16 +687,13 @@ const Home = () => {
     <div className="bg-[#F8F9FB] text-slate-900 min-h-screen overflow-x-clip">
 
       {/* HERO SECTION WITH MODERN PURPLE PASTEL SAAS GRADIENT, CAPSULE SEARCH & REAL HOTEL PHOTO MOSAIC */}
-      <section className="relative z-30 pt-8 pb-14 sm:pt-12 sm:pb-16 bg-gradient-to-br from-[#F4EFFA] via-white to-[#F8F9FB] border-b border-slate-100">
+      <section className="relative z-30 pt-8 pb-14 sm:pt-12 sm:pb-16 bg-white border-b border-slate-100">
         <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
 
             {/* Left Column: Heading, Subtitle, Search Capsule, Recently Viewed */}
             <div className="lg:col-span-7 space-y-5 text-left">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#F4EFFA] border border-[#E4D7F5] text-[#8B63B5] text-[11px] font-black uppercase tracking-wider">
-                <Sparkles className="w-3.5 h-3.5 text-[#8B63B5]" />
-                <span>Verified Boutique & Luxury Stays</span>
-              </div>
+
               <h1 className="text-4xl sm:text-5xl lg:text-[54px] font-black text-slate-900 tracking-tight leading-[1.12]">
                 {t('hero_title')}
               </h1>
@@ -942,6 +939,81 @@ const Home = () => {
         </div>
       </section>
 
+      {/* RECENTLY VIEWED HOTELS - FULL SIZE SECTION (like Popular Destinations) */}
+      {recentlyViewed && recentlyViewed.length > 0 && (
+        <section className="relative z-10 py-12 bg-white border-b border-slate-100">
+          <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+            <div className="flex items-center justify-between gap-4">
+              <h2 className="text-2xl sm:text-3xl font-black text-slate-900 flex items-center gap-2">
+                {t('recently_viewed')}
+                <span className="w-2.5 h-2.5 rounded-full bg-[#8B63B5] animate-pulse"></span>
+              </h2>
+              <button
+                type="button"
+                onClick={handleClearAllRecent}
+                className="text-xs font-extrabold text-slate-500 hover:text-rose-600 transition-colors cursor-pointer"
+              >
+                Clear All
+              </button>
+            </div>
+
+            <div
+              className="flex gap-6 overflow-x-auto scroll-smooth py-2 no-scrollbar"
+              style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+            >
+              {recentlyViewed.map((item) => (
+                <div
+                  key={item.id}
+                  onClick={() => navigate(`/hotels/${item.id}`)}
+                  className="min-w-[200px] sm:min-w-[220px] max-w-[220px] rounded-2xl overflow-hidden bg-white border border-slate-100 shadow-sm hover:shadow-md transition-all cursor-pointer group shrink-0"
+                >
+                  <div className="relative h-32 sm:h-36 overflow-hidden bg-slate-100">
+                    <img
+                      src={item.image || 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80'}
+                      alt={item.name}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                    <button
+                      type="button"
+                      onClick={(e) => handleRemoveRecentItem(e, item.id)}
+                      title="Remove"
+                      className="absolute top-3 right-3 w-7 h-7 rounded-full bg-white/90 hover:bg-rose-500 text-slate-600 hover:text-white flex items-center justify-center shadow-sm transition-colors cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="p-4 space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="font-black text-slate-900 text-base truncate group-hover:text-[#8B63B5] transition-colors">
+                        {item.name}
+                      </h3>
+                      {item.rating && (
+                        <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-600 shrink-0">
+                          ★ {item.rating}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs font-semibold text-slate-500 flex items-center gap-1 truncate">
+                      <MapPin className="w-3.5 h-3.5 text-[#8B63B5] shrink-0" />
+                      {item.city || 'India'}
+                    </p>
+                    <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
+                      <span className="text-sm font-black text-slate-900">
+                        ₹{Number(item.starting_price || 2500).toLocaleString('en-IN')}
+                        <span className="text-[11px] font-semibold text-slate-400"> / night</span>
+                      </span>
+                      <span className="text-xs font-extrabold text-[#8B63B5] group-hover:underline">
+                        View Hotel →
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* POPULAR DESTINATIONS / TRIPS SLIDER - 1 SECOND AUTOMATIC STEPPING RECTANGLE CARDS */}
       {popularCities.length > 0 && (
         <section id="trips" className="relative z-10 py-12 bg-[#F8F9FB]/80 border-b border-slate-100 scroll-mt-14">
@@ -980,7 +1052,7 @@ const Home = () => {
                       guests: 2
                     });
                   }}
-                  className="destination-card w-full sm:w-[calc((100%-1.5rem)/2)] md:w-[calc((100%-3rem)/3)] lg:w-[calc((100%-4.5rem)/4)] min-w-full sm:min-w-[calc((100%-1.5rem)/2)] md:min-w-[calc((100%-3rem)/3)] lg:min-w-[calc((100%-4.5rem)/4)] max-w-full sm:max-w-[calc((100%-1.5rem)/2)] md:max-w-[calc((100%-3rem)/3)] lg:max-w-[calc((100%-4.5rem)/4)] group relative h-64 rounded-xl overflow-hidden cursor-pointer shadow-sm border border-slate-200 flex-shrink-0 transition-all duration-300 hover:border-slate-300 hover:shadow-md"
+                  className="destination-card min-w-[180px] sm:min-w-[200px] max-w-[200px] group relative h-40 sm:h-44 rounded-xl overflow-hidden cursor-pointer shadow-sm border border-slate-200 flex-shrink-0 transition-all duration-300 hover:border-slate-300 hover:shadow-md"
                 >
                   {/* Background Image or Clean Placeholder */}
                   {city.image ? (
@@ -1157,7 +1229,7 @@ const Home = () => {
           <div className="space-y-12">
 
             {/* If Selected City Filter is NOT 'ALL' or user searched via Find Rooms, show filtered hotels grid */}
-            {selectedCityFilter !== 'ALL' || searchCriteria.isSearched ? (
+            {true ? (
               <div className="space-y-4">
                 <div className="flex items-center justify-between border-b border-slate-200 pb-3">
                   <h3 className="text-xl font-black text-slate-900 flex items-center gap-2">
@@ -1224,7 +1296,7 @@ const Home = () => {
 
                 {/* City / Search Specific Hotel Grid */}
                 {displayedHotels.length > 0 ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6 gap-4">
                     {displayedHotels.map((hotel) => (
                       <div
                         key={hotel.id}
@@ -1238,7 +1310,7 @@ const Home = () => {
                         className="bg-white border border-slate-200 rounded-xl overflow-hidden hover:border-slate-300 hover:shadow-sm transition-all duration-200 cursor-pointer flex flex-col group"
                       >
                         {/* Compact Hotel Image & Badges */}
-                        <div className="relative h-44 overflow-hidden bg-slate-100">
+                        <div className="relative h-32 sm:h-36 overflow-hidden bg-slate-100">
                           <img
                             src={hotel.primary_image || hotel.cover_image || (hotel.images && hotel.images[0]?.display_url) || 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80'}
                             alt={hotel.name}
@@ -1388,7 +1460,7 @@ const Home = () => {
                           className="min-w-[270px] max-w-[270px] bg-white border border-slate-200 rounded-xl overflow-hidden hover:border-slate-300 hover:shadow-sm transition-all duration-200 cursor-pointer flex flex-col group shrink-0"
                         >
                           {/* Compact Hotel Image & Badges */}
-                          <div className="relative h-44 overflow-hidden bg-slate-100">
+                          <div className="relative h-32 sm:h-36 overflow-hidden bg-slate-100">
                             <img
                               src={hotel.primary_image || hotel.cover_image || (hotel.images && hotel.images[0]?.display_url) || 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80'}
                               alt={hotel.name}

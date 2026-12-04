@@ -375,22 +375,14 @@ const MyBookings = () => {
       }
       setCancelQuote(data);
     } catch (err) {
-      console.warn('Backend quote preview notice:', err);
-      // Fallback calculation so customer is never blocked from opening cancellation dialog
-      const grossAmt = parseFloat(booking.total_amount || 0);
-      setCancelQuote({
-        booking_id: booking.booking_id || booking.id,
-        total_amount: grossAmt,
-        cancellation_fee_percentage: 0,
-        cancellation_charge: 0,
-        refundable_amount: grossAmt,
-        refund_percentage: 100,
-        time_display: 'Prior to Check-in',
-        is_immediate_cancellation: false,
-        slabs: [
-          { time_window: 'Standard Policy Window', is_applicable: true, cancellation_charge_percentage: 0, refund_percentage: 100 }
-        ]
-      });
+      console.warn('Backend quote preview error:', err);
+      setCancelQuote(null);
+      setCancelQuoteError(
+        err?.response?.data?.detail ||
+          err?.response?.data?.error ||
+          err?.message ||
+          'Unable to fetch cancellation quote from server. Please try again.'
+      );
     } finally {
       setCancelLoadingQuote(false);
     }

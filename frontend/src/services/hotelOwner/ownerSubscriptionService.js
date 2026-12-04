@@ -278,26 +278,12 @@ export const ownerSubscriptionService = {
     };
 
     if (!saved) {
-      const initial = {
-        currentPlan: defaultActivePlan,
+      return {
+        currentPlan: null,
         upcomingPlan: null,
-        history: [
-          {
-            id: 'txn_init_gold',
-            plan_name: 'Gold Business Plan',
-            amount: 25000,
-            purchase_date: registrationDate,
-            activation_date: registrationDate,
-            payment_status: 'PAID',
-            status: 'ACTIVE',
-            transaction_id: 'pay_sub_gold_init'
-          }
-        ]
+        history: [],
+        backendSupported,
       };
-      try {
-        localStorage.setItem(storageKey, JSON.stringify(initial));
-      } catch (e) {}
-      return { ...initial, backendSupported: false };
     }
 
     // Check expiration and status accurately (ACTIVE, EXPIRED)

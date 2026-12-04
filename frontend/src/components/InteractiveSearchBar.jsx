@@ -9,7 +9,7 @@ import api from '../services/api';
 import { hotelService } from '../services/customer/hotelService';
 import { useLanguage } from '../context/LanguageContext';
 import VoiceSearchButton from './VoiceSearchButton';
-import { getUserCoordinates, reverseGeocode } from '../utils/geoUtils';
+import { getUserCoordinates, reverseGeocode, findClosestCity } from '../utils/geoUtils';
 
 const destinationsList = [
   {
@@ -162,8 +162,16 @@ const InteractiveSearchBar = ({
       const coords = await getUserCoordinates();
       // Reverse geocode to get city & state name
       const locData = await reverseGeocode(coords.lat, coords.lng, dynamicCities);
-      const cityName = locData?.cityName || 'Ahmedabad';
-      const displayName = locData?.displayName || cityName;
+      let cityName = locData?.cityName || 'Ahmedabad';
+      const hasExactCity = dynamicCities.some(
+        (c) => (c.name || c).toLowerCase() === cityName.toLowerCase()
+      );
+      if (!hasExactCity || /taluka|tehsil|district/i.test(cityName)) {
+        const closest = findClosestCity(coords.lat, coords.lng);
+        const closestName = typeof closest === 'string' ? closest : closest?.name || closest?.city;
+        if (closestName) cityName = closestName;
+      }
+      const displayName = cityName;
 
       setDetectedLocation(locData);
       setIsNearMeActive(true);

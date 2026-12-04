@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { cleanTemporaryUrlParams } from '../utils/urlManager';
 import {
@@ -351,8 +351,10 @@ const HotelDetails = () => {
       return;
     }
     const today = getTodayStr();
-    const validIn = checkIn && checkIn >= today ? checkIn : today;
-    const validOut = checkOut && checkOut > validIn ? checkOut : getTomorrowStr(validIn, 1);
+    const chosenIn = selectedCheckIn || checkIn;
+    const chosenOut = selectedCheckOut || checkOut;
+    const validIn = chosenIn && chosenIn >= today ? chosenIn : today;
+    const validOut = chosenOut && chosenOut > validIn ? chosenOut : getTomorrowStr(validIn, 1);
     navigate(`/booking/${room.id}`, {
       state: {
         hotel_id: id,
@@ -437,19 +439,19 @@ const HotelDetails = () => {
     <div className="bg-[#eaf3f9] text-slate-900 min-h-screen pb-16 overflow-x-clip">
 
       {/* Top Breadcrumb Header */}
-      <div className="bg-[#d5e7f5]/80 backdrop-blur-md border-b border-sky-200/60 py-3 sm:py-4 px-3 sm:px-6 lg:px-8">
+      <div className="bg-[#F4EFFA]/90 backdrop-blur-md border-b border-[#E4D7F5] py-3 sm:py-4 px-3 sm:px-6 lg:px-8">
         <div className="max-w-[1480px] mx-auto flex items-center justify-between gap-3">
           <button
             onClick={() => navigate(-1)}
-            className="text-xs font-extrabold text-slate-600 hover:text-teal-600 flex items-center gap-1.5 shrink-0"
+            className="text-xs font-extrabold text-slate-700 hover:text-[#8B63B5] flex items-center gap-1.5 shrink-0 cursor-pointer"
           >
-            <ArrowLeft className="w-4 h-4 text-teal-600 shrink-0" />
+            <ArrowLeft className="w-4 h-4 text-[#8B63B5] shrink-0" />
             <span className="hidden sm:inline">{t('back_to_search')}</span>
             <span className="sm:hidden font-extrabold">Back</span>
           </button>
 
           <div className="flex items-center gap-2 shrink-0">
-            <span className="badge badge-customer hidden md:inline-flex">{hotel.star_rating || 5} Star Luxury</span>
+            <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-white text-[#8B63B5] border border-[#E4D7F5] hidden md:inline-flex">{hotel.star_rating || 5} Star Luxury</span>
             {hotel.reviews_count > 0 && hotel.guest_rating && (
               <span className="text-xs font-extrabold text-slate-800 bg-slate-100 px-3 py-1.5 rounded-full border border-slate-200 hidden sm:inline-flex items-center gap-1.5 shadow-2xs">
                 <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400 shrink-0" />
