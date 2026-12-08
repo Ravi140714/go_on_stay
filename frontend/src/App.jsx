@@ -270,6 +270,14 @@ const App = () => {
                       </ProtectedRoute>
                     }
                   />
+                  <Route
+                    path="/support-tickets"
+                    element={
+                      <ProtectedRoute>
+                        <SupportTickets />
+                      </ProtectedRoute>
+                    }
+                  />
 
                   {/* Protected Admin Routes */}
                   <Route

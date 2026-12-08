@@ -811,7 +811,7 @@ const HotelDetails = () => {
                           )}
 
                           {/* Price & Book Button Footer */}
-                          <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-3">
+                          <div className="mt-auto pt-3 border-t border-slate-100 flex items-end justify-between gap-3">
                             <div>
                               <div className="text-lg font-black text-teal-600">₹{room.price_per_night}</div>
                               <p className="text-[9px] text-slate-400 font-bold uppercase">{t('per_night_taxes')}</p>
@@ -839,7 +839,7 @@ const HotelDetails = () => {
                             ) : (
                               <button
                                 onClick={() => handleBookRoom(room)}
-                                className="btn-teal py-2 px-5 text-xs uppercase tracking-wider font-extrabold shadow-md shadow-teal-600/20 cursor-pointer"
+                                className="btn-teal mt-1 py-2 px-5 text-xs uppercase tracking-wider font-extrabold shadow-md shadow-teal-600/20 cursor-pointer"
                               >
                                 {t('book_room')}
                               </button>

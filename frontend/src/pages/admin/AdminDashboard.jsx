@@ -2642,7 +2642,7 @@ const AdminDashboard = () => {
   };
 
   return (
-    <div className="bg-[#F8F9FB] text-slate-900 min-h-screen flex font-sans select-none [&_input]:select-text [&_textarea]:select-text selection:bg-transparent selection:text-inherit">
+    <div className="bg-[#F8F9FB] text-slate-900 min-h-screen flex font-sans select-text">
 
       {/* Permanent Desktop Sidebar */}
       <AdminSidebar

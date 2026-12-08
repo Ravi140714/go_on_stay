@@ -20,7 +20,7 @@ const Footer = () => {
 
       <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-10 pb-10 border-b border-slate-100">
-          
+
           {/* Brand Info */}
           <div className="space-y-4">
             <Link to="/" className="flex items-center gap-3 group">
@@ -73,7 +73,7 @@ const Footer = () => {
                 </Link>
               </li>
               <li>
-                <Link to="/help" className="hover:text-[#8B63B5] transition-colors flex items-center gap-1 group">
+                <Link to="/support-tickets" className="hover:text-[#8B63B5] transition-colors flex items-center gap-1 group">
                   <span>{t('help_support')}</span>
                   <ArrowUpRight className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" />
                 </Link>
@@ -124,7 +124,7 @@ const Footer = () => {
             <ul className="space-y-3 text-xs font-semibold text-slate-600">
               <li className="flex items-start gap-2.5">
                 <MapPin className="w-4 h-4 text-[#8B63B5] shrink-0 mt-0.5" />
-                <span>CG Road, Navrangpura, Ahmedabad, Gujarat 380009</span>
+                <span>paneliya Technology ring road </span>
               </li>
               <li className="flex items-center gap-2.5">
                 <Phone className="w-4 h-4 text-emerald-600 shrink-0" />

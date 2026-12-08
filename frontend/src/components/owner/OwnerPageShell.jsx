@@ -6,7 +6,6 @@ import {
   ArrowLeft, Menu, ChevronRight
 } from 'lucide-react';
 import OwnerSidebar from './OwnerSidebar';
-import NotificationBell from '../NotificationBell';
 
 const OWNER_MENU_GROUPS = [
   {
@@ -28,7 +27,7 @@ const OWNER_MENU_GROUPS = [
       { id: 'TICKETS', label: 'Support Tickets', icon: MessageSquare },
     ],
   },
-  {
+  { 
     id: 'finance_perf',
     title: 'Finance & Performance',
     items: [
@@ -140,10 +139,11 @@ const OwnerPageShell = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0 self-end sm:self-auto">
-            <NotificationBell />
-            {headerActions}
-          </div>
+          {headerActions && (
+            <div className="flex items-center gap-3 shrink-0 self-end sm:self-auto">
+              {headerActions}
+            </div>
+          )}
         </div>
 
         <div className="flex-1">{children}</div>

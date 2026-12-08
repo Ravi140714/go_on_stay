@@ -379,6 +379,7 @@ const NotificationBell = () => {
     try {
       await notificationService.markAllAsRead();
       setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
+      cachedUnreadCount = 0;
       setUnreadCount(0);
     } catch (err) {
       console.error('Failed to mark all read:', err);
@@ -455,8 +456,9 @@ const NotificationBell = () => {
               </div>
             </div>
 
-            {unreadCount > 0 && (
+            {(unreadCount > 0 || notifications.length > 0) && (
               <button
+                type="button"
                 onClick={handleMarkAllAsRead}
                 className="text-[11px] font-extrabold text-[#8B63B5] hover:text-[#764EA0] flex items-center gap-1 hover:underline cursor-pointer"
               >

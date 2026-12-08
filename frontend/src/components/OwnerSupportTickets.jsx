@@ -251,27 +251,6 @@ const OwnerSupportTickets = ({ hotels = [], bookings = [] }) => {
   return (
     <div className="space-y-6">
 
-      {/* Header */}
-      <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="p-2 rounded-xl bg-[#eaf3f9] text-[#764EA0]">
-              <MessageSquare className="w-5 h-5" />
-            </span>
-            <h2 className="text-xl font-black text-slate-900 tracking-tight">Assigned Support Tickets</h2>
-          </div>
-
-        </div>
-
-        <button
-          onClick={fetchOwnerTickets}
-          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all cursor-pointer"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[#8B63B5]' : ''}`} />
-          Refresh
-        </button>
-      </div>
-
       {/* Backend Permission Notification Note (if backend query restricts) */}
       {backendPermissionNotice && (
         <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1">
@@ -296,8 +275,8 @@ const OwnerSupportTickets = ({ hotels = [], bookings = [] }) => {
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${activeTab === tab.id
-                  ? 'bg-white text-slate-900 shadow-2xs font-black'
-                  : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-white text-slate-900 shadow-2xs font-black'
+                : 'text-slate-600 hover:text-slate-900'
                 }`}
             >
               {tab.label}
@@ -305,15 +284,25 @@ const OwnerSupportTickets = ({ hotels = [], bookings = [] }) => {
           ))}
         </div>
 
-        <div className="relative w-full sm:w-64">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search tickets..."
-            className="w-full pl-8 pr-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:border-sky-500 shadow-2xs"
-          />
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+          <div className="relative flex-1 sm:w-64">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search tickets..."
+              className="w-full pl-8 pr-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:border-sky-500 shadow-2xs"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={fetchOwnerTickets}
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all cursor-pointer shrink-0"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[#8B63B5]' : ''}`} />
+            Refresh
+          </button>
         </div>
       </div>
 
@@ -345,8 +334,8 @@ const OwnerSupportTickets = ({ hotels = [], bookings = [] }) => {
                   key={t.id}
                   onClick={() => handleOpenTicket(t)}
                   className={`p-4 rounded-2xl cursor-pointer border transition-all ${isSelected
-                      ? 'border-sky-500 bg-white shadow-md ring-2 ring-sky-500/20'
-                      : 'border-slate-200 bg-white hover:border-slate-300 shadow-2xs'
+                    ? 'border-sky-500 bg-white shadow-md ring-2 ring-sky-500/20'
+                    : 'border-slate-200 bg-white hover:border-slate-300 shadow-2xs'
                     }`}
                 >
                   <div className="flex items-center justify-between gap-2 mb-1.5">
@@ -464,10 +453,10 @@ const OwnerSupportTickets = ({ hotels = [], bookings = [] }) => {
                           <div
                             key={m.id}
                             className={`p-3 rounded-xl space-y-1 text-xs ${isOwner
-                                ? 'bg-[#eaf3f9] border border-[#E4D7F5] ml-6 text-slate-900'
-                                : isAdmin
-                                  ? 'bg-purple-50 border border-purple-200 mr-6 text-purple-950'
-                                  : 'bg-white border border-slate-200 mr-6 text-slate-800'
+                              ? 'bg-[#eaf3f9] border border-[#E4D7F5] ml-6 text-slate-900'
+                              : isAdmin
+                                ? 'bg-purple-50 border border-purple-200 mr-6 text-purple-950'
+                                : 'bg-white border border-slate-200 mr-6 text-slate-800'
                               }`}
                           >
                             <div className="flex items-center justify-between text-[10px] font-bold border-b border-black/5 pb-1">

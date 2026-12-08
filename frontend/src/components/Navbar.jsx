@@ -885,7 +885,7 @@ const Navbar = () => {
                       )}
 
                       {/* Role Based Portals */}
-                      {(user.role === 'HOTEL_OWNER' || user.role === 'ADMIN' || user.is_superuser) && (
+                      {(user.role === 'HOTEL_OWNER' || user.role === 'ADMIN') && (
                         <Link
                           to="/owner/dashboard"
                           onClick={() => setMenuDropdownOpen(false)}
@@ -896,7 +896,7 @@ const Navbar = () => {
                         </Link>
                       )}
 
-                      {(user.isStaff || user.role === 'STAFF' || user.role === 'HOTEL_STAFF' || user.role === 'HOTEL_OWNER' || user.role === 'ADMIN' || user.is_superuser) && (
+                      {(user.isStaff || user.role === 'STAFF' || user.role === 'HOTEL_STAFF') && (
                         <Link
                           to="/staff/dashboard"
                           onClick={() => setMenuDropdownOpen(false)}
@@ -923,7 +923,7 @@ const Navbar = () => {
                       {/* Support & About */}
                       <div className="space-y-0.5">
                         <Link
-                          to="/help"
+                          to="/support-tickets"
                           onClick={() => setMenuDropdownOpen(false)}
                           className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-purple-50 hover:text-purple-600 transition-colors"
                         >
@@ -1025,7 +1025,7 @@ const Navbar = () => {
                       {/* Support & About */}
                       <div className="space-y-0.5">
                         <Link
-                          to="/help"
+                          to="/support-tickets"
                           onClick={() => setMenuDropdownOpen(false)}
                           className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-purple-50 hover:text-purple-600 transition-colors"
                         >
@@ -1155,22 +1155,26 @@ const Navbar = () => {
 
                 <div className="my-1 border-t border-slate-100" />
 
-                <Link
-                  to="/owner/dashboard"
-                  onClick={() => setMenuOpen(false)}
-                  className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-50"
-                >
-                  <Building2 className="w-4 h-4 text-sky-600 shrink-0" />
-                  <span>{t('owner_portal', 'Hotel Owner Portal')}</span>
-                </Link>
-                <Link
-                  to="/staff/dashboard"
-                  onClick={() => setMenuOpen(false)}
-                  className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-50"
-                >
-                  <Building2 className="w-4 h-4 text-indigo-600 shrink-0" />
-                  <span>Hotel Staff Desk</span>
-                </Link>
+                {(user?.role === 'HOTEL_OWNER' || user?.role === 'ADMIN') && (
+                  <Link
+                    to="/owner/dashboard"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    <Building2 className="w-4 h-4 text-sky-600 shrink-0" />
+                    <span>{t('owner_portal', 'Hotel Owner Portal')}</span>
+                  </Link>
+                )}
+                {(user?.isStaff || user?.role === 'STAFF' || user?.role === 'HOTEL_STAFF') && (
+                  <Link
+                    to="/staff/dashboard"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    <Building2 className="w-4 h-4 text-indigo-600 shrink-0" />
+                    <span>Hotel Staff Desk</span>
+                  </Link>
+                )}
                 {isAdminPortalAllowed() && isAdmin && (
                   <Link
                     to="/admin/dashboard"
@@ -1185,7 +1189,7 @@ const Navbar = () => {
                 <div className="my-1 border-t border-slate-100" />
 
                 <Link
-                  to="/help-support"
+                  to="/support-tickets"
                   onClick={() => setMenuOpen(false)}
                   className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-50"
                 >

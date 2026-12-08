@@ -656,3 +656,15 @@ a.btn:disabled svg {
   box-shadow: 0 0 0 3px rgba(139, 99, 181, 0.14);
   outline: none;
 }
+
+/* Make all text across GoOnStay selectable */
+html,
+body,
+#root,
+*,
+*::before,
+*::after,
+.select-none {
+  user-select: text !important;
+  -webkit-user-select: text !important;
+}

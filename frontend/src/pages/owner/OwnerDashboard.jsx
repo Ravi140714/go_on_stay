@@ -1592,22 +1592,41 @@ const OwnerDashboard = () => {
         {(() => {
           const currentTabLabel =
             activeTab === 'OVERVIEW' ? 'Hotel Owner Dashboard' :
-            activeTab === 'PROPERTIES' ? 'Hotel Properties' :
-            activeTab === 'ROOM_OCCUPANCY' ? 'Room Status' :
-            activeTab === 'TASKS' ? 'Task Management' :
-            activeTab === 'BOOKED_ROOMS' ? 'Reservations' :
-            activeTab === 'REVIEWS' ? 'Reviews' :
-            activeTab === 'TICKETS' ? 'Support Tickets' :
-            activeTab === 'SETTLEMENTS' ? 'Settlements & Escrow' :
-            activeTab === 'ANALYTICS' ? 'Revenue & Analytics' :
-            activeTab === 'SUBSCRIPTION' ? 'Subscription' :
-            (activeTab === 'SETTING_PROFILE' || activeTab === 'SETTINGS') ? 'My Profile' :
-            (activeTab === 'SETTING_PAYOUT' || activeTab === 'SETTING_RAZORPAY') ? 'Bank & Payouts' :
-            activeTab === 'SETTING_NOTIFICATIONS' ? 'Notifications' : 'Hotel Owner Dashboard';
+              activeTab === 'PROPERTIES' ? 'Hotel Properties' :
+                activeTab === 'ROOM_OCCUPANCY' ? 'Room Status' :
+                  activeTab === 'TASKS' ? 'Task Management' :
+                    activeTab === 'BOOKED_ROOMS' ? 'Reservations' :
+                      activeTab === 'REVIEWS' ? 'Reviews' :
+                        activeTab === 'TICKETS' ? 'Support Tickets' :
+                          activeTab === 'SETTLEMENTS' ? 'Settlements & Escrow' :
+                            activeTab === 'ANALYTICS' ? 'Revenue & Analytics' :
+                              activeTab === 'SUBSCRIPTION' ? 'Subscription' :
+                                (activeTab === 'SETTING_PROFILE' || activeTab === 'SETTINGS') ? 'My Profile' :
+                                  (activeTab === 'SETTING_PAYOUT' || activeTab === 'SETTING_RAZORPAY') ? 'Bank & Payouts' :
+                                    activeTab === 'SETTING_NOTIFICATIONS' ? 'Notifications' : 'Hotel Owner Dashboard';
 
-          return (
-            <div className="bg-white border border-slate-100 px-3 sm:px-6 py-2.5 sm:py-3.5 rounded-2xl shadow-xs flex flex-row items-center justify-between gap-2 sm:gap-3">
-              <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+          const tabMeta = {
+            OVERVIEW: { icon: TrendingUp, subtitle: 'Monitor live bookings, properties, and partner earnings at a glance.' },
+            PROPERTIES: { icon: Building2, subtitle: 'Manage your listed properties, rooms, and live availability.' },
+            ROOM_OCCUPANCY: { icon: BedDouble, subtitle: 'Track room unit status and occupancy across your properties.' },
+            TASKS: { icon: ClipboardList, subtitle: 'Assign and track housekeeping, maintenance, and staff tasks.' },
+            BOOKED_ROOMS: { icon: CalendarCheck, subtitle: 'View and manage guest reservations, check-ins, and statements.' },
+            REVIEWS: { icon: Star, subtitle: 'Monitor guest ratings, feedback, and respond to reviews.' },
+            TICKETS: { icon: MessageSquare, subtitle: 'Track and resolve guest and partner support tickets.' },
+            SETTLEMENTS: { icon: Wallet, subtitle: 'Review gross bookings, platform fees, escrow, and payouts.' },
+            ANALYTICS: { icon: TrendingUp, subtitle: 'Analyze revenue trends, occupancy, and booking performance.' },
+            SETTING_PROFILE: { icon: User, subtitle: 'Update your personal profile and contact information.' },
+            SETTINGS: { icon: User, subtitle: 'Update your personal profile and account preferences.' },
+            SETTING_PAYOUT: { icon: Landmark, subtitle: 'Configure your verified bank or UPI payout destination.' },
+            SETTING_RAZORPAY: { icon: Landmark, subtitle: 'Configure your verified bank or UPI payout destination.' },
+            SETTING_NOTIFICATIONS: { icon: Bell, subtitle: 'Manage email, SMS, and push notification preferences.' },
+          };
+          const ActiveTabIcon = tabMeta[activeTab]?.icon || Building2;
+          const activeTabSubtitle = tabMeta[activeTab]?.subtitle || 'Manage your hotel partner portal.';
+
+          return activeTab === 'SUBSCRIPTION' ? null : (
+            <div className="bg-white border border-slate-100 px-4 sm:px-6 py-3.5 sm:py-4 rounded-2xl shadow-xs flex flex-row items-center justify-between gap-3">
+              <div className="flex items-center gap-3.5 min-w-0 flex-1">
                 <button
                   type="button"
                   onClick={() => setMobileSidebarOpen(true)}
@@ -1617,19 +1636,113 @@ const OwnerDashboard = () => {
                 >
                   <Menu className="w-4 h-4" />
                 </button>
+                <div className="hidden sm:flex w-11 h-11 rounded-2xl bg-[#F4EFFA] border border-[#E4D7F5] items-center justify-center text-[#8B63B5] shrink-0">
+                  <ActiveTabIcon className="w-5 h-5" />
+                </div>
                 <div className="min-w-0 flex-1">
-                  <div className={`hidden sm:inline-flex items-center gap-2 px-3 py-0.5 rounded-full bg-[#F4EFFA] border border-[#E4D7F5] text-[#8B63B5] text-[10px] font-bold uppercase tracking-wider ${activeTab === 'OVERVIEW' ? 'mb-1' : ''}`}>
-                    <Building2 className="w-3.5 h-3.5 text-[#8B63B5]" />
-                    <span>{activeTab === 'OVERVIEW' ? 'Hotel Partner Portal' : currentTabLabel}</span>
-                  </div>
-                  <h1 className="text-[13px] sm:text-xl font-extrabold text-[#0F172A] tracking-tight leading-tight">
+                  <h1 className="text-[14px] sm:text-xl font-black text-slate-900 tracking-tight leading-tight truncate">
                     {currentTabLabel}
                   </h1>
                 </div>
               </div>
 
               <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-                <NotificationBell />
+                {activeTab === 'BOOKED_ROOMS' && (
+                  <button
+                    type="button"
+                    onClick={handleDownloadReservationStatementPdf}
+                    disabled={downloadingReservationPdf}
+                    className="px-3.5 py-1.5 rounded-full bg-[#F4EFFA] hover:bg-[#E4D7F5] text-[#764EA0] border border-[#D6C3EE] text-xs font-black flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer disabled:opacity-50 shrink-0 whitespace-nowrap"
+                    title="Download PDF Statement for all matching reservations"
+                  >
+                    <Download className="w-3.5 h-3.5 text-[#8B63B5]" />
+                    <span>{downloadingReservationPdf ? 'Generating PDF...' : 'Download Statement PDF'}</span>
+                  </button>
+                )}
+                {activeTab === 'REVIEWS' && (
+                  <div className="flex items-center gap-2">
+                    {hotels.length > 1 && (
+                      <select
+                        value={selectedReviewHotelFilter}
+                        onChange={(e) => setSelectedReviewHotelFilter(e.target.value)}
+                        className="px-3 py-1.5 bg-white border border-slate-200 rounded-full text-xs font-bold text-slate-700 outline-none focus:border-[#8B63B5]"
+                      >
+                        <option value="ALL">All Properties ({hotels.length})</option>
+                        {hotels.map((h) => (
+                          <option key={h.id} value={h.id}>{h.name}</option>
+                        ))}
+                      </select>
+                    )}
+                    <select
+                      value={selectedStarFilter}
+                      onChange={(e) => setSelectedStarFilter(e.target.value)}
+                      className="px-3 py-1.5 bg-white border border-slate-200 rounded-full text-xs font-bold text-slate-700 outline-none focus:border-[#8B63B5]"
+                    >
+                      <option value="ALL">All Stars ({reviews.length})</option>
+                      <option value="5">5 Stars ({reviews.filter((r) => Math.round(Number(r.rating || 5)) === 5).length})</option>
+                      <option value="4">4 Stars ({reviews.filter((r) => Math.round(Number(r.rating || 5)) === 4).length})</option>
+                      <option value="3">3 Stars ({reviews.filter((r) => Math.round(Number(r.rating || 5)) === 3).length})</option>
+                      <option value="2">2 Stars ({reviews.filter((r) => Math.round(Number(r.rating || 5)) === 2).length})</option>
+                      <option value="1">1 Star ({reviews.filter((r) => Math.round(Number(r.rating || 5)) === 1).length})</option>
+                    </select>
+                  </div>
+                )}
+                {activeTab === 'SETTLEMENTS' && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadStatementPdf()}
+                      disabled={downloadingStatement}
+                      className="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#8E65B8] to-[#A47FD0] hover:brightness-105 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm shadow-[#8E65B8]/25 transition-all cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                      title="Download Official Settlement Statement PDF"
+                    >
+                      <Download className="w-3.5 h-3.5 text-white" />
+                      <span>{downloadingStatement ? 'Generating PDF...' : 'Download Statement PDF'}</span>
+                    </button>
+                    {payoutAccount?.is_verified ? (
+                      <button
+                        type="button"
+                        onClick={() => setShowPayoutModal(true)}
+                        className="px-3.5 py-1.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold flex items-center gap-1.5 hover:bg-emerald-100 transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                        <span>{payoutAccount.destination_summary}</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setShowPayoutModal(true)}
+                        className="px-3.5 py-1.5 rounded-full bg-[#F4EFFA] text-[#8B63B5] border border-[#E4D7F5] text-xs font-bold flex items-center gap-1.5 hover:bg-[#EAE0F6] transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        <Landmark className="w-4 h-4 text-[#8B63B5]" />
+                        <span>Register Payout Destination</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+                {activeTab === 'ANALYTICS' && (
+                  <div className="flex items-center bg-slate-100 p-1 rounded-full border border-slate-200/80 gap-1">
+                    {[
+                      { id: '30D', label: 'Last 30 Days' },
+                      { id: '6M', label: 'Last 6 Months' },
+                      { id: '1Y', label: 'Year 2026' }
+                    ].map((tf) => (
+                      <button
+                        key={tf.id}
+                        type="button"
+                        onClick={() => setAnalyticsTimeframe(tf.id)}
+                        className={`px-3 py-1.5 rounded-full text-xs font-black transition-all cursor-pointer whitespace-nowrap ${
+                          analyticsTimeframe === tf.id
+                            ? 'bg-white text-slate-900 shadow-sm border border-slate-200/80'
+                            : 'text-slate-500 hover:text-slate-800'
+                        }`}
+                      >
+                        {tf.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {activeTab === 'OVERVIEW' && <NotificationBell />}
                 {['/owner/dashboard', '/owner/dashboard/overview', '/owner/dashboard/dashboard', '/owner/dashboard/home', '/owner/dashboard/properties'].includes(location.pathname.replace(/\/+$/, '').toLowerCase()) && (
                   <Link
                     to="/owner/hotels/new"
@@ -1851,6 +1964,15 @@ const OwnerDashboard = () => {
             {/* Header Strip & Plan Status Overview */}
             <div className="card-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="flex items-center gap-3.5">
+                <button
+                  type="button"
+                  onClick={() => setMobileSidebarOpen(true)}
+                  className="md:!hidden p-2 rounded-xl bg-slate-50 text-slate-600 hover:text-[#8B63B5] hover:bg-[#F4EFFA] border border-slate-200/80 transition-colors cursor-pointer shrink-0"
+                  title="Open menu"
+                  aria-label="Open menu"
+                >
+                  <Menu className="w-4 h-4" />
+                </button>
                 <div className="w-12 h-12 rounded-2xl bg-[#F4EFFA] border border-sky-100 flex items-center justify-center text-[#8B63B5] shrink-0">
                   <Crown className="w-6 h-6" />
                 </div>
@@ -1866,9 +1988,6 @@ const OwnerDashboard = () => {
                       {subscriptionData?.currentPlan?.status || 'ACTIVE'}
                     </span>
                   </h2>
-                  <p className="text-xs text-slate-500 font-medium mt-0.5">
-                    Manage and monitor your hotel host plan, review scheduled activations, and choose available tiers.
-                  </p>
                 </div>
               </div>
 
@@ -2325,49 +2444,6 @@ const OwnerDashboard = () => {
 
               {/* Host Earnings Ledger Breakdown Banner */}
               <div className="bg-white p-6 sm:p-7 rounded-2xl border border-slate-100 shadow-xs space-y-5">
-                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
-                  <div>
-                    <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#8B63B5] bg-[#F4EFFA] px-3 py-1 rounded-full border border-[#E4D7F5]">
-                      <ShieldCheck className="w-3.5 h-3.5 text-[#8B63B5]" /> Platform-Managed Escrow & Settlement
-                    </span>
-                    <h3 className="text-xl font-extrabold text-slate-900 pt-2">Settlement & Escrow Financial Summary</h3>
-                    <p className="text-xs text-slate-500 font-medium mt-0.5">
-                      Centralized gateway collection • 7-day holding period post check-out protects against chargebacks & disputes
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => handleDownloadStatementPdf()}
-                      disabled={downloadingStatement}
-                      className="px-4 py-2 rounded-full bg-gradient-to-r from-[#8E65B8] to-[#A47FD0] hover:brightness-105 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm shadow-[#8E65B8]/25 transition-all cursor-pointer disabled:opacity-50"
-                      title="Download Official Settlement Statement PDF"
-                    >
-                      <Download className="w-3.5 h-3.5 text-white" />
-                      <span>{downloadingStatement ? 'Generating PDF...' : 'Download Statement PDF'}</span>
-                    </button>
-                    {payoutAccount?.is_verified ? (
-                      <button
-                        type="button"
-                        onClick={() => setShowPayoutModal(true)}
-                        className="px-3.5 py-2 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold flex items-center gap-1.5 hover:bg-emerald-100 transition-colors cursor-pointer"
-                      >
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                        <span>{payoutAccount.destination_summary}</span>
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setShowPayoutModal(true)}
-                        className="px-3.5 py-2 rounded-full bg-[#F4EFFA] text-[#8B63B5] border border-[#E4D7F5] text-xs font-bold flex items-center gap-1.5 hover:bg-[#EAE0F6] transition-colors cursor-pointer"
-                      >
-                        <Landmark className="w-4 h-4 text-[#8B63B5]" />
-                        <span>Register Payout Destination</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-
                 <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-3.5 text-xs">
                   <div className="p-4 rounded-2xl bg-[#C8B6E2] space-y-1">
                     <div className="flex items-center justify-between text-slate-800">
@@ -2424,11 +2500,10 @@ const OwnerDashboard = () => {
                   <button
                     type="button"
                     onClick={() => setShowSettlementFilters((prev) => !prev)}
-                    className={`inline-flex items-center justify-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer shrink-0 ${
-                      showSettlementFilters || settlementFilter !== 'ALL' || settlementFromDate || settlementToDate
-                        ? 'bg-[#F4EFFA] text-[#8B63B5] border-[#8B63B5]/40'
-                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                    }`}
+                    className={`inline-flex items-center justify-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer shrink-0 ${showSettlementFilters || settlementFilter !== 'ALL' || settlementFromDate || settlementToDate
+                      ? 'bg-[#F4EFFA] text-[#8B63B5] border-[#8B63B5]/40'
+                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                      }`}
                   >
                     <Filter className="w-3.5 h-3.5" />
                     Filters
@@ -2473,66 +2548,66 @@ const OwnerDashboard = () => {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setSettlementFilter('ALL')}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-black transition-all shrink-0 cursor-pointer ${settlementFilter === 'ALL'
-                      ? 'bg-[#8B63B5] text-white shadow-md shadow-[#8E65B8]/25'
-                      : 'bg-white border border-[#E2E8F0] text-[#475569] hover:text-[#0F172A] hover:bg-slate-50'
-                      }`}
-                  >
-                    All ({rawItems.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSettlementFilter('ON_HOLD')}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-black transition-all shrink-0 cursor-pointer ${settlementFilter === 'ON_HOLD'
-                      ? 'bg-[#8B63B5] text-white shadow-md shadow-[#8E65B8]/25'
-                      : 'bg-white border border-[#E2E8F0] text-[#475569] hover:text-[#0F172A] hover:bg-slate-50'
-                      }`}
-                  >
-                    ⏳ 7-Day Hold ({onHoldCount})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSettlementFilter('ELIGIBLE')}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-black transition-all shrink-0 cursor-pointer ${settlementFilter === 'ELIGIBLE'
-                      ? 'bg-[#8B63B5] text-white shadow-md shadow-[#8E65B8]/25'
-                      : 'bg-white border border-[#E2E8F0] text-[#475569] hover:text-[#0F172A] hover:bg-slate-50'
-                      }`}
-                  >
-                    ✅ Eligible ({eligibleCount})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSettlementFilter('DISPUTED')}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-black transition-all shrink-0 cursor-pointer ${settlementFilter === 'DISPUTED'
-                      ? 'bg-[#8B63B5] text-white shadow-md shadow-[#8E65B8]/25'
-                      : 'bg-white border border-[#E2E8F0] text-[#475569] hover:text-[#0F172A] hover:bg-slate-50'
-                      }`}
-                  >
-                    ⚠️ Disputed ({disputedCount})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSettlementFilter('PAID')}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-black transition-all shrink-0 cursor-pointer ${settlementFilter === 'PAID'
-                      ? 'bg-[#8B63B5] text-white shadow-md shadow-[#8E65B8]/25'
-                      : 'bg-white border border-[#E2E8F0] text-[#475569] hover:text-[#0F172A] hover:bg-slate-50'
-                      }`}
-                  >
-                    🎉 Disbursed ({paidCount})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSettlementFilter('CANCELLED')}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-black transition-all shrink-0 cursor-pointer ${settlementFilter === 'CANCELLED'
-                      ? 'bg-rose-600 text-white shadow-[0_4px_12px_rgba(225,29,72,0.25)]'
-                      : 'bg-white border border-[#E2E8F0] text-[#475569] hover:text-[#0F172A] hover:bg-slate-50'
-                      }`}
-                  >
-                    ↩️ Cancelled ({cancelledCount})
-                  </button>
+                      <button
+                        type="button"
+                        onClick={() => setSettlementFilter('ALL')}
+                        className={`px-3.5 py-1.5 rounded-full text-xs font-black transition-all shrink-0 cursor-pointer ${settlementFilter === 'ALL'
+                          ? 'bg-[#8B63B5] text-white shadow-md shadow-[#8E65B8]/25'
+                          : 'bg-white border border-[#E2E8F0] text-[#475569] hover:text-[#0F172A] hover:bg-slate-50'
+                          }`}
+                      >
+                        All ({rawItems.length})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSettlementFilter('ON_HOLD')}
+                        className={`px-3.5 py-1.5 rounded-full text-xs font-black transition-all shrink-0 cursor-pointer ${settlementFilter === 'ON_HOLD'
+                          ? 'bg-[#8B63B5] text-white shadow-md shadow-[#8E65B8]/25'
+                          : 'bg-white border border-[#E2E8F0] text-[#475569] hover:text-[#0F172A] hover:bg-slate-50'
+                          }`}
+                      >
+                        ⏳ 7-Day Hold ({onHoldCount})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSettlementFilter('ELIGIBLE')}
+                        className={`px-3.5 py-1.5 rounded-full text-xs font-black transition-all shrink-0 cursor-pointer ${settlementFilter === 'ELIGIBLE'
+                          ? 'bg-[#8B63B5] text-white shadow-md shadow-[#8E65B8]/25'
+                          : 'bg-white border border-[#E2E8F0] text-[#475569] hover:text-[#0F172A] hover:bg-slate-50'
+                          }`}
+                      >
+                        ✅ Eligible ({eligibleCount})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSettlementFilter('DISPUTED')}
+                        className={`px-3.5 py-1.5 rounded-full text-xs font-black transition-all shrink-0 cursor-pointer ${settlementFilter === 'DISPUTED'
+                          ? 'bg-[#8B63B5] text-white shadow-md shadow-[#8E65B8]/25'
+                          : 'bg-white border border-[#E2E8F0] text-[#475569] hover:text-[#0F172A] hover:bg-slate-50'
+                          }`}
+                      >
+                        ⚠️ Disputed ({disputedCount})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSettlementFilter('PAID')}
+                        className={`px-3.5 py-1.5 rounded-full text-xs font-black transition-all shrink-0 cursor-pointer ${settlementFilter === 'PAID'
+                          ? 'bg-[#8B63B5] text-white shadow-md shadow-[#8E65B8]/25'
+                          : 'bg-white border border-[#E2E8F0] text-[#475569] hover:text-[#0F172A] hover:bg-slate-50'
+                          }`}
+                      >
+                        🎉 Disbursed ({paidCount})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSettlementFilter('CANCELLED')}
+                        className={`px-3.5 py-1.5 rounded-full text-xs font-black transition-all shrink-0 cursor-pointer ${settlementFilter === 'CANCELLED'
+                          ? 'bg-rose-600 text-white shadow-[0_4px_12px_rgba(225,29,72,0.25)]'
+                          : 'bg-white border border-[#E2E8F0] text-[#475569] hover:text-[#0F172A] hover:bg-slate-50'
+                          }`}
+                      >
+                        ↩️ Cancelled ({cancelledCount})
+                      </button>
                     </div>
                   </div>
                 )}
@@ -2818,41 +2893,6 @@ const OwnerDashboard = () => {
         {/* Tab Content 1.5: Revenue & Business Analytics */}
         {activeTab === 'ANALYTICS' && (
           <div className="space-y-8 animate-in fade-in duration-200">
-
-            {/* Analytics Header & Timeframe Selector */}
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-6 rounded-3xl border border-slate-200/90 shadow-xs">
-              <div>
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-xs font-black uppercase tracking-wider mb-1.5">
-                  <TrendingUp className="w-3.5 h-3.5 text-rose-600" /> Host Performance Insights
-                </div>
-                <h2 className="text-xl sm:text-2xl font-black text-slate-900">Revenue & Occupancy Analytics</h2>
-                <p className="text-xs text-slate-500 font-semibold mt-0.5">
-                  Real-time revenue trajectories, room night occupancy, and property yield metrics
-                </p>
-              </div>
-
-              {/* Timeframe Buttons */}
-              <div className="flex items-center bg-slate-100 p-1.5 rounded-2xl border border-slate-200/80 gap-1">
-                {[
-                  { id: '30D', label: 'Last 30 Days' },
-                  { id: '6M', label: 'Last 6 Months' },
-                  { id: '1Y', label: 'Year 2026' }
-                ].map((tf) => (
-                  <button
-                    key={tf.id}
-                    type="button"
-                    onClick={() => setAnalyticsTimeframe(tf.id)}
-                    className={`px-3.5 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer ${analyticsTimeframe === tf.id
-                      ? 'bg-white text-slate-900 shadow-sm border border-slate-200/80'
-                      : 'text-slate-500 hover:text-slate-800'
-                      }`}
-                  >
-                    {tf.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
             {/* Top 4 Performance Metric Cards */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-5">
 
@@ -3155,19 +3195,6 @@ const OwnerDashboard = () => {
         {/* Tab Content 2: Booked Rooms & Guest Reservations Table */}
         {activeTab === 'BOOKED_ROOMS' && (
           <div className="space-y-4">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-              <h2 className="text-xl font-black text-slate-900 whitespace-nowrap">Booked Rooms & Guest Reservations</h2>
-              <button
-                type="button"
-                onClick={handleDownloadReservationStatementPdf}
-                disabled={downloadingReservationPdf}
-                className="px-3.5 py-1.5 rounded-full bg-[#F4EFFA] hover:bg-sky-100 text-[#764EA0] border border-[#D6C3EE] text-xs font-black flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer disabled:opacity-50 shrink-0 whitespace-nowrap"
-                title="Download PDF Statement for all matching reservations"
-              >
-                <Download className="w-3.5 h-3.5 text-[#8B63B5]" />
-                <span>{downloadingReservationPdf ? 'Generating PDF...' : 'Download Statement PDF'}</span>
-              </button>
-            </div>
 
             {/* Single-line Status, Hotel & Date Filters */}
             <div className="bg-white p-2.5 sm:px-3.5 rounded-2xl border border-slate-200 shadow-2xs flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5">
@@ -3676,46 +3703,6 @@ const OwnerDashboard = () => {
 
           return (
             <div className="space-y-6 animate-fade-in">
-              {/* Header Title & Filter Controls */}
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
-                <div>
-                  <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
-                    <Star className="w-5 h-5 text-amber-500 fill-amber-400" /> Guest Ratings & Reviews Hub
-                  </h2>
-
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  {/* Hotel Property Filter */}
-                  {hotels.length > 1 && (
-                    <select
-                      value={selectedReviewHotelFilter}
-                      onChange={(e) => setSelectedReviewHotelFilter(e.target.value)}
-                      className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-700 outline-none focus:border-sky-500"
-                    >
-                      <option value="ALL">All Properties ({hotels.length})</option>
-                      {hotels.map((h) => (
-                        <option key={h.id} value={h.id}>{h.name}</option>
-                      ))}
-                    </select>
-                  )}
-
-                  {/* Star Rating Filter */}
-                  <select
-                    value={selectedStarFilter}
-                    onChange={(e) => setSelectedStarFilter(e.target.value)}
-                    className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-700 outline-none focus:border-sky-500"
-                  >
-                    <option value="ALL">All Stars ({totalReviewsCount})</option>
-                    <option value="5">5 Stars ({starCounts[5]})</option>
-                    <option value="4">4 Stars ({starCounts[4]})</option>
-                    <option value="3">3 Stars ({starCounts[3]})</option>
-                    <option value="2">2 Stars ({starCounts[2]})</option>
-                    <option value="1">1 Star ({starCounts[1]})</option>
-                  </select>
-                </div>
-              </div>
-
               {/* KPI Summary Cards */}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
                 {/* Average Rating */}
