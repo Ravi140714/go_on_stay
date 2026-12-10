@@ -361,10 +361,10 @@ const HotelSearch = () => {
         params.property_type = 'HOTEL,RESORT';
       }
 
-      // Pass selected city directly to backend API query parameters
+      // Pass selected city directly to backend API query parameters (skip strict city filter when Near Me is active so nearby hotels always load and sort by distance)
       const rawCity = (qCityParam || qSearchParam || '').trim();
       const activeCity = rawCity.split(',')[0].trim();
-      if (activeCity && activeCity.toLowerCase() !== 'all destinations' && activeCity.toLowerCase() !== 'all cities') {
+      if (!isNearMe && activeCity && activeCity.toLowerCase() !== 'all destinations' && activeCity.toLowerCase() !== 'all cities') {
         params.city = activeCity;
         params.search = activeCity;
       }
@@ -490,8 +490,8 @@ const HotelSearch = () => {
           lng <= mapBounds.east
         );
       });
-    } else {
-      // Initial Search / City Filter
+    } else if (!(isNearMe && paramLat != null && paramLng != null)) {
+      // Initial Search / City Filter (when Near Me with GPS is active, keep all hotels and sort by distance)
       const activeFilter = (qCityParam || searchCityInput || '').trim();
       if (activeFilter && activeFilter.toLowerCase() !== 'all destinations' && activeFilter.toLowerCase() !== 'all cities') {
         const clean = activeFilter.toLowerCase().split(',')[0].trim();

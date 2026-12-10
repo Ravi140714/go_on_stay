@@ -147,6 +147,20 @@ const BookingPage = () => {
     fetchBookingDetails();
   }, [hotelId, roomId, user, checkIn, checkOut, roomsCount]);
 
+  useEffect(() => {
+    const handleRefreshAvailability = () => {
+      if (hotelId && roomId && document.visibilityState !== 'hidden') {
+        fetchBookingDetails();
+      }
+    };
+    window.addEventListener('focus', handleRefreshAvailability);
+    window.addEventListener('room:availability_refreshed', handleRefreshAvailability);
+    return () => {
+      window.removeEventListener('focus', handleRefreshAvailability);
+      window.removeEventListener('room:availability_refreshed', handleRefreshAvailability);
+    };
+  }, [hotelId, roomId, checkIn, checkOut, roomsCount]);
+
   const fetchBookingDetails = async () => {
     if (!hotelId || !roomId || hotelId === 'null' || roomId === 'null' || hotelId === 'undefined' || roomId === 'undefined') {
       setLoading(false);
@@ -403,15 +417,25 @@ const BookingPage = () => {
 
       const createdBooking = await bookingService.createBooking(bookingPayload);
 
-      showToast(`Reservation ${createdBooking.booking_id} (${allocatedRoomStr}) initiated. Proceeding to payment...`);
+      showToast(`Reservation (${allocatedRoomStr}) initiated. Proceeding to payment...`);
       navigate(`/payment?booking_id=${createdBooking.booking_id}`, {
         state: { bookingId: createdBooking.booking_id, booking: createdBooking }
       });
     } catch (err) {
       console.error('Booking creation error:', err);
-      const parsed = parseApiError(err, 'Failed to initiate booking reservation.');
-      setFieldErrors(parsed.fieldErrors);
-      showToast(parsed.message, 'error');
+      const status = err.response?.status;
+      if (status === 409) {
+        const msg =
+          err.response?.data?.error ||
+          err.response?.data?.detail ||
+          'This room is currently reserved or held by another guest. Refreshing live availability...';
+        showToast(msg, 'error');
+        await fetchBookingDetails();
+      } else {
+        const parsed = parseApiError(err, 'Failed to initiate booking reservation.');
+        setFieldErrors(parsed.fieldErrors);
+        showToast(parsed.message, 'error');
+      }
     } finally {
       setCreatingBooking(false);
     }

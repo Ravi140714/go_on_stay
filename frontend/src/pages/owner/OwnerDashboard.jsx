@@ -156,6 +156,8 @@ const OwnerDashboard = () => {
   const [isBookingsPaginated, setIsBookingsPaginated] = useState(false);
   const [hotelsTotalCount, setHotelsTotalCount] = useState(0);
   const [reviewsTotalCount, setReviewsTotalCount] = useState(0);
+  const [calendarMonth, setCalendarMonth] = useState(() => new Date());
+  const [selectedCalendarDate, setSelectedCalendarDate] = useState(null);
 
   // Owner Portal Settings Form State
   const [profileForm, setProfileForm] = useState({
@@ -512,6 +514,8 @@ const OwnerDashboard = () => {
         email: user.email || prev.email,
         phone_number: user.phone_number || prev.phone_number,
         bio: user.bio || prev.bio,
+        email_notifications: typeof user.email_notifications === 'boolean' ? user.email_notifications : prev.email_notifications,
+        sms_notifications: typeof user.sms_notifications === 'boolean' ? user.sms_notifications : prev.sms_notifications,
       }));
     }
   }, [user]);
@@ -685,6 +689,8 @@ const OwnerDashboard = () => {
           email: data.email ?? prev.email,
           phone_number: data.phone_number ?? prev.phone_number,
           bio: data.bio ?? prev.bio,
+          email_notifications: typeof data.email_notifications === 'boolean' ? data.email_notifications : prev.email_notifications,
+          sms_notifications: typeof data.sms_notifications === 'boolean' ? data.sms_notifications : prev.sms_notifications,
         }));
       }
     } catch (err) {
@@ -1077,6 +1083,8 @@ const OwnerDashboard = () => {
         last_name: profileForm.last_name,
         phone_number: profileForm.phone_number,
         bio: profileForm.bio,
+        email_notifications: profileForm.email_notifications,
+        sms_notifications: profileForm.sms_notifications,
       });
       showToast('🎉 Host profile & portal settings saved successfully!', 'success');
     } catch (err) {
@@ -1799,6 +1807,7 @@ const OwnerDashboard = () => {
             netEarnings={netEarnings}
             reviews={reviews}
             onSelectTab={handleSelectTab}
+            onSelectBooking={setSelectedBookingForDetails}
           />
         )}
 
@@ -1954,6 +1963,186 @@ const OwnerDashboard = () => {
                 />
               </div>
             )}
+            {/* Interactive Booking Calendar */}
+            <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4">
+              {(() => {
+                const year = calendarMonth.getFullYear();
+                const month = calendarMonth.getMonth();
+                const firstDayOfMonth = new Date(year, month, 1).getDay();
+                const daysInMonth = new Date(year, month + 1, 0).getDate();
+                const monthLabel = calendarMonth.toLocaleString('en-IN', { month: 'long', year: 'numeric' });
+                const todayStr = new Date().toISOString().split('T')[0];
+
+                const toYMD = (val) => {
+                  if (!val) return '';
+                  const s = String(val).trim();
+                  const isoMatch = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+                  if (isoMatch) return `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`;
+                  const dmyMatch = s.match(/^(\d{2})[-/](\d{2})[-/](\d{4})/);
+                  if (dmyMatch) return `${dmyMatch[3]}-${dmyMatch[2]}-${dmyMatch[1]}`;
+                  const d = new Date(s);
+                  if (!isNaN(d.getTime())) {
+                    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                  }
+                  return '';
+                };
+
+                const getBookingsForDate = (dateStr) =>
+                  (bookings || []).filter((b) => {
+                    const status = (b.booking_status || '').toUpperCase();
+                    if (status === 'EXPIRED') return false;
+                    const ci = toYMD(b.check_in);
+                    const co = toYMD(b.check_out);
+                    if (!ci) return false;
+                    return co ? (ci <= dateStr && dateStr < co) || ci === dateStr : ci === dateStr;
+                  });
+
+                const selectedDayBookings = selectedCalendarDate ? getBookingsForDate(selectedCalendarDate) : [];
+
+                return (
+                  <>
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-8 h-8 rounded-xl bg-[#F4EFFA] text-[#8B63B5] border border-[#E4D7F5] flex items-center justify-center">
+                          <CalendarIcon className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <h3 className="text-sm font-black text-slate-900">Booking Calendar</h3>
+                          <p className="text-[11px] text-slate-500 font-medium">Click any highlighted date to open its booking details</p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCalendarMonth(new Date(year, month - 1, 1));
+                            setSelectedCalendarDate(null);
+                          }}
+                          className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer"
+                          title="Previous Month"
+                        >
+                          <ChevronLeft className="w-4 h-4" />
+                        </button>
+                        <span className="px-3 py-1 text-xs font-black text-slate-900 min-w-[130px] text-center">
+                          {monthLabel}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCalendarMonth(new Date(year, month + 1, 1));
+                            setSelectedCalendarDate(null);
+                          }}
+                          className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer"
+                          title="Next Month"
+                        >
+                          <ChevronRight className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCalendarMonth(new Date());
+                            setSelectedCalendarDate(null);
+                          }}
+                          className="ml-1 px-2.5 py-1 rounded-lg bg-[#F4EFFA] text-[#8B63B5] border border-[#E4D7F5] text-[11px] font-bold hover:bg-[#EAE0F6] cursor-pointer"
+                        >
+                          Today
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-7 gap-1.5 text-center text-[10px] font-black uppercase tracking-wider text-slate-400">
+                      {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
+                        <div key={d} className="py-1">{d}</div>
+                      ))}
+                    </div>
+
+                    <div className="grid grid-cols-7 gap-1.5">
+                      {Array.from({ length: firstDayOfMonth }).map((_, idx) => (
+                        <div key={`empty-${idx}`} className="h-12 sm:h-14 rounded-xl bg-slate-50/50" />
+                      ))}
+                      {Array.from({ length: daysInMonth }).map((_, idx) => {
+                        const day = idx + 1;
+                        const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                        const dayBookings = getBookingsForDate(dateStr);
+                        const hasBookings = dayBookings.length > 0;
+                        const isToday = dateStr === todayStr;
+                        const isSelected = selectedCalendarDate === dateStr;
+
+                        return (
+                          <button
+                            key={dateStr}
+                            type="button"
+                            disabled={!hasBookings}
+                            onClick={() => {
+                              if (dayBookings.length > 0) {
+                                setSelectedCalendarDate(dateStr);
+                                setSelectedBookingForDetails(dayBookings[0]);
+                              }
+                            }}
+                            className={`h-12 sm:h-14 rounded-xl border p-1.5 flex flex-col items-center justify-between transition-all ${
+                              hasBookings
+                                ? isSelected
+                                  ? 'bg-[#8B63B5] text-white border-[#8B63B5] shadow-sm cursor-pointer'
+                                  : 'bg-[#F4EFFA]/80 hover:bg-[#EAE0F6] text-slate-900 border-[#E4D7F5] cursor-pointer'
+                                : isToday
+                                ? 'bg-sky-50/70 text-sky-900 border-sky-200 cursor-default'
+                                : 'bg-white text-slate-400 border-slate-100 cursor-default'
+                            }`}
+                          >
+                            <span className={`text-xs font-extrabold ${isToday && !isSelected ? 'text-[#0284C7]' : ''}`}>
+                              {day}
+                            </span>
+                            {hasBookings && (
+                              <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-black leading-none ${
+                                isSelected ? 'bg-white text-[#8B63B5]' : 'bg-[#8B63B5] text-white'
+                              }`}>
+                                {dayBookings.length} {dayBookings.length === 1 ? 'Booking' : 'Bookings'}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {selectedCalendarDate && selectedDayBookings.length > 1 && (
+                      <div className="pt-3 border-t border-slate-100 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-black text-slate-900">
+                            Bookings on {formatDisplayDate(selectedCalendarDate)} ({selectedDayBookings.length})
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedCalendarDate(null)}
+                            className="text-[11px] font-bold text-slate-500 hover:text-slate-800 cursor-pointer"
+                          >
+                            Close
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {selectedDayBookings.map((b) => (
+                            <button
+                              key={b.id || b.booking_id}
+                              type="button"
+                              onClick={() => setSelectedBookingForDetails(b)}
+                              className="p-3 rounded-xl bg-slate-50 hover:bg-[#F4EFFA] border border-slate-200 hover:border-[#E4D7F5] text-left flex items-center justify-between gap-2 transition-all cursor-pointer"
+                            >
+                              <div className="min-w-0">
+                                <div className="text-xs font-black text-slate-900 truncate">{b.guest_name || 'Guest'}</div>
+                                <div className="text-[11px] text-slate-500 truncate">{b.room_details?.title || `Room #${b.room}`}</div>
+                              </div>
+                              <span className="text-[10px] font-mono font-bold text-[#8B63B5] shrink-0">
+                                #{b.booking_id}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
+            </div>
           </div>
         )}
 
@@ -3363,8 +3552,6 @@ const OwnerDashboard = () => {
                           {/* Guest Info */}
                           <td className="px-3 py-3.5 max-w-[145px]">
                             <div className="font-extrabold text-slate-900 truncate">{b.guest_name || b.customer_name || 'Guest'}</div>
-                            <div className="text-[10px] text-slate-500 font-mono truncate">{b.guest_phone || 'No phone'}</div>
-                            <div className="text-[10px] text-slate-400 font-mono truncate" title={b.guest_email}>{b.guest_email}</div>
                           </td>
 
                           {/* Stay Dates */}
@@ -3489,7 +3676,7 @@ const OwnerDashboard = () => {
                           <div className="flex justify-between">
                             <span className="text-slate-500 font-medium">Guest:</span>
                             <span className="font-bold text-slate-900 text-right">
-                              {b.guest_name || b.customer_name || 'Guest'} {b.guest_phone ? `(${b.guest_phone})` : ''}
+                              {b.guest_name || b.customer_name || 'Guest'}
                             </span>
                           </div>
                           <div className="flex justify-between font-mono text-[11px]">
@@ -4453,32 +4640,59 @@ const OwnerDashboard = () => {
             </div>
 
             {/* Financial Ledger Breakdown Table */}
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-              <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-2">
-                <CreditCard className="w-4 h-4 text-[#8B63B5]" /> Itemized Tariff & Commission Ledger
-              </h4>
+            {(() => {
+              const gross = parseFloat(selectedStatement.gross_amount || 0);
+              const fee = parseFloat(selectedStatement.platform_fee || 0);
+              const refund = parseFloat(selectedStatement.refund_amount || 0);
+              const cancelledOrRefunded = isCancelledSettlementItem(selectedStatement);
+              const isFullRefund = (refund >= gross && gross > 0) || (cancelledOrRefunded && refund === 0);
+              const effectiveRefund = refund > 0 ? refund : (cancelledOrRefunded ? gross : 0);
+              const commissionReversed = isFullRefund
+                ? fee
+                : (effectiveRefund > 0 && gross - fee - effectiveRefund < 0 ? Math.abs(gross - fee - effectiveRefund) : 0);
+              const netPayable = isFullRefund
+                ? 0
+                : effectiveRefund > 0
+                ? Math.max(0, gross - fee - effectiveRefund)
+                : parseFloat(selectedStatement.net_amount ?? Math.max(0, gross - fee));
 
-              <div className="space-y-2 text-slate-700">
-                <div className="flex justify-between">
-                  <span>Gross Guest Tariff Collected:</span>
-                  <span className="font-bold text-slate-900 font-mono">₹{parseFloat(selectedStatement.gross_amount).toFixed(2)}</span>
-                </div>
-                <div className="flex justify-between text-amber-700">
-                  <span>Less: Book My Room Platform Commission (10%):</span>
-                  <span className="font-bold font-mono">-₹{parseFloat(selectedStatement.platform_fee).toFixed(2)}</span>
-                </div>
-                {parseFloat(selectedStatement.refund_amount || 0) > 0 && (
-                  <div className="flex justify-between text-rose-600">
-                    <span>Less: Cancellation Refund / Chargeback:</span>
-                    <span className="font-bold font-mono">-₹{parseFloat(selectedStatement.refund_amount).toFixed(2)}</span>
+              return (
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                  <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                    <CreditCard className="w-4 h-4 text-[#8B63B5]" /> Itemized Tariff & Commission Ledger
+                  </h4>
+
+                  <div className="space-y-2 text-slate-700">
+                    <div className="flex justify-between">
+                      <span>Gross Guest Tariff Collected:</span>
+                      <span className="font-bold text-slate-900 font-mono">₹{gross.toFixed(2)}</span>
+                    </div>
+                    <div className="flex justify-between text-amber-700">
+                      <span>Less: Book My Room Platform Commission (10%):</span>
+                      <span className="font-bold font-mono">-₹{fee.toFixed(2)}</span>
+                    </div>
+                    {effectiveRefund > 0 && (
+                      <div className="flex justify-between text-rose-600">
+                        <span>Less: Cancellation Refund / Chargeback:</span>
+                        <span className="font-bold font-mono">-₹{effectiveRefund.toFixed(2)}</span>
+                      </div>
+                    )}
+                    {commissionReversed > 0 && (
+                      <div className="flex justify-between text-emerald-700">
+                        <span>Platform Commission Reversed (Refund):</span>
+                        <span className="font-bold font-mono">+₹{commissionReversed.toFixed(2)}</span>
+                      </div>
+                    )}
+                    <div className="border-t border-slate-200 pt-2 flex justify-between items-center text-sm font-black text-slate-900">
+                      <span>Net Payable to Hotel Owner:</span>
+                      <span className={`text-lg font-mono ${netPayable <= 0 ? 'text-rose-600' : 'text-emerald-700'}`}>
+                        ₹{netPayable.toFixed(2)}
+                      </span>
+                    </div>
                   </div>
-                )}
-                <div className="border-t border-slate-200 pt-2 flex justify-between items-center text-sm font-black text-slate-900">
-                  <span>Net Payable to Hotel Owner:</span>
-                  <span className="text-lg text-emerald-700 font-mono">₹{parseFloat(selectedStatement.net_amount).toFixed(2)}</span>
                 </div>
-              </div>
-            </div>
+              );
+            })()}
 
             {/* Stay & Timeline Details */}
             <div className="grid grid-cols-2 gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-slate-700">

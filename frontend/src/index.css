@@ -668,3 +668,90 @@ body,
   user-select: text !important;
   -webkit-user-select: text !important;
 }
+
+/* Dedicated A4 Portrait Print & PDF Styles for Booking Receipt */
+@page {
+  size: A4 portrait;
+  margin: 12mm 14mm;
+}
+
+@media print {
+  html,
+  body,
+  #root,
+  #root > div,
+  main {
+    display: block !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  nav,
+  footer,
+  .skip-link,
+  .print\:hidden,
+  [role="status"],
+  [role="alert"] {
+    display: none !important;
+  }
+
+  .receipt-print-page {
+    min-height: 0 !important;
+    height: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+  }
+
+  .receipt-sheet {
+    box-shadow: none !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 8px !important;
+    padding: 14px 16px !important;
+    margin: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    background: #ffffff !important;
+  }
+
+  .receipt-sheet > * + * {
+    margin-top: 9px !important;
+  }
+
+  .receipt-sheet .p-4 {
+    padding: 10px 12px !important;
+  }
+
+  .receipt-sheet .pb-5 {
+    padding-bottom: 10px !important;
+  }
+
+  .receipt-sheet .pt-4 {
+    padding-top: 8px !important;
+  }
+
+  .receipt-table th,
+  .receipt-table td {
+    padding-top: 6px !important;
+    padding-bottom: 6px !important;
+    padding-left: 10px !important;
+    padding-right: 10px !important;
+  }
+
+  .receipt-avoid-break {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .receipt-table tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+}

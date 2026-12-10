@@ -16,6 +16,7 @@ const OwnerOverviewBento = ({
   netEarnings = 0,
   reviews = [],
   onSelectTab,
+  onSelectBooking,
 }) => {
   const [hoveredIdx, setHoveredIdx] = useState(null);
   const [calendarDate, setCalendarDate] = useState(() => new Date());
@@ -124,19 +125,22 @@ const OwnerOverviewBento = ({
     const firstDay = new Date(year, month, 1);
     const startOffset = (firstDay.getDay() + 6) % 7;
     const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const bookingDays = new Set();
+    const bookingsByDay = new Map();
     bookings.forEach((b) => {
       const raw = b.check_in || b.created_at;
       if (!raw) return;
       const d = new Date(raw);
       if (!isNaN(d.getTime()) && d.getFullYear() === year && d.getMonth() === month) {
-        bookingDays.add(d.getDate());
+        const dayNum = d.getDate();
+        if (!bookingsByDay.has(dayNum)) bookingsByDay.set(dayNum, []);
+        bookingsByDay.get(dayNum).push(b);
       }
     });
     const cells = [];
     for (let i = 0; i < startOffset; i++) cells.push(null);
     for (let day = 1; day <= daysInMonth; day++) {
-      cells.push({ day, hasBooking: bookingDays.has(day) });
+      const dayBookings = bookingsByDay.get(day) || [];
+      cells.push({ day, hasBooking: dayBookings.length > 0, dayBookings });
     }
     return cells;
   }, [calendarDate, bookings]);
@@ -428,16 +432,24 @@ const OwnerOverviewBento = ({
             ))}
             {calendarDays.map((cell, idx) =>
               cell ? (
-                <div
-                  key={cell.day}
-                  className={`py-1.5 rounded-full text-xs font-semibold ${
-                    cell.hasBooking
-                      ? 'bg-[#8B63B5] text-white font-bold shadow-xs'
-                      : 'text-slate-700 hover:bg-slate-50'
-                  }`}
-                >
-                  {cell.day}
-                </div>
+                cell.hasBooking ? (
+                  <button
+                    key={cell.day}
+                    type="button"
+                    onClick={() => onSelectBooking?.(cell.dayBookings[0])}
+                    title={`View booking (${cell.dayBookings.length})`}
+                    className="py-1.5 rounded-full text-xs font-bold bg-[#8B63B5] hover:bg-[#764EA0] text-white shadow-xs cursor-pointer transition-colors"
+                  >
+                    {cell.day}
+                  </button>
+                ) : (
+                  <div
+                    key={cell.day}
+                    className="py-1.5 rounded-full text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    {cell.day}
+                  </div>
+                )
               ) : (
                 <div key={`empty-${idx}`} />
               )

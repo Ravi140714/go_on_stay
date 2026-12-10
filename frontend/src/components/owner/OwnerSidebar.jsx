@@ -19,13 +19,7 @@ const OwnerSidebar = ({
   setMobileOpen,
 }) => {
   const { user, logout } = useAuth();
-  const [isCollapsed, setIsCollapsed] = useState(() => {
-    try {
-      return localStorage.getItem('goonstay_owner_sidebar_collapsed') === 'true';
-    } catch {
-      return false;
-    }
-  });
+  const [isCollapsed, setIsCollapsed] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState({});
 
   useEffect(() => {

@@ -975,7 +975,11 @@ const Home = () => {
                     />
                     <button
                       type="button"
-                      onClick={(e) => handleRemoveRecentItem(e, item.id)}
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleRemoveRecent(e, item.id);
+                      }}
                       title="Remove"
                       className="absolute top-3 right-3 w-7 h-7 rounded-full bg-white/90 hover:bg-rose-500 text-slate-600 hover:text-white flex items-center justify-center shadow-sm transition-colors cursor-pointer"
                     >

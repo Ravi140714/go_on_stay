@@ -15,13 +15,7 @@ const AdminSidebar = ({
   badgeText = 'SUPERADMIN',
 }) => {
   const { t } = useLanguage();
-  const [isCollapsed, setIsCollapsed] = useState(() => {
-    try {
-      return localStorage.getItem('goonstay_admin_sidebar_collapsed') === 'true';
-    } catch {
-      return false;
-    }
-  });
+  const [isCollapsed, setIsCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {

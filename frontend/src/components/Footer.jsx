@@ -13,7 +13,7 @@ const Footer = () => {
   }
 
   return (
-    <footer className="relative bg-white text-slate-600 border-t border-slate-100 pt-14 pb-10 overflow-hidden shadow-xs">
+    <footer className="relative bg-white text-slate-600 border-t border-slate-100 pt-14 pb-10 overflow-hidden shadow-xs print:hidden">
       {/* Subtle Pastel Ambient Glow */}
       <div className="absolute -top-24 left-1/4 w-96 h-96 bg-[#8B63B5]/8 rounded-full blur-3xl pointer-events-none"></div>
       <div className="absolute -bottom-24 right-1/4 w-96 h-96 bg-emerald-400/8 rounded-full blur-3xl pointer-events-none"></div>

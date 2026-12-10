@@ -772,13 +772,13 @@ const AdminDashboard = () => {
         setUsersList(uData);
         setUsersTotalCount(usersRes.value?.count ?? uData.length);
         setIsBackendUsersPaginated(!Array.isArray(usersRes.value) && Array.isArray(usersRes.value?.results));
-        try { sessionStorage.setItem('bmr_admin_users', JSON.stringify(uData)); } catch {}
+        try { sessionStorage.setItem('bmr_admin_users', JSON.stringify(uData)); } catch { }
       }
       if (hotelsRes.status === 'fulfilled') {
         const hData = hotelsRes.value?.results || (Array.isArray(hotelsRes.value) ? hotelsRes.value : []);
         setHotelsList(hData);
         if (hotelsRes.value?.count !== undefined) setHotelsTotalCount(hotelsRes.value.count);
-        try { sessionStorage.setItem('bmr_admin_hotels', JSON.stringify(hData)); } catch {}
+        try { sessionStorage.setItem('bmr_admin_hotels', JSON.stringify(hData)); } catch { }
       }
 
       let rawBookings = bookingsRes.status === 'fulfilled' ? (bookingsRes.value?.results || bookingsRes.value || []) : [];
@@ -793,7 +793,7 @@ const AdminDashboard = () => {
       bookingsLoadedPageRef.current = 1;
       couponsLoadedPageRef.current = 1;
       if (bookingsRes.value?.count !== undefined) setBookingsTotalCount(bookingsRes.value.count);
-      try { sessionStorage.setItem('bmr_admin_bookings', JSON.stringify(rawBookings)); } catch {}
+      try { sessionStorage.setItem('bmr_admin_bookings', JSON.stringify(rawBookings)); } catch { }
 
       if (paymentsRes.status === 'fulfilled') {
         const pData = paymentsRes.value?.results || paymentsRes.value || [];
@@ -801,13 +801,13 @@ const AdminDashboard = () => {
         if (paymentsRes.value?.count !== undefined && !paymentsLoadedAllRef.current) {
           setPaymentsTotalCount(paymentsRes.value.count);
         }
-        try { sessionStorage.setItem('bmr_admin_payments', JSON.stringify(pData)); } catch {}
+        try { sessionStorage.setItem('bmr_admin_payments', JSON.stringify(pData)); } catch { }
       }
       if (couponsRes.status === 'fulfilled') {
         const cData = couponsRes.value?.results || couponsRes.value || [];
         setCouponsList(cData);
         if (couponsRes.value?.count !== undefined) setCouponsTotalCount(couponsRes.value.count);
-        try { sessionStorage.setItem('bmr_admin_coupons', JSON.stringify(cData)); } catch {}
+        try { sessionStorage.setItem('bmr_admin_coupons', JSON.stringify(cData)); } catch { }
       }
 
       if (settlementsRes.status === 'fulfilled') {
@@ -817,7 +817,7 @@ const AdminDashboard = () => {
         try {
           sessionStorage.setItem('bmr_admin_settlements', JSON.stringify(rawSettlements));
           sessionStorage.setItem('bmr_admin_settlement_summary', JSON.stringify(sData.summary || {}));
-        } catch {}
+        } catch { }
         const hSumm = sData.hotels_summary || [];
         setHotelsSummary(hSumm);
         if (hSumm.length > 0) {
@@ -830,11 +830,11 @@ const AdminDashboard = () => {
       }
       if (providerRes.status === 'fulfilled') {
         setProviderStatus(providerRes.value);
-        try { sessionStorage.setItem('bmr_admin_provider_status', JSON.stringify(providerRes.value)); } catch {}
+        try { sessionStorage.setItem('bmr_admin_provider_status', JSON.stringify(providerRes.value)); } catch { }
       }
       if (settingsRes.status === 'fulfilled') {
         setPlatformSettings(settingsRes.value);
-        try { sessionStorage.setItem('bmr_admin_platform_settings', JSON.stringify(settingsRes.value)); } catch {}
+        try { sessionStorage.setItem('bmr_admin_platform_settings', JSON.stringify(settingsRes.value)); } catch { }
         if (settingsRes.value?.payout_hold_days) {
           setEditingHoldDays(settingsRes.value.payout_hold_days.toString());
         }
@@ -843,7 +843,7 @@ const AdminDashboard = () => {
       if (refundsRes.status === 'fulfilled') {
         const rData = refundsRes.value?.results || (Array.isArray(refundsRes.value) ? refundsRes.value : []);
         setAdminRefundsApiList((prev) => (prev && prev.length > rData.length ? prev : rData));
-        try { sessionStorage.setItem('bmr_admin_refunds', JSON.stringify(rData)); } catch {}
+        try { sessionStorage.setItem('bmr_admin_refunds', JSON.stringify(rData)); } catch { }
       }
 
     } catch (err) {
@@ -1184,7 +1184,7 @@ const AdminDashboard = () => {
           action: 'suspend',
           reason: 'Decommissioned by Admin'
         });
-      } catch (e) {}
+      } catch (e) { }
 
       try {
         await api.patch(`/hotels/${hotelId}/`, {
@@ -1192,7 +1192,7 @@ const AdminDashboard = () => {
           is_approved: false
         });
       } catch (e) {
-        await api.delete(`/hotels/${hotelId}/`).catch(() => {});
+        await api.delete(`/hotels/${hotelId}/`).catch(() => { });
       }
 
       // Record in local deletion registry
@@ -1208,14 +1208,14 @@ const AdminDashboard = () => {
         localStorage.setItem('goonstay_deleted_hotels_meta', JSON.stringify(map));
         const bc = new BroadcastChannel('goonstay_hotel_sync');
         bc.postMessage({ type: 'HOTEL_DELETED', hotelId });
-      } catch (e) {}
+      } catch (e) { }
 
       showToast(`Hotel '${hotelName}' removed from customer catalog.`, 'success');
       setHotelsList(hotelsList.filter(h => h.id !== hotelId));
       try {
         const res = await api.get('/hotels/?page_size=1000&sort_by=newest');
         if (res.data) setHotelsList(res.data.results || res.data || []);
-      } catch (refErr) {}
+      } catch (refErr) { }
     } catch (err) {
       console.error('Failed to decommission hotel:', err);
       const errorMsg = err?.response?.data?.detail || err?.response?.data?.message || err?.message || 'Failed to decommission hotel.';
@@ -2093,7 +2093,7 @@ const AdminDashboard = () => {
     try {
       const raw = localStorage.getItem('goonstay_deleted_hotels_meta');
       if (raw) meta = JSON.parse(raw);
-    } catch {}
+    } catch { }
     if (Boolean(meta[hid]) || Boolean(meta[String(hid)])) return true;
     const foundInList = hotelsList.find(hl => String(hl.id) === String(hid));
     if (foundInList && (foundInList.status === 'DELETED' || foundInList.is_deleted === true)) return true;
@@ -3330,9 +3330,7 @@ const AdminDashboard = () => {
                       <h3 className="text-xs font-black uppercase tracking-wider text-slate-900">
                         Hotel-Wise Escrow Holding & Payouts
                       </h3>
-                      <p className="text-[11px] text-slate-900 font-semibold font-medium">
-                        Select a hotel property to inspect individual bookings, price breakdowns, totals, and owner banking details.
-                      </p>
+
                     </div>
                   </div>
 

@@ -152,6 +152,20 @@ const HotelDetails = () => {
     fetchAvailableRooms();
   }, [id, searchParamsString]);
 
+  useEffect(() => {
+    const handleRefreshAvailability = () => {
+      if (id && document.visibilityState !== 'hidden') {
+        fetchAvailableRooms();
+      }
+    };
+    window.addEventListener('focus', handleRefreshAvailability);
+    window.addEventListener('room:availability_refreshed', handleRefreshAvailability);
+    return () => {
+      window.removeEventListener('focus', handleRefreshAvailability);
+      window.removeEventListener('room:availability_refreshed', handleRefreshAvailability);
+    };
+  }, [id, searchParamsString]);
+
   const saveRecentlyViewed = (hotelData) => {
     try {
       if (!hotelData || !hotelData.id || !hotelData.name) {

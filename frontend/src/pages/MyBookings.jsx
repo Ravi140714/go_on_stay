@@ -132,7 +132,17 @@ export const resolveBookingCancellationState = (b) => {
   if (bStatus === 'CHECKED_IN') return { status: 'CHECKED_IN', label: 'CHECKED IN', color: 'bg-blue-50 text-blue-800 border-blue-200' };
   if (bStatus === 'COMPLETED' || bStatus === 'CHECKED_OUT') return { status: 'COMPLETED', label: 'COMPLETED', color: 'bg-emerald-50 text-emerald-800 border-emerald-200' };
   if (bStatus === 'NO_SHOW') return { status: 'NO_SHOW', label: 'NO SHOW', color: 'bg-slate-100 text-slate-700 border-slate-200' };
-  if (bStatus === 'PENDING_PAYMENT') return { status: 'PENDING_PAYMENT', label: 'PENDING PAYMENT', color: 'bg-amber-50 text-amber-800 border-amber-200' };
+  const isHoldExpired =
+    bStatus === 'EXPIRED' ||
+    (b.hold_status || '').toUpperCase() === 'EXPIRED' ||
+    ((bStatus === 'PENDING_PAYMENT' || bStatus === 'PENDING') &&
+      pStatus !== 'PAID' &&
+      b.hold_expires_at &&
+      new Date(b.hold_expires_at).getTime() <= Date.now());
+  if (isHoldExpired) {
+    return { status: 'EXPIRED', label: 'RESERVATION EXPIRED', color: 'bg-rose-50 text-rose-800 border-rose-200', isExpired: true };
+  }
+  if (bStatus === 'PENDING_PAYMENT' || bStatus === 'PENDING') return { status: 'PENDING_PAYMENT', label: 'PENDING PAYMENT', color: 'bg-amber-50 text-amber-800 border-amber-200' };
 
   return {
     status: bStatus || 'CONFIRMED',
@@ -589,6 +599,12 @@ const MyBookings = () => {
     return true; // 'ALL'
   });
 
+  const isBookingPaymentVerified = (b) =>
+    ['PAID', 'REFUNDED', 'PARTIALLY_REFUNDED'].includes((b?.payment_status || '').toUpperCase()) ||
+    ['CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'COMPLETED'].includes((b?.booking_status || '').toUpperCase());
+
+  const isBookingHoldExpired = (b) => Boolean(resolveBookingCancellationState(b).isExpired);
+
   return (
     <div className="min-h-screen py-10 px-4 sm:px-6 lg:px-8 bg-gradient-to-b from-[#eaf3f9] via-[#f1f7fb] to-[#f8fafc] text-slate-900">
       <div className="max-w-7xl mx-auto space-y-8">
@@ -667,7 +683,7 @@ const MyBookings = () => {
                     className="w-full h-full object-cover"
                   />
                   <div className="absolute top-3 left-3 glass-pill text-white font-mono text-[11px] font-black px-3 py-1 rounded-full shadow-lg border border-white/30">
-                    {b.booking_id}
+                    {isBookingPaymentVerified(b) ? b.booking_id : isBookingHoldExpired(b) ? 'EXPIRED' : 'PAYMENT PENDING'}
                   </div>
                 </div>
 
@@ -881,7 +897,9 @@ const MyBookings = () => {
                   {/* Actions */}
                   <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs">
                     <div>
-                      <span className="text-slate-400 font-bold uppercase text-[10px] block">Total Amount Paid</span>
+                      <span className="text-slate-400 font-bold uppercase text-[10px] block">
+                        {isBookingPaymentVerified(b) ? 'Total Amount Paid' : 'Amount Payable'}
+                      </span>
                       <span className="text-lg font-black text-teal-600">₹{b.total_amount}</span>
                     </div>
 
@@ -910,12 +928,14 @@ const MyBookings = () => {
                         <Eye className="w-3.5 h-3.5 text-slate-500" /> View Details
                       </button>
 
-                      <Link
-                        to={`/booking-confirmation/${b.id}`}
-                        className="btn-dark py-2 px-4 text-xs font-extrabold flex items-center gap-1.5"
-                      >
-                        <Printer className="w-3.5 h-3.5" /> Receipt
-                      </Link>
+                      {isBookingPaymentVerified(b) && (
+                        <Link
+                          to={`/booking-confirmation/${b.id}`}
+                          className="btn-dark py-2 px-4 text-xs font-extrabold flex items-center gap-1.5"
+                        >
+                          <Printer className="w-3.5 h-3.5" /> Receipt
+                        </Link>
+                      )}
 
                       {canCancelBooking(b) && (
                         <button
@@ -1246,7 +1266,7 @@ const MyBookings = () => {
                   className="w-full h-full object-cover"
                 />
                 <div className="absolute top-3 left-3 bg-slate-950/80 backdrop-blur-md text-white font-mono text-xs font-black px-3.5 py-1 rounded-full shadow-lg border border-white/20">
-                  #{b.booking_id || b.id}
+                  {isBookingPaymentVerified(b) ? `#${b.booking_id || b.id}` : isBookingHoldExpired(b) ? 'RESERVATION EXPIRED' : 'PAYMENT PENDING'}
                 </div>
               </div>
 

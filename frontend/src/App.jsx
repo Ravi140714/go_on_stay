@@ -61,13 +61,13 @@ const App = () => {
         <Router>
           <StaffDepartmentProvider>
             <ScrollToTop />
-            <div className="flex flex-col min-h-screen bg-[#F8F9FB] text-slate-900 font-sans selection:bg-[#8B63B5] selection:text-white">
+            <div className="flex flex-col min-h-screen bg-[#F8F9FB] text-slate-900 font-sans selection:bg-[#8B63B5] selection:text-white print:block print:min-h-0 print:bg-white">
             {/* Skip to Main Content Link for Keyboard Users (WCAG 2.2 AA 2.4.1) */}
-            <a href="#main-content" className="skip-link">
+            <a href="#main-content" className="skip-link print:hidden">
               Skip to main content
             </a>
             <Navbar />
-            <main id="main-content" tabIndex={-1} className="flex-grow outline-none">
+            <main id="main-content" tabIndex={-1} className="flex-grow outline-none print:flex-none">
               <Suspense fallback={<PageLoadingFallback />}>
                 <Routes>
                   {/* Public Routes */}
