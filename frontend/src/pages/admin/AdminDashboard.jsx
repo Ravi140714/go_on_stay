@@ -1701,23 +1701,6 @@ const AdminDashboard = () => {
     }
   };
 
-  // API 5: GET /api/payments/refunds/{booking_id}/status/?sync=true
-  const handleSyncRefundGatewayStatus = async (booking) => {
-    const bId = String(booking.booking_id || booking.id);
-    setSyncingGatewayBookingId(bId);
-    try {
-      const res = await api.get(`/payments/refunds/${bId}/status/?sync=true`);
-      showToast(res.data?.message || `Gateway status successfully synced for #${bId}`, 'success');
-      await refreshRefundsAndBookings();
-    } catch (err) {
-      console.warn('API 5 Sync Gateway error:', err);
-      showToast(err.response?.data?.message || err.response?.data?.error || `Gateway sync requested for #${bId}. Data refreshed.`, 'info');
-      await refreshRefundsAndBookings();
-    } finally {
-      setSyncingGatewayBookingId(null);
-    }
-  };
-
   // Section 5: GET /api/payments/payouts/customer/{booking_id}/?sync=true
   const handleCheckCustomerPayoutStatus = async (booking) => {
     if (!booking) return;
@@ -2604,6 +2587,7 @@ const AdminDashboard = () => {
 
   // Mobile Sidebar Drawer state
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [mobileBookingFilter, setMobileBookingFilter] = useState('ALL');
 
   // Simplified 1-Click Clean Sidebar Menu Navigation
   const adminMenuGroups = [
@@ -3097,8 +3081,102 @@ const AdminDashboard = () => {
 
           {/* TAB 4: RESERVATIONS */}
           {activeTab === 'BOOKINGS' && (
-            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
-              <div className="overflow-x-auto">
+            <div className="bg-transparent md:bg-white border-0 md:border md:border-slate-200 rounded-none md:rounded-2xl overflow-hidden shadow-none md:shadow-xs pb-20 md:pb-0">
+              {/* Airbnb-Style Compact Sticky Mobile Search & Filter Bar */}
+              <div className="md:hidden sticky top-0 z-20 bg-[#F7F7F7]/95 backdrop-blur-sm pb-2.5 pt-1 space-y-2">
+                <div className="flex items-center gap-2">
+                  <div className="flex-1 flex items-center gap-2 bg-white rounded-full border border-slate-200/90 px-3.5 py-2 shadow-xs">
+                    <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Search bookings, guests, hotels..."
+                      className="w-full bg-transparent text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none"
+                    />
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                  {['ALL', 'CONFIRMED', 'PAID', 'PENDING', 'CANCELLED'].map((pill) => (
+                    <button
+                      key={pill}
+                      type="button"
+                      onClick={() => setMobileBookingFilter(pill)}
+                      className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer ${mobileBookingFilter === pill
+                        ? 'bg-slate-900 text-white'
+                        : 'bg-white text-slate-600 border border-slate-200/90'
+                        }`}
+                    >
+                      {pill === 'ALL' ? 'All' : pill.charAt(0) + pill.slice(1).toLowerCase()}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Compact Airbnb-Style Mobile Cards */}
+              <div className="md:hidden space-y-2.5">
+                {(() => {
+                  const mobileList = filteredBookings.filter((b) => {
+                    if (mobileBookingFilter === 'ALL') return true;
+                    if (mobileBookingFilter === 'PAID') return b.payment_status === 'PAID' || b.payment_status === 'CONFIRMED';
+                    return (b.booking_status || '').toUpperCase() === mobileBookingFilter;
+                  });
+                  if (mobileList.length === 0) {
+                    return (
+                      <div className="p-6 text-center text-xs font-bold text-slate-500 bg-white rounded-xl border border-slate-200/80">
+                        No bookings found.
+                      </div>
+                    );
+                  }
+                  return mobileList.slice((adminBookingsPage - 1) * 10, adminBookingsPage * 10).map((b) => (
+                    <div key={b.id} className="bg-white rounded-xl border border-slate-200/80 p-3.5 space-y-2 shadow-2xs">
+                      {/* Top row: Booking ID & Total Amount */}
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-[11px] font-bold text-slate-500">
+                          #{b.id}{b.booking_id ? ` · ${b.booking_id}` : ''}
+                        </span>
+                        <span className="text-sm font-black text-slate-900 shrink-0">
+                          ₹{parseFloat(b.total_amount || 0).toLocaleString('en-IN')}
+                        </span>
+                      </div>
+
+                      {/* Middle: Property Name + Room Unit */}
+                      <div className="min-w-0">
+                        <h4 className="text-[14px] font-semibold text-slate-900 leading-snug truncate">
+                          {b.hotel_name || b.hotel_details?.name || 'Hotel Property'}
+                        </h4>
+                        <p className="text-[12px] text-slate-500 truncate">
+                          {b.room_type || b.room_details?.title || 'Room'}{b.room_number ? ` (${b.room_number})` : ''}
+                        </p>
+                      </div>
+
+                      {/* Compact Info Row: Guest & Dates */}
+                      <div className="flex items-center justify-between gap-2 text-[12px] text-slate-500">
+                        <span className="truncate font-medium text-slate-700">{b.guest_name || b.customer_name || 'Guest'}</span>
+                        <span className="shrink-0 text-[11px]">{formatDisplayDate(b.check_in)} → {formatDisplayDate(b.check_out)}</span>
+                      </div>
+
+                      {/* Bottom Row: Status Pills & Details */}
+                      <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100">
+                        <div className="flex items-center gap-1.5">
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${b.booking_status === 'CONFIRMED' ? 'bg-emerald-50 text-emerald-700' : b.booking_status === 'CANCELLED' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'}`}>
+                            {b.booking_status}
+                          </span>
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${b.payment_status === 'PAID' || b.payment_status === 'CONFIRMED' ? 'bg-slate-100 text-slate-700' : 'bg-amber-50 text-amber-700'}`}>
+                            {b.payment_status}
+                          </span>
+                        </div>
+                        <span className="text-[11px] font-semibold text-slate-500">
+                          {b.guest_phone || 'Details →'}
+                        </span>
+                      </div>
+                    </div>
+                  ));
+                })()}
+              </div>
+
+              {/* Desktop Table */}
+              <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-slate-50 text-slate-900 font-black uppercase tracking-wider border-b border-slate-200">
                     <tr>
@@ -3338,7 +3416,7 @@ const AdminDashboard = () => {
                     <select
                       value={selectedHotelId}
                       onChange={(e) => handleSelectSettlementHotel(e.target.value)}
-                      className="py-2 px-3.5 rounded-xl text-xs font-extrabold bg-slate-50 border border-slate-300 text-slate-900 focus:outline-none focus:border-red-600 focus:bg-white shadow-2xs cursor-pointer min-w-[280px]"
+                      className="py-2 px-3.5 rounded-xl text-xs font-extrabold bg-slate-50 border border-slate-300 text-slate-900 focus:outline-none focus:border-red-600 focus:bg-white shadow-2xs cursor-pointer w-full sm:w-auto sm:min-w-[280px]"
                     >
                       <option value="ALL">🏨 All Hotel Properties ({activeHotelsSummary.length} Hotels)</option>
                       {activeHotelsSummary.map((h) => (
@@ -4287,7 +4365,7 @@ const AdminDashboard = () => {
 
                 </div>
 
-                <div className="relative min-w-[200px] sm:min-w-[240px]">
+                <div className="relative w-full sm:w-auto sm:min-w-[240px]">
                   <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                   <input
                     type="text"

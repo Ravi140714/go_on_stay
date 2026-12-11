@@ -10,31 +10,73 @@ import { notificationService } from '../services/common/notificationService';
 import { useAuth } from '../context/AuthContext';
 import { requestFcmToken, onForegroundMessage } from '../services/firebase';
 
-// Shared throttle and cache to prevent duplicate unread-count calls across components
+// Centralized singleton polling & shared state across all NotificationBell instances
+const POLL_INTERVAL_MS = 30000;
 let globalUnreadPromise = null;
 let lastUnreadFetchTime = 0;
 let cachedUnreadCount = 0;
+let sharedIntervalId = null;
+let sharedVisibilityHandler = null;
+const unreadSubscribers = new Set();
 
-const getSharedUnreadCount = async () => {
+const notifyUnreadSubscribers = (count) => {
+  cachedUnreadCount = count;
+  unreadSubscribers.forEach((cb) => cb(count));
+};
+
+const getSharedUnreadCount = async (force = false) => {
   const now = Date.now();
-  // Throttle to at most once every 20 seconds across all component instances
-  if (now - lastUnreadFetchTime < 20000 && !globalUnreadPromise) {
+  if (!force && now - lastUnreadFetchTime < POLL_INTERVAL_MS - 1000 && !globalUnreadPromise) {
     return cachedUnreadCount;
   }
   if (globalUnreadPromise) {
     return globalUnreadPromise;
   }
   globalUnreadPromise = notificationService.getUnreadCount()
-    .then(data => {
+    .then((data) => {
       lastUnreadFetchTime = Date.now();
-      cachedUnreadCount = data.unread_count || 0;
-      return cachedUnreadCount;
+      const count = data.unread_count || 0;
+      notifyUnreadSubscribers(count);
+      return count;
     })
     .catch(() => cachedUnreadCount)
     .finally(() => {
       globalUnreadPromise = null;
     });
   return globalUnreadPromise;
+};
+
+const startCentralizedPolling = () => {
+  if (sharedIntervalId) return;
+  if (typeof document === 'undefined' || !document.hidden) {
+    getSharedUnreadCount();
+  }
+  sharedIntervalId = setInterval(() => {
+    if (typeof document !== 'undefined' && !document.hidden) {
+      getSharedUnreadCount();
+    }
+  }, POLL_INTERVAL_MS);
+
+  sharedVisibilityHandler = () => {
+    if (typeof document !== 'undefined' && !document.hidden) {
+      getSharedUnreadCount();
+    }
+  };
+  document.addEventListener('visibilitychange', sharedVisibilityHandler);
+};
+
+const stopCentralizedPolling = () => {
+  if (sharedIntervalId) {
+    clearInterval(sharedIntervalId);
+    sharedIntervalId = null;
+  }
+  if (sharedVisibilityHandler) {
+    document.removeEventListener('visibilitychange', sharedVisibilityHandler);
+    sharedVisibilityHandler = null;
+  }
+  globalUnreadPromise = null;
+  lastUnreadFetchTime = 0;
+  cachedUnreadCount = 0;
 };
 
 const NotificationBell = () => {
@@ -106,6 +148,20 @@ const NotificationBell = () => {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [isOpen, setIsOpen] = useState(false);
+
+  useEffect(() => {
+    const onToggleNotifications = () => {
+      setIsOpen((prev) => {
+        const next = !prev;
+        if (next && typeof fetchNotifications === 'function') {
+          fetchNotifications();
+        }
+        return next;
+      });
+    };
+    window.addEventListener('toggle-notifications', onToggleNotifications);
+    return () => window.removeEventListener('toggle-notifications', onToggleNotifications);
+  }, []);
   const [loading, setLoading] = useState(false);
   const [selectedNotification, setSelectedNotification] = useState(null);
   const [pushPermission, setPushPermission] = useState('default');
@@ -119,30 +175,24 @@ const NotificationBell = () => {
   }, []);
 
   useEffect(() => {
-    if (user) {
-      fetchUnreadCount();
-
-      // Poll every 60 seconds only if tab is visible in foreground
-      const interval = setInterval(() => {
-        if (typeof document !== 'undefined' && !document.hidden) {
-          fetchUnreadCount();
-        }
-      }, 60000);
-
-      // Immediately refresh count when user switches back to this tab
-      const handleVisibilityChange = () => {
-        if (typeof document !== 'undefined' && !document.hidden) {
-          fetchUnreadCount();
-        }
-      };
-
-      document.addEventListener('visibilitychange', handleVisibilityChange);
-
-      return () => {
-        clearInterval(interval);
-        document.removeEventListener('visibilitychange', handleVisibilityChange);
-      };
+    if (!user) {
+      setUnreadCount(0);
+      if (unreadSubscribers.size === 0) {
+        stopCentralizedPolling();
+      }
+      return;
     }
+
+    unreadSubscribers.add(setUnreadCount);
+    setUnreadCount(cachedUnreadCount);
+    startCentralizedPolling();
+
+    return () => {
+      unreadSubscribers.delete(setUnreadCount);
+      if (unreadSubscribers.size === 0) {
+        stopCentralizedPolling();
+      }
+    };
   }, [user]);
 
   // Firebase Cloud Messaging Push Listener
@@ -437,11 +487,11 @@ const NotificationBell = () => {
       )}
 
       {/* Dropdown Popover */}
-      {user && isOpen && (
+      {user && isOpen && createPortal(
         <div
           role="region"
           aria-label="Notifications Panel"
-          className="absolute right-0 top-full mt-3 w-80 sm:w-96 max-w-[calc(100vw-2rem)] rounded-3xl bg-white/98 backdrop-blur-xl border border-slate-200 shadow-2xl p-4 animate-in fade-in zoom-in-95 duration-200 z-50 text-left"
+          className="fixed inset-x-3 top-16 bottom-20 md:inset-auto md:right-6 md:top-16 md:w-96 md:max-h-[75vh] flex flex-col rounded-2xl md:rounded-3xl bg-white border border-slate-300 shadow-2xl p-4 animate-in fade-in zoom-in-95 duration-200 z-[9998] text-left overflow-y-auto"
         >
           
           {/* Header */}
@@ -556,7 +606,8 @@ const NotificationBell = () => {
               ))}
             </div>
           )}
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* DEDICATED NOTIFICATION DETAILS MODAL: OPENS ONLY THE SPECIFIC SELECTED NOTIFICATION */}

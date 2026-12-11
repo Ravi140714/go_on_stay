@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { cleanTemporaryUrlParams } from '../utils/urlManager';
 import {
@@ -33,7 +33,7 @@ const Profile = () => {
   const [extractedUrlParams] = useState(() => cleanTemporaryUrlParams());
   const initialTab = location.state?.tab || extractedUrlParams.tab || 'profile';
 
-  const { user, updateProfile, showToast } = useAuth();
+  const { user, updateProfile, showToast, logout } = useAuth();
   const { currentLang, changeLanguage, currentCurrency, changeCurrency, t } = useLanguage();
 
   const fileInputRef = useRef(null);
@@ -230,11 +230,11 @@ const Profile = () => {
   };
 
   return (
-    <div className="min-h-screen py-10 px-4 sm:px-6 lg:px-8 bg-gradient-to-b from-[#eaf3f9] via-[#f1f7fb] to-[#f8fafc] text-slate-900">
-      <div className="max-w-4xl mx-auto space-y-8">
+    <div className="min-h-screen py-4 md:py-10 px-2.5 md:px-6 lg:px-8 bg-[#F8FAFC] text-slate-900">
+      <div className="max-w-4xl mx-auto space-y-4 md:space-y-8">
         
         {/* Profile Header Banner */}
-        <div className="card-white p-8 flex flex-col sm:flex-row items-center justify-between gap-6 border border-slate-200 shadow-md">
+        <div className="card-white p-4 md:p-8 flex flex-col sm:flex-row items-center justify-between gap-4 md:gap-6 border border-slate-200 shadow-md">
           <div className="flex flex-col sm:flex-row items-center gap-6 text-center sm:text-left">
             
             {/* Interactive Profile Pic Container with Camera Overlay */}
@@ -336,14 +336,14 @@ const Profile = () => {
 
         {/* TAB 1: PERSONAL DETAILS */}
         {activeTab === 'profile' && (
-          <div className="card-white p-8 border border-slate-200 shadow-md space-y-6">
+          <div className="card-white p-3.5 md:p-8 border border-slate-200 shadow-md space-y-4 md:space-y-6">
             <h2 className="text-lg font-black text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-4">
               <User className="w-5 h-5 text-[#8B63B5]" />
               Personal Details & Bio
             </h2>
 
             <form onSubmit={handleProfileSubmit} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 gap-3 sm:gap-4">
                 <div>
                   <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-1.5">
                     First Name
@@ -369,7 +369,7 @@ const Profile = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 gap-3 sm:gap-4">
                 <div>
                   <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-1.5">
                     Email Address
@@ -408,13 +408,15 @@ const Profile = () => {
                 />
               </div>
 
-              <button
-                type="submit"
-                disabled={loading}
-                className="btn-rose py-3 px-6 text-sm font-extrabold rounded-xl"
-              >
-                {loading ? 'Saving Changes...' : 'Save Profile Changes'}
-              </button>
+              <div className="flex justify-center pt-1">
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="btn-rose py-3 px-6 text-sm font-extrabold rounded-xl"
+                >
+                  {loading ? 'Saving Changes...' : 'Save Profile Changes'}
+                </button>
+              </div>
             </form>
           </div>
         )}
@@ -424,7 +426,7 @@ const Profile = () => {
           <div className="space-y-6">
             
             {/* Language & Currency Card */}
-            <div className="card-white p-8 border border-slate-200 shadow-md space-y-6">
+            <div className="card-white p-3.5 md:p-8 border border-slate-200 shadow-md space-y-4 md:space-y-6">
               <div className="border-b border-slate-100 pb-4">
                 <h2 className="text-lg font-black text-slate-900 flex items-center gap-2">
                   <Globe className="w-5 h-5 text-[#8B63B5]" />
@@ -504,7 +506,7 @@ const Profile = () => {
             </div>
 
             {/* Notification Preferences Card */}
-            <div className="card-white p-8 border border-slate-200 shadow-md space-y-6">
+            <div className="card-white p-3.5 md:p-8 border border-slate-200 shadow-md space-y-4 md:space-y-6">
               <div className="border-b border-slate-100 pb-4">
                 <h2 className="text-lg font-black text-slate-900 flex items-center gap-2">
                   <Bell className="w-5 h-5 text-[#8B63B5]" />
@@ -565,7 +567,7 @@ const Profile = () => {
 
         {/* TAB 3: SECURITY & PASSWORD */}
         {activeTab === 'security' && (
-          <div className="card-white p-8 border border-slate-200 shadow-md space-y-6">
+          <div className="card-white p-3.5 md:p-8 border border-slate-200 shadow-md space-y-4 md:space-y-6">
             <h2 className="text-lg font-black text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-4">
               <Lock className="w-5 h-5 text-[#8B63B5]" />
               Account Security & Password
@@ -626,6 +628,17 @@ const Profile = () => {
             </form>
           </div>
         )}
+
+        {/* Logout Section */}
+        <div className="pt-2 pb-20 md:pb-4">
+          <button
+            type="button"
+            onClick={logout}
+            className="w-full py-3 px-4 rounded-2xl border border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-rose-700 font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+          >
+            Log Out
+          </button>
+        </div>
 
       </div>
     </div>

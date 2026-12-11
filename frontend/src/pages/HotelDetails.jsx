@@ -506,7 +506,7 @@ const HotelDetails = () => {
               </span>
             )}
           </div>
-          <h1 className="text-2xl sm:text-4xl font-black text-slate-900 leading-tight">{t(hotel.name)}</h1>
+          <h1 className="text-lg sm:text-2xl md:text-4xl font-black text-slate-900 leading-tight">{t(hotel.name)}</h1>
           <p className="text-xs font-bold text-slate-500 flex items-center gap-1.5">
             <MapPin className="w-4 h-4 text-teal-600 shrink-0" />
             {hotel.address ? t(hotel.address) : ''}{hotel.city ? `, ${t(hotel.city)}` : ''}{hotel.state ? `, ${t(hotel.state)}` : ''}{hotel.zip_code ? ` ${hotel.zip_code}` : ''}
@@ -527,7 +527,7 @@ const HotelDetails = () => {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
 
             {/* MAIN SELECTED PHOTO WITH PREV / NEXT ARROWS */}
-            <div className="lg:col-span-8 h-96 sm:h-[450px] rounded-3xl overflow-hidden bg-slate-900 shadow-md relative group">
+            <div className="lg:col-span-8 h-52 sm:h-72 md:h-[450px] rounded-2xl md:rounded-3xl overflow-hidden bg-slate-900 shadow-md relative group">
               <img
                 src={selectedImage || hotel.primary_image}
                 alt={hotel.name}
@@ -572,7 +572,7 @@ const HotelDetails = () => {
             </div>
 
             {/* THUMBNAILS GRID (COMPACT NO-GAP ALIGNMENT) */}
-            <div className="lg:col-span-4 grid grid-cols-2 gap-3 content-start max-h-[450px] overflow-y-auto pr-1 scrollbar-thin">
+            <div className="lg:col-span-4 grid grid-cols-4 lg:grid-cols-2 gap-2 md:gap-3 content-start max-h-[450px] overflow-y-auto pr-1 scrollbar-thin">
               {hotelImages.map((img, idx) => {
                 const imgUrl = img.display_url || img.image_url;
                 const isSelected = selectedImage === imgUrl;
@@ -601,7 +601,7 @@ const HotelDetails = () => {
         </div>
 
         {/* Date & Guest Availability Filter Bar */}
-        <div className="card-white p-6 border border-teal-100 shadow-md">
+        <div className="card-white p-3.5 md:p-6 border border-teal-100 shadow-md">
           <form onSubmit={handleDateUpdate} className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
 
             <div
@@ -871,7 +871,7 @@ const HotelDetails = () => {
             )}
 
             {/* CUSTOMER REVIEWS & RATINGS SECTION */}
-            <div className="card-white p-6 space-y-6 border border-slate-200 shadow-xs">
+            <div className="card-white p-3.5 md:p-6 space-y-4 md:space-y-6 border border-slate-200 shadow-xs">
               <div className="flex items-center justify-between border-b border-slate-100 pb-4">
                 <div>
                   <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
@@ -944,7 +944,7 @@ const HotelDetails = () => {
             <div className="lg:sticky lg:top-24 space-y-6 max-h-[calc(100vh-110px)] overflow-y-auto no-scrollbar">
 
               {/* Amenities Card */}
-              <div className="card-white p-6 space-y-4 border border-slate-200 shadow-xs">
+              <div className="card-white p-3.5 md:p-6 space-y-3 md:space-y-4 border border-slate-200 shadow-xs">
                 <h3 className="text-sm font-black text-slate-900 uppercase tracking-wider border-b border-slate-100 pb-3">
                   {t('hotel_amenities')}
                 </h3>
@@ -959,7 +959,7 @@ const HotelDetails = () => {
               </div>
 
               {/* Hotel Policies Card */}
-              <div className="card-white p-6 space-y-4 border border-slate-200 shadow-xs">
+              <div className="card-white p-3.5 md:p-6 space-y-3 md:space-y-4 border border-slate-200 shadow-xs">
                 <h3 className="text-sm font-black text-slate-900 uppercase tracking-wider border-b border-slate-100 pb-3">
                   {t('hotel_policies')}
                 </h3>

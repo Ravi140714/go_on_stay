@@ -287,23 +287,10 @@ const HotelSearch = () => {
   const [userWishlist, setUserWishlist] = useState([]);
 
   useEffect(() => {
-    if (user?.id) {
-      fetchWishlist();
-    } else {
+    if (!user?.id) {
       setUserWishlist([]);
     }
   }, [user?.id]);
-
-  const fetchWishlist = async () => {
-    try {
-      const data = await wishlistService.getWishlist();
-      const rawList = data?.results || (Array.isArray(data) ? data : []);
-      const ids = rawList.map((item) => (typeof item === 'object' && item !== null ? item.hotel : item)).filter(Boolean);
-      setUserWishlist(ids);
-    } catch (e) {
-      console.warn('Failed to load wishlist:', e);
-    }
-  };
 
   const handleToggleWishlist = async (e, hotel) => {
     e.preventDefault();

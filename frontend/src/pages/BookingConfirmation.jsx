@@ -217,8 +217,8 @@ const BookingConfirmation = () => {
     null;
 
   return (
-    <div className="receipt-print-page min-h-screen py-8 sm:py-10 px-4 sm:px-6 lg:px-8 bg-gradient-to-b from-[#eaf3f9] via-[#f1f7fb] to-[#f8fafc] text-slate-900 print:min-h-0 print:bg-white print:py-0 print:px-0">
-      <div className="max-w-4xl mx-auto space-y-6 print:max-w-none print:space-y-0">
+    <div className="receipt-print-page min-h-screen py-3 md:py-10 px-2.5 md:px-6 lg:px-8 pb-20 md:pb-10 bg-gradient-to-b from-[#eaf3f9] via-[#f1f7fb] to-[#f8fafc] text-slate-900 print:min-h-0 print:bg-white print:py-0 print:px-0">
+      <div className="max-w-4xl mx-auto space-y-3 md:space-y-6 print:max-w-none print:space-y-0">
         
         {/* Navigation & Action Bar (Hidden when printing) */}
         <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
@@ -229,14 +229,7 @@ const BookingConfirmation = () => {
             <ArrowLeft className="w-4 h-4 text-[#0284C7]" /> Back to My Bookings
           </button>
 
-          <div className="flex items-center gap-3">
-            <button
-              onClick={handlePrint}
-              className="py-2.5 px-5 rounded-xl bg-[#0284C7] hover:bg-sky-700 text-white text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-md transition-colors"
-            >
-              <Printer className="w-4 h-4" /> Print / Download Receipt
-            </button>
-          </div>
+
         </div>
 
         {/* Success or Cancellation/Refund Banner (Hidden when printing) */}
@@ -283,7 +276,7 @@ const BookingConfirmation = () => {
         {/* ======================================================== */}
         {/* OFFICIAL PRINTABLE TAX INVOICE & RECEIPT VOUCHER          */}
         {/* ======================================================== */}
-        <div className="receipt-sheet bg-white rounded-2xl p-6 sm:p-10 border border-slate-200 shadow-xl space-y-6 text-slate-900">
+        <div className="receipt-sheet bg-white rounded-xl md:rounded-2xl p-3 md:p-10 border border-slate-200 shadow-xl space-y-3 md:space-y-6 text-slate-900">
           
           {/* 1. HEADER DESIGN */}
           <div className="receipt-avoid-break flex flex-col sm:flex-row print:flex-row items-start sm:items-center print:items-center justify-between border-b-2 border-[#0284C7] pb-5 gap-4">
@@ -375,7 +368,7 @@ const BookingConfirmation = () => {
           )}
 
           {/* 3. PROPERTY AND GUEST INFORMATION */}
-          <div className="receipt-avoid-break grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-6 text-xs border-b border-slate-200 pb-5">
+          <div className="receipt-avoid-break grid grid-cols-2 print:grid-cols-2 gap-3 md:gap-6 text-[11px] md:text-xs border-b border-slate-200 pb-3 md:pb-5">
             {/* LEFT: Property Details */}
             <div className="space-y-1.5 min-w-0">
               <span className="text-slate-900 uppercase tracking-wider font-black text-[10px] flex items-center gap-1.5">

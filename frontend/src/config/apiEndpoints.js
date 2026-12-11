@@ -82,7 +82,6 @@ export const ENDPOINTS = {
     ADMIN_PROVIDER_STATUS: '/payments/admin/provider-setup-status/',
     ADMIN_INITIATE_PAYOUT: '/payments/admin/payouts/initiate/',
     ADMIN_TOGGLE_DISPUTE: '/payments/admin/earnings/toggle-dispute/',
-    REFUND_STATUS: (bId) => `/payments/refunds/${bId}/status/?sync=true`,
     REFUND_LOOKUP: (bId) => `/payments/refunds/${bId}/`,
     REFUND_RETRY: (bId) => `/payments/refunds/${bId}/retry/`,
     CUSTOMER_PAYOUT: (bId) => `/payments/payouts/customer/${encodeURIComponent(bId)}/?sync=true`,

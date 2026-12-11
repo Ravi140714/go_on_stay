@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Heart, MapPin, Star } from 'lucide-react';
 import { wishlistService } from '../services';
@@ -72,13 +72,52 @@ const Wishlist = () => {
             </Link>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="space-y-3 md:space-y-0 md:grid md:grid-cols-2 lg:grid-cols-3 md:gap-6 pb-20 md:pb-0">
             {activeItems.map((item) => {
               const h = item.hotel_details;
               if (!h || !isHotelActive(h)) return null;
               return (
                 <div key={item.id} className="card-white overflow-hidden flex flex-col group border border-slate-200 hover:shadow-lg transition-all">
-                  <div className="relative h-48 bg-slate-200">
+                  {/* Compact Mobile Horizontal Card (< 768px) */}
+                  <div className="md:hidden flex gap-3 p-3">
+                    <Link to={`/hotels/${h.id}`} className="shrink-0">
+                      <img
+                        src={h.primary_image}
+                        alt={h.name}
+                        className="w-20 h-20 rounded-xl object-cover bg-slate-200"
+                      />
+                    </Link>
+                    <div className="flex-1 min-w-0 flex flex-col justify-between">
+                      <div>
+                        <div className="flex items-start justify-between gap-2">
+                          <Link to={`/hotels/${h.id}`} className="text-sm font-bold text-slate-900 truncate">
+                            {t(h.name)}
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => handleRemove(h.id, h.name)}
+                            className="text-[#8B63B5] shrink-0 cursor-pointer"
+                            title="Remove from Wishlist"
+                          >
+                            <Heart className="w-4 h-4 fill-current" />
+                          </button>
+                        </div>
+                        <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                          {h.address ? t(h.address) : ''}{h.city ? `, ${t(h.city)}` : ''}
+                        </p>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 mt-1.5">
+                        <span className="text-xs font-black text-teal-600">₹{h.starting_price}/{t('night')}</span>
+                        <span className="text-[11px] font-bold text-slate-700 flex items-center gap-0.5">
+                          <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                          {h.reviews_count > 0 && h.guest_rating ? Number(h.guest_rating).toFixed(1) : 'New'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Desktop Card (md and above) */}
+                  <div className="hidden md:block relative h-48 bg-slate-200">
                     <img
                       src={h.primary_image}
                       alt={h.name}
@@ -104,7 +143,7 @@ const Wishlist = () => {
                     </button>
                   </div>
 
-                  <div className="p-5 flex-grow space-y-3">
+                  <div className="hidden md:block p-5 flex-grow space-y-3">
                     <h3 className="text-lg font-extrabold text-slate-900 line-clamp-1">{t(h.name)}</h3>
                     <p className="text-xs font-bold text-slate-500 flex items-center gap-1">
                       <MapPin className="w-3.5 h-3.5 text-teal-600 shrink-0" />

@@ -694,7 +694,7 @@ const Home = () => {
             {/* Left Column: Heading, Subtitle, Search Capsule, Recently Viewed */}
             <div className="lg:col-span-7 space-y-5 text-left">
 
-              <h1 className="text-4xl sm:text-5xl lg:text-[54px] font-black text-slate-900 tracking-tight leading-[1.12]">
+              <h1 className="text-[clamp(1.75rem,3.2vw,2.75rem)] font-black text-slate-900 tracking-tight leading-[1.15]">
                 {t('hero_title')}
               </h1>
               <p className="text-sm sm:text-base text-slate-600 font-medium max-w-lg leading-relaxed">
@@ -839,18 +839,18 @@ const Home = () => {
             </div>
 
             {/* Right Column: Mosaic Grid of Real Database Hotel Photos */}
-            <div className="lg:col-span-5 relative">
-              <div className="grid grid-cols-3 gap-3 sm:gap-3.5">
+            <div className="lg:col-span-5 relative max-h-[260px] overflow-hidden md:max-h-none px-3 py-2 md:px-0 md:py-0">
+              <div className="grid grid-cols-3 gap-1.5 md:gap-3.5">
                 {/* Column 1 */}
-                <div className="space-y-3 sm:space-y-3.5">
+                <div className="space-y-1.5 md:space-y-3.5">
                   {[
-                    { photo: getPhoto(0), h: 'h-36 sm:h-44' },
-                    { photo: getPhoto(3), h: 'h-44 sm:h-52' },
-                    { photo: getPhoto(6), h: 'h-32 sm:h-40' }
+                    { photo: getPhoto(0), h: 'h-20 md:h-44' },
+                    { photo: getPhoto(3), h: 'h-28 md:h-52' },
+                    { photo: getPhoto(6), h: 'h-20 md:h-40' }
                   ].map((item, idx) => (
                     <div
                       key={`c1-${idx}`}
-                      className={`relative ${item.h} rounded-2xl sm:rounded-3xl overflow-hidden shadow-md bg-slate-100 select-none pointer-events-none`}
+                      className={`relative ${item.h} rounded-xl md:rounded-3xl overflow-hidden shadow-md bg-slate-100 select-none pointer-events-none`}
                     >
                       {item.photo?.url ? (
                         <img
@@ -872,15 +872,15 @@ const Home = () => {
                 </div>
 
                 {/* Column 2 */}
-                <div className="space-y-3 sm:space-y-3.5">
+                <div className="space-y-1.5 md:space-y-3.5">
                   {[
-                    { photo: getPhoto(1), h: 'h-48 sm:h-56' },
-                    { photo: getPhoto(4), h: 'h-36 sm:h-44' },
-                    { photo: getPhoto(7), h: 'h-36 sm:h-44' }
+                    { photo: getPhoto(1), h: 'h-28 md:h-56' },
+                    { photo: getPhoto(4), h: 'h-20 md:h-44' },
+                    { photo: getPhoto(7), h: 'h-20 md:h-44' }
                   ].map((item, idx) => (
                     <div
                       key={`c2-${idx}`}
-                      className={`relative ${item.h} rounded-2xl sm:rounded-3xl overflow-hidden shadow-md bg-slate-100 select-none pointer-events-none`}
+                      className={`relative ${item.h} rounded-xl md:rounded-3xl overflow-hidden shadow-md bg-slate-100 select-none pointer-events-none`}
                     >
                       {item.photo?.url ? (
                         <img
@@ -902,15 +902,15 @@ const Home = () => {
                 </div>
 
                 {/* Column 3 */}
-                <div className="space-y-3 sm:space-y-3.5">
+                <div className="space-y-1.5 md:space-y-3.5">
                   {[
-                    { photo: getPhoto(2), h: 'h-36 sm:h-44' },
-                    { photo: getPhoto(5), h: 'h-48 sm:h-56' },
-                    { photo: getPhoto(8), h: 'h-32 sm:h-40' }
+                    { photo: getPhoto(2), h: 'h-20 md:h-44' },
+                    { photo: getPhoto(5), h: 'h-28 md:h-56' },
+                    { photo: getPhoto(8), h: 'h-20 md:h-40' }
                   ].map((item, idx) => (
                     <div
                       key={`c3-${idx}`}
-                      className={`relative ${item.h} rounded-2xl sm:rounded-3xl overflow-hidden shadow-md bg-slate-100 select-none pointer-events-none`}
+                      className={`relative ${item.h} rounded-xl md:rounded-3xl overflow-hidden shadow-md bg-slate-100 select-none pointer-events-none`}
                     >
                       {item.photo?.url ? (
                         <img
@@ -941,10 +941,10 @@ const Home = () => {
 
       {/* RECENTLY VIEWED HOTELS - FULL SIZE SECTION (like Popular Destinations) */}
       {recentlyViewed && recentlyViewed.length > 0 && (
-        <section className="relative z-10 py-12 bg-white border-b border-slate-100">
+        <section className="relative z-10 py-6 md:py-8 bg-white border-b border-slate-100">
           <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
             <div className="flex items-center justify-between gap-4">
-              <h2 className="text-2xl sm:text-3xl font-black text-slate-900 flex items-center gap-2">
+              <h2 className="text-lg sm:text-xl md:text-2xl font-bold text-slate-900 flex items-center gap-2">
                 {t('recently_viewed')}
                 <span className="w-2.5 h-2.5 rounded-full bg-[#8B63B5] animate-pulse"></span>
               </h2>
@@ -1020,12 +1020,12 @@ const Home = () => {
 
       {/* POPULAR DESTINATIONS / TRIPS SLIDER - 1 SECOND AUTOMATIC STEPPING RECTANGLE CARDS */}
       {popularCities.length > 0 && (
-        <section id="trips" className="relative z-10 py-12 bg-[#F8F9FB]/80 border-b border-slate-100 scroll-mt-14">
+        <section id="trips" className="relative z-10 py-6 md:py-8 bg-[#F8F9FB]/80 border-b border-slate-100 scroll-mt-14">
 
           <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
             <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4">
               <div>
-                <h2 className="text-2xl sm:text-3xl font-black text-slate-900 flex items-center gap-2">
+                <h2 className="text-lg sm:text-xl md:text-2xl font-bold text-slate-900 flex items-center gap-2">
                   {t('popular_destinations')}
                   <span className="w-2.5 h-2.5 rounded-full bg-[#8B63B5] animate-pulse"></span>
                 </h2>
@@ -1116,7 +1116,7 @@ const Home = () => {
         <div className="space-y-6">
           <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4">
             <div>
-              <h2 className="text-2xl sm:text-3xl font-black text-slate-900">
+              <h2 className="text-lg sm:text-xl md:text-2xl font-bold text-slate-900">
                 {searchCriteria.isSearched
                   ? `Stays in ${searchCriteria.destination || 'All Locations'}`
                   : selectedCategory === 'VILLAS'
@@ -1230,7 +1230,7 @@ const Home = () => {
             />
           </div>
         ) : (
-          <div className="space-y-12">
+          <div className="space-y-6 md:space-y-8">
 
             {/* If Selected City Filter is NOT 'ALL' or user searched via Find Rooms, show filtered hotels grid */}
             {true ? (
@@ -1251,23 +1251,25 @@ const Home = () => {
                             ? `Hotels in ${selectedCityFilter}`
                             : 'All Matching Available Hotels'}
                     </span>
-                    <span className="text-xs font-black text-[#8B63B5] bg-[#F4EFFA] border border-[#E4D7F5] px-2.5 py-0.5 rounded-full">
+                    <span className="hidden md:inline-flex whitespace-nowrap text-xs font-black text-[#8B63B5] bg-[#F4EFFA] border border-[#E4D7F5] px-2.5 py-0.5 rounded-full">
                       {displayedHotels.length} {displayedHotels.length === 1 ? 'Hotel' : 'Hotels'}
                     </span>
                   </h3>
                   {searchCriteria.isSearched ? (
                     <button
                       onClick={handleClearSearch}
-                      className="text-xs font-bold text-[#8B63B5] hover:underline flex items-center gap-1 cursor-pointer"
+                      className="text-xs font-bold text-[#8B63B5] hover:underline flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
                     >
                       Clear Search & View All
                     </button>
                   ) : (
                     <button
-                      onClick={() => navigate('/search', { state: { city: selectedCityFilter } })}
-                      className="text-xs font-bold text-[#8B63B5] hover:underline flex items-center gap-1 cursor-pointer"
+                      type="button"
+                      onClick={() => navigate('/search', { state: { city: selectedCityFilter === 'ALL' ? '' : selectedCityFilter } })}
+                      aria-label={`View all in ${selectedCityFilter}`}
+                      className="w-7 h-7 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-800 shrink-0 cursor-pointer transition-colors"
                     >
-                      View All in {selectedCityFilter}
+                      →
                     </button>
                   )}
                 </div>
@@ -1300,7 +1302,7 @@ const Home = () => {
 
                 {/* City / Search Specific Hotel Grid */}
                 {displayedHotels.length > 0 ? (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+                  <div className="flex overflow-x-auto gap-3 pb-2 snap-x snap-mandatory no-scrollbar md:grid md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6 md:gap-4 md:pb-0">
                     {displayedHotels.map((hotel) => (
                       <div
                         key={hotel.id}
@@ -1311,16 +1313,16 @@ const Home = () => {
                             state: { checkIn: cIn, checkOut: cOut, rooms: searchCriteria.rooms, guests: searchCriteria.guests }
                           });
                         }}
-                        className="bg-white border border-slate-200 rounded-xl overflow-hidden hover:border-slate-300 hover:shadow-sm transition-all duration-200 cursor-pointer flex flex-col group"
+                        className="min-w-[165px] w-[44%] shrink-0 snap-start md:w-auto md:min-w-0 bg-transparent border-0 shadow-none p-0 md:bg-white md:border md:border-slate-200 md:rounded-xl md:overflow-hidden md:hover:border-slate-300 md:hover:shadow-sm transition-all duration-200 cursor-pointer flex flex-col group"
                       >
                         {/* Compact Hotel Image & Badges */}
-                        <div className="relative h-32 sm:h-36 overflow-hidden bg-slate-100">
+                        <div className="relative aspect-[4/3] md:aspect-auto md:h-36 rounded-2xl md:rounded-none overflow-hidden bg-slate-100">
                           <img
                             src={hotel.primary_image || hotel.cover_image || (hotel.images && hotel.images[0]?.display_url) || 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80'}
                             alt={hotel.name}
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                           />
-                          <div className="absolute top-2.5 right-2.5 bg-slate-900/80 px-2.5 py-1 rounded-md text-[11px] font-semibold text-white flex items-center gap-1.5 border border-white/20">
+                          <div className="hidden md:flex absolute top-2.5 right-2.5 bg-slate-900/80 px-2.5 py-1 rounded-md text-[11px] font-semibold text-white items-center gap-1.5 border border-white/20">
                             <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400 shrink-0" />
                             {hotel.reviews_count > 0 && hotel.guest_rating ? (
                               <>
@@ -1331,7 +1333,7 @@ const Home = () => {
                               <span className="text-amber-300 font-semibold text-[10.5px]">New</span>
                             )}
                           </div>
-                          <div className="absolute bottom-2.5 left-2.5 bg-slate-900/80 px-2.5 py-1 rounded-md text-[11px] font-semibold text-white flex items-center gap-1 border border-white/20">
+                          <div className="hidden md:flex absolute bottom-2.5 left-2.5 bg-slate-900/80 px-2.5 py-1 rounded-md text-[11px] font-semibold text-white items-center gap-1 border border-white/20">
                             <MapPin className="w-3 h-3 text-[#A47FD0] shrink-0" />
                             <span>{t(hotel.city)}</span>
                             {hotel.distanceKm != null && (
@@ -1346,9 +1348,9 @@ const Home = () => {
                             type="button"
                             onClick={(e) => handleToggleWishlist(e, hotel)}
                             aria-label={userWishlist?.includes(hotel.id) ? `Remove ${hotel.name || 'hotel'} from Wishlist` : `Save ${hotel.name || 'hotel'} to Wishlist`}
-                            className={`absolute top-2.5 left-2.5 p-2 rounded-full backdrop-blur-md shadow-md transition-all duration-300 z-10 cursor-pointer ${userWishlist?.includes(hotel.id)
+                            className={`absolute top-2 right-2 md:top-2.5 md:left-2.5 md:right-auto p-1.5 md:p-2 rounded-full backdrop-blur-md shadow-md transition-all duration-300 z-10 cursor-pointer ${userWishlist?.includes(hotel.id)
                               ? 'bg-[#8B63B5] text-white hover:bg-[#764EA0] scale-105'
-                              : 'bg-slate-900/60 text-white hover:bg-[#8B63B5] hover:text-white'
+                              : 'bg-slate-900/50 text-white hover:bg-[#8B63B5] hover:text-white'
                               }`}
                             title={userWishlist?.includes(hotel.id) ? 'Remove from Wishlist' : 'Save to Wishlist'}
                           >
@@ -1356,10 +1358,23 @@ const Home = () => {
                           </button>
                         </div>
 
-                        {/* Details */}
-                        <div className="p-3.5 flex-1 flex flex-col justify-between space-y-3">
-                          <div>
-                            <h3 className="font-extrabold text-sm text-slate-900 group-hover:text-[#8B63B5] transition-colors line-clamp-1">
+                        {/* Mobile Airbnb-Style Compact Text */}
+                        <div className="md:hidden mt-2 min-w-0">
+                          <h3 className="text-[13px] font-semibold text-gray-900 truncate">
+                            {t(hotel.name)}
+                          </h3>
+                          <p className="text-[11px] text-gray-500 truncate">
+                            {t(hotel.city)} • ★ {hotel.reviews_count > 0 && hotel.guest_rating ? Number(hotel.guest_rating).toFixed(1) : 'New'}
+                          </p>
+                          <p className="text-[12px] font-semibold text-gray-900 mt-0.5">
+                            ₹{(hotel.starting_price || 2500).toLocaleString()} <span className="text-gray-500 font-normal">night</span>
+                          </p>
+                        </div>
+
+                        {/* Desktop Details */}
+                        <div className="hidden md:flex p-3.5 flex-1 flex-col justify-between space-y-3">
+                          <div className="min-w-0">
+                            <h3 className="font-extrabold text-sm text-slate-900 group-hover:text-[#8B63B5] transition-colors truncate">
                               {t(hotel.name)}
                             </h3>
                             {hotel.distanceKm != null && (

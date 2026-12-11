@@ -142,76 +142,80 @@ const AdminOverviewBento = ({
   return (
     <div className="space-y-6">
       {/* Row 1: 4 Pastel KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 md:gap-5">
         <button
           type="button"
           onClick={() => onSelectTab?.('HOTELS')}
-          className="text-left bg-[#C8B6E2] hover:brightness-[0.98] rounded-2xl p-5 flex items-center justify-between shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer hover:-translate-y-0.5"
+          className="text-left bg-[#C8B6E2] hover:brightness-[0.98] rounded-2xl p-3 md:p-5 flex flex-col justify-between shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer hover:-translate-y-0.5"
         >
-          <div>
-            <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+          <div className="flex items-center justify-between gap-2 w-full">
+            <h3 className="text-xl md:text-3xl font-extrabold text-slate-900 tracking-tight">
               {hotelsList.length}
             </h3>
-            <p className="text-xs font-semibold text-slate-800/80 mt-1">
-              Total Hotels ({approvedHotelsCount} Live)
-            </p>
+            <div className="w-8 h-8 md:w-11 md:h-11 rounded-lg md:rounded-xl bg-white/30 flex items-center justify-center text-slate-900 shrink-0">
+              <Building2 className="w-4 h-4 md:w-5 md:h-5" />
+            </div>
           </div>
-          <div className="w-11 h-11 rounded-xl bg-white/30 flex items-center justify-center text-slate-900">
-            <Building2 className="w-5 h-5" />
+          <div className="mt-2">
+            <p className="text-xs font-semibold text-slate-900">Total Hotels</p>
+            <p className="text-[11px] font-medium text-slate-800/80">{approvedHotelsCount} Live</p>
           </div>
         </button>
 
         <button
           type="button"
           onClick={() => onSelectTab?.('BOOKINGS')}
-          className="text-left bg-[#9CE8C0] hover:brightness-[0.98] rounded-2xl p-5 flex items-center justify-between shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer hover:-translate-y-0.5"
+          className="text-left bg-[#9CE8C0] hover:brightness-[0.98] rounded-2xl p-3 md:p-5 flex flex-col justify-between shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer hover:-translate-y-0.5"
         >
-          <div>
-            <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+          <div className="flex items-center justify-between gap-2 w-full">
+            <h3 className="text-xl md:text-3xl font-extrabold text-slate-900 tracking-tight">
               {bookingsList.length.toLocaleString('en-IN')}
             </h3>
-            <p className="text-xs font-semibold text-slate-800/80 mt-1">
-              Total Bookings ({confirmedBookingsCount} Confirmed)
-            </p>
+            <div className="w-8 h-8 md:w-11 md:h-11 rounded-lg md:rounded-xl bg-white/30 flex items-center justify-center text-slate-900 shrink-0">
+              <CalendarCheck className="w-4 h-4 md:w-5 md:h-5" />
+            </div>
           </div>
-          <div className="w-11 h-11 rounded-xl bg-white/30 flex items-center justify-center text-slate-900">
-            <CalendarCheck className="w-5 h-5" />
+          <div className="mt-2">
+            <p className="text-xs font-semibold text-slate-900">Total Bookings</p>
+            <p className="text-[11px] font-medium text-slate-800/80">{confirmedBookingsCount} Confirmed</p>
           </div>
         </button>
 
         <button
           type="button"
           onClick={() => onSelectTab?.('USERS')}
-          className="text-left bg-[#FAD6A5] hover:brightness-[0.98] rounded-2xl p-5 flex items-center justify-between shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer hover:-translate-y-0.5"
+          className="text-left bg-[#FAD6A5] hover:brightness-[0.98] rounded-2xl p-3 md:p-5 flex flex-col justify-between shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer hover:-translate-y-0.5"
         >
-          <div>
-            <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+          <div className="flex items-center justify-between gap-2 w-full">
+            <h3 className="text-xl md:text-3xl font-extrabold text-slate-900 tracking-tight">
               {regularUsersList.length.toLocaleString('en-IN')}
             </h3>
-            <p className="text-xs font-semibold text-slate-800/80 mt-1">
-              Customers ({totalOwnersCount} Owners)
-            </p>
+            <div className="w-8 h-8 md:w-11 md:h-11 rounded-lg md:rounded-xl bg-white/30 flex items-center justify-center text-slate-900 shrink-0">
+              <Users className="w-4 h-4 md:w-5 md:h-5" />
+            </div>
           </div>
-          <div className="w-11 h-11 rounded-xl bg-white/30 flex items-center justify-center text-slate-900">
-            <Users className="w-5 h-5" />
+          <div className="mt-2">
+            <p className="text-xs font-semibold text-slate-900">Customers</p>
+            <p className="text-[11px] font-medium text-slate-800/80">{totalOwnersCount} Owners</p>
           </div>
         </button>
 
         <button
           type="button"
           onClick={() => onSelectTab?.('PAYMENTS')}
-          className="text-left bg-[#FADBD8] hover:brightness-[0.98] rounded-2xl p-5 flex items-center justify-between shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer hover:-translate-y-0.5"
+          className="text-left bg-[#FADBD8] hover:brightness-[0.98] rounded-2xl p-3 md:p-5 flex flex-col justify-between shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer hover:-translate-y-0.5"
         >
-          <div>
-            <h3 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
+          <div className="flex items-center justify-between gap-2 w-full">
+            <h3 className="text-xl md:text-2xl font-extrabold text-slate-900 tracking-tight">
               ₹{Number(totalRevenue || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
             </h3>
-            <p className="text-xs font-semibold text-slate-800/80 mt-1">
-              Revenue ({capturedPaymentsCount} Captured)
-            </p>
+            <div className="w-8 h-8 md:w-11 md:h-11 rounded-lg md:rounded-xl bg-white/30 flex items-center justify-center text-slate-900 shrink-0">
+              <IndianRupee className="w-4 h-4 md:w-5 md:h-5" />
+            </div>
           </div>
-          <div className="w-11 h-11 rounded-xl bg-white/30 flex items-center justify-center text-slate-900">
-            <IndianRupee className="w-5 h-5" />
+          <div className="mt-2">
+            <p className="text-xs font-semibold text-slate-900">Revenue</p>
+            <p className="text-[11px] font-medium text-slate-800/80">{capturedPaymentsCount} Captured</p>
           </div>
         </button>
       </div>
@@ -220,9 +224,9 @@ const AdminOverviewBento = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div className="lg:col-span-4 space-y-5">
           {/* Ring Gauge Card */}
-          <div className="bg-white rounded-2xl p-6 border border-slate-100 shadow-xs flex flex-col items-center justify-center text-center">
-            <div className="relative w-24 h-24 flex items-center justify-center">
-              <svg className="w-24 h-24 -rotate-90" viewBox="0 0 88 88">
+          <div className="bg-white rounded-2xl p-4 md:p-6 border border-slate-100 shadow-xs flex flex-row md:flex-col items-center md:justify-center gap-4 md:gap-0 text-left md:text-center">
+            <div className="relative w-16 h-16 md:w-24 md:h-24 flex items-center justify-center shrink-0">
+              <svg className="w-16 h-16 md:w-24 md:h-24 -rotate-90" viewBox="0 0 88 88">
                 <circle cx="44" cy="44" r="36" fill="none" stroke="#F1EEF7" strokeWidth="8" />
                 <circle
                   cx="44"
@@ -236,11 +240,13 @@ const AdminOverviewBento = ({
                   strokeDashoffset={ringCircumference * (1 - approvedRatio / 100)}
                 />
               </svg>
-              <span className="absolute text-sm font-extrabold text-[#8B63B5]">{approvedRatio}%</span>
+              <span className="absolute text-xs md:text-sm font-extrabold text-[#8B63B5]">{approvedRatio}%</span>
             </div>
-            <div className="text-3xl font-extrabold text-slate-900 mt-3">{approvedHotelsCount}</div>
-            <div className="text-xs font-semibold text-slate-400 mt-0.5">
-              Live Properties ({pendingHotelsCount} Pending)
+            <div>
+              <div className="text-2xl md:text-3xl font-extrabold text-slate-900 md:mt-3">{approvedHotelsCount}</div>
+              <div className="text-xs font-semibold text-slate-500 mt-0.5">
+                Live Properties ({pendingHotelsCount} Pending)
+              </div>
             </div>
           </div>
 
@@ -437,9 +443,10 @@ const AdminOverviewBento = ({
               cell ? (
                 <div
                   key={cell.day}
-                  className={`py-1.5 rounded-full text-xs font-semibold ${
+                  onClick={() => cell.hasBooking && onSelectTab?.('BOOKINGS')}
+                  className={`w-8 h-8 mx-auto rounded-full flex items-center justify-center shrink-0 text-xs font-semibold ${
                     cell.hasBooking
-                      ? 'bg-[#8B63B5] text-white font-bold shadow-xs'
+                      ? 'bg-[#8B63B5] text-white font-bold shadow-xs cursor-pointer hover:brightness-95'
                       : 'text-slate-700 hover:bg-slate-50'
                   }`}
                 >
@@ -490,10 +497,13 @@ const AdminOverviewBento = ({
 
         {/* Right Column: Dual Percentage Rings + Pending Approvals */}
         <div className="lg:col-span-7 space-y-5">
-          <div className="bg-white rounded-2xl p-6 border border-slate-100 shadow-xs grid grid-cols-1 sm:grid-cols-2 gap-6">
-            <div className="flex items-center gap-4">
-              <div className="relative w-20 h-20 flex items-center justify-center shrink-0">
-                <svg className="w-20 h-20 -rotate-90" viewBox="0 0 88 88">
+          <div
+            className="bg-white rounded-2xl p-3.5 md:p-6 border border-slate-100 shadow-xs grid grid-cols-2 gap-3 md:gap-6"
+            style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}
+          >
+            <div className="flex items-center gap-2.5 md:gap-4">
+              <div className="relative w-12 h-12 md:w-20 md:h-20 flex items-center justify-center shrink-0">
+                <svg className="w-12 h-12 md:w-20 md:h-20 -rotate-90" viewBox="0 0 88 88">
                   <circle cx="44" cy="44" r="36" fill="none" stroke="#F1EEF7" strokeWidth="9" />
                   <circle
                     cx="44"
@@ -514,9 +524,9 @@ const AdminOverviewBento = ({
               </div>
             </div>
 
-            <div className="flex items-center gap-4">
-              <div className="relative w-20 h-20 flex items-center justify-center shrink-0">
-                <svg className="w-20 h-20 -rotate-90" viewBox="0 0 88 88">
+            <div className="flex items-center gap-2.5 md:gap-4">
+              <div className="relative w-12 h-12 md:w-20 md:h-20 flex items-center justify-center shrink-0">
+                <svg className="w-12 h-12 md:w-20 md:h-20 -rotate-90" viewBox="0 0 88 88">
                   <circle cx="44" cy="44" r="36" fill="none" stroke="#FDF3E4" strokeWidth="9" />
                   <circle
                     cx="44"

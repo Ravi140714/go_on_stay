@@ -12,7 +12,7 @@ const Pagination = ({
 }) => {
   const totalPages = Math.ceil(totalItems / itemsPerPage) || 1;
 
-  if (totalItems <= itemsPerPage) {
+  if (totalItems <= 10 || totalItems <= itemsPerPage) {
     return null;
   }
 

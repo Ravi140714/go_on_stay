@@ -21,6 +21,7 @@ const Login = lazy(() => import('./pages/Login'));
 const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
 const Register = lazy(() => import('./pages/Register'));
 const Profile = lazy(() => import('./pages/Profile'));
+const Notifications = lazy(() => import('./pages/Notifications'));
 const HotelSearch = lazy(() => import('./pages/HotelSearch'));
 const Trips = lazy(() => import('./pages/Trips'));
 const HotelDetails = lazy(() => import('./pages/HotelDetails'));
@@ -93,6 +94,14 @@ const App = () => {
                     element={
                       <ProtectedRoute>
                         <Profile />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/notifications"
+                    element={
+                      <ProtectedRoute>
+                        <Notifications />
                       </ProtectedRoute>
                     }
                   />

@@ -156,8 +156,6 @@ const OwnerDashboard = () => {
   const [isBookingsPaginated, setIsBookingsPaginated] = useState(false);
   const [hotelsTotalCount, setHotelsTotalCount] = useState(0);
   const [reviewsTotalCount, setReviewsTotalCount] = useState(0);
-  const [calendarMonth, setCalendarMonth] = useState(() => new Date());
-  const [selectedCalendarDate, setSelectedCalendarDate] = useState(null);
 
   // Owner Portal Settings Form State
   const [profileForm, setProfileForm] = useState({
@@ -391,33 +389,35 @@ const OwnerDashboard = () => {
     }
   }, [activeTab, bookings, settlementData]);
 
+  const getApiErrorMessage = (err, fallback) => {
+    const status = err?.response?.status;
+    const detail = err?.response?.data?.detail || err?.response?.data?.message || err?.response?.data?.error || err?.message;
+    if (status && detail) return `Error ${status}: ${detail}`;
+    if (status) return `Request failed with status ${status}`;
+    return detail || fallback;
+  };
+
   useEffect(() => {
-    if (isFirstMountRef.current) {
-      isFirstMountRef.current = false;
-      return; // Initial load is handled completely by fetchOwnerData() on mount
-    }
-    if (activeTab === 'SUBSCRIPTION') {
-      loadSubscriptionData();
+    if (activeTab === 'OVERVIEW') {
+      fetchOwnerData();
+    } else if (activeTab === 'PROPERTIES') {
+      fetchHotelsAndRooms();
+    } else if (activeTab === 'SUBSCRIPTION') {
+      loadSubscriptionData(true);
     } else if (activeTab === 'SETTING_NOTIFICATIONS') {
       fetchOwnerNotifications();
-    } else if (activeTab === 'SETTING_PAYOUT' && !loadedTabsRef.current.has('SETTING_PAYOUT')) {
+    } else if (activeTab === 'SETTING_PAYOUT') {
       fetchPayoutAccount();
-      loadedTabsRef.current.add('SETTING_PAYOUT');
-    } else if (activeTab === 'SETTING_PROFILE' && !loadedTabsRef.current.has('SETTING_PROFILE')) {
+    } else if (activeTab === 'SETTING_PROFILE') {
       fetchOwnerProfile();
-      loadedTabsRef.current.add('SETTING_PROFILE');
-    } else if (activeTab === 'BOOKED_ROOMS' && !loadedTabsRef.current.has('BOOKED_ROOMS')) {
+    } else if (activeTab === 'BOOKED_ROOMS') {
       fetchOwnerBookings();
-      loadedTabsRef.current.add('BOOKED_ROOMS');
-    } else if (activeTab === 'SETTLEMENTS' && !loadedTabsRef.current.has('SETTLEMENTS')) {
+    } else if (activeTab === 'SETTLEMENTS') {
       fetchSettlements();
-      loadedTabsRef.current.add('SETTLEMENTS');
-    } else if (activeTab === 'REVIEWS' && !loadedTabsRef.current.has('REVIEWS')) {
+    } else if (activeTab === 'REVIEWS') {
       fetchOwnerReviews();
-      loadedTabsRef.current.add('REVIEWS');
-    } else if (activeTab === 'TICKETS' && !loadedTabsRef.current.has('TICKETS')) {
+    } else if (activeTab === 'TICKETS') {
       fetchTickets();
-      loadedTabsRef.current.add('TICKETS');
     } else if (activeTab === 'ROOM_OCCUPANCY') {
       ensureRoomsLoaded();
     }
@@ -574,6 +574,11 @@ const OwnerDashboard = () => {
         const rawHotels = hotelsRes.value?.results || hotelsRes.value || [];
         setHotels(rawHotels);
         loadedTabsRef.current.add('PROPERTIES');
+        if (activeTab === 'OVERVIEW' && rawHotels.length > 0) {
+          ensureRoomsLoaded(rawHotels);
+        }
+      } else {
+        showToast(getApiErrorMessage(hotelsRes.reason, 'Failed to load hotels.'), 'error');
       }
       if (bookingsRes.status === 'fulfilled') {
         const payload = bookingsRes.value;
@@ -582,27 +587,12 @@ const OwnerDashboard = () => {
         setBookingsTotalCount(payload?.count ?? rawBookings.length);
         setIsBookingsPaginated(false);
         loadedTabsRef.current.add('BOOKED_ROOMS');
-      }
-
-      // If user navigated directly to an inner tab via URL, load that tab's data
-      if (activeTab === 'SETTLEMENTS') {
-        fetchSettlements();
-        loadedTabsRef.current.add('SETTLEMENTS');
-      } else if (activeTab === 'REVIEWS') {
-        fetchOwnerReviews();
-        loadedTabsRef.current.add('REVIEWS');
-      } else if (activeTab === 'SETTING_PAYOUT') {
-        fetchPayoutAccount();
-        loadedTabsRef.current.add('SETTING_PAYOUT');
-      } else if (activeTab === 'TICKETS') {
-        fetchTickets();
-        loadedTabsRef.current.add('TICKETS');
-      } else if (activeTab === 'ROOM_OCCUPANCY') {
-        ensureRoomsLoaded();
+      } else {
+        showToast(getApiErrorMessage(bookingsRes.reason, 'Failed to load bookings.'), 'error');
       }
     } catch (err) {
       console.error('Failed to load owner data:', err);
-      showToast('Failed to load dashboard data.', 'error');
+      showToast(getApiErrorMessage(err, 'Failed to load dashboard data.'), 'error');
     } finally {
       isFetchingOwnerDataRef.current = false;
       setLoading(false);
@@ -616,31 +606,33 @@ const OwnerDashboard = () => {
       setTickets(Array.isArray(tList) ? tList : []);
     } catch (err) {
       console.warn('Failed to load tickets:', err);
+      showToast(getApiErrorMessage(err, 'Failed to load support tickets.'), 'error');
     }
   };
 
-  const ensureRoomsLoaded = async () => {
-    if (!hotels || hotels.length === 0) return;
-    const needsRooms = hotels.some(h => !h.rooms || h.rooms.length === 0);
-    if (!needsRooms) return;
+  const ensureRoomsLoaded = async (hotelsOverride = null) => {
     try {
-      const updated = await Promise.all(hotels.map(async (h) => {
-        if (Array.isArray(h.rooms) && h.rooms.length > 0) return h;
-        if (roomsCacheRef.current[h.id]) {
-          return { ...h, rooms: roomsCacheRef.current[h.id] };
-        }
+      let targetHotels = hotelsOverride || hotels;
+      if (!targetHotels || targetHotels.length === 0) {
+        const hotelsRes = await ownerDashboardService.getOwnerHotels();
+        targetHotels = hotelsRes?.results || (Array.isArray(hotelsRes) ? hotelsRes : []);
+      }
+      if (!targetHotels || targetHotels.length === 0) return;
+      const updated = await Promise.all(targetHotels.map(async (h) => {
         try {
           const rData = await ownerRoomService.getRoomsByHotel(h.id);
           const rList = rData?.results || rData || [];
           roomsCacheRef.current[h.id] = rList;
           return { ...h, rooms: rList };
         } catch (e) {
+          showToast(getApiErrorMessage(e, `Failed to load rooms for ${h.name || 'hotel'}.`), 'error');
           return h;
         }
       }));
       setHotels(updated);
     } catch (e) {
       console.warn('Failed to ensure rooms loaded:', e);
+      showToast(getApiErrorMessage(e, 'Failed to load room status.'), 'error');
     }
   };
 
@@ -653,6 +645,7 @@ const OwnerDashboard = () => {
       setUnreadNotificationsCount(list.filter(n => !n.is_read).length);
     } catch (err) {
       console.error('Failed to load notifications:', err);
+      showToast(getApiErrorMessage(err, 'Failed to load notifications.'), 'error');
     } finally {
       setLoadingNotifications(false);
     }
@@ -675,6 +668,7 @@ const OwnerDashboard = () => {
       }
     } catch (err) {
       console.error('Failed to load payout account:', err);
+      showToast(getApiErrorMessage(err, 'Failed to load payout account.'), 'error');
     }
   };
 
@@ -695,6 +689,7 @@ const OwnerDashboard = () => {
       }
     } catch (err) {
       console.error('Failed to load profile:', err);
+      showToast(getApiErrorMessage(err, 'Failed to load profile.'), 'error');
     }
   };
 
@@ -707,6 +702,7 @@ const OwnerDashboard = () => {
       setIsBookingsPaginated(false);
     } catch (err) {
       console.error('Failed to load guest reservations:', err);
+      showToast(getApiErrorMessage(err, 'Failed to load reservations.'), 'error');
     }
   };
 
@@ -716,6 +712,7 @@ const OwnerDashboard = () => {
       setSettlementData(data || { summary: {}, results: [] });
     } catch (err) {
       console.error('Failed to load settlements:', err);
+      showToast(getApiErrorMessage(err, 'Failed to load settlements.'), 'error');
     }
   };
 
@@ -727,6 +724,7 @@ const OwnerDashboard = () => {
       setReviewsTotalCount(data?.count ?? list.length);
     } catch (err) {
       console.error('Failed to load reviews:', err);
+      showToast(getApiErrorMessage(err, 'Failed to load reviews.'), 'error');
     }
   };
 
@@ -1963,186 +1961,6 @@ const OwnerDashboard = () => {
                 />
               </div>
             )}
-            {/* Interactive Booking Calendar */}
-            <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4">
-              {(() => {
-                const year = calendarMonth.getFullYear();
-                const month = calendarMonth.getMonth();
-                const firstDayOfMonth = new Date(year, month, 1).getDay();
-                const daysInMonth = new Date(year, month + 1, 0).getDate();
-                const monthLabel = calendarMonth.toLocaleString('en-IN', { month: 'long', year: 'numeric' });
-                const todayStr = new Date().toISOString().split('T')[0];
-
-                const toYMD = (val) => {
-                  if (!val) return '';
-                  const s = String(val).trim();
-                  const isoMatch = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
-                  if (isoMatch) return `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`;
-                  const dmyMatch = s.match(/^(\d{2})[-/](\d{2})[-/](\d{4})/);
-                  if (dmyMatch) return `${dmyMatch[3]}-${dmyMatch[2]}-${dmyMatch[1]}`;
-                  const d = new Date(s);
-                  if (!isNaN(d.getTime())) {
-                    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-                  }
-                  return '';
-                };
-
-                const getBookingsForDate = (dateStr) =>
-                  (bookings || []).filter((b) => {
-                    const status = (b.booking_status || '').toUpperCase();
-                    if (status === 'EXPIRED') return false;
-                    const ci = toYMD(b.check_in);
-                    const co = toYMD(b.check_out);
-                    if (!ci) return false;
-                    return co ? (ci <= dateStr && dateStr < co) || ci === dateStr : ci === dateStr;
-                  });
-
-                const selectedDayBookings = selectedCalendarDate ? getBookingsForDate(selectedCalendarDate) : [];
-
-                return (
-                  <>
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-xl bg-[#F4EFFA] text-[#8B63B5] border border-[#E4D7F5] flex items-center justify-center">
-                          <CalendarIcon className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <h3 className="text-sm font-black text-slate-900">Booking Calendar</h3>
-                          <p className="text-[11px] text-slate-500 font-medium">Click any highlighted date to open its booking details</p>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCalendarMonth(new Date(year, month - 1, 1));
-                            setSelectedCalendarDate(null);
-                          }}
-                          className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer"
-                          title="Previous Month"
-                        >
-                          <ChevronLeft className="w-4 h-4" />
-                        </button>
-                        <span className="px-3 py-1 text-xs font-black text-slate-900 min-w-[130px] text-center">
-                          {monthLabel}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCalendarMonth(new Date(year, month + 1, 1));
-                            setSelectedCalendarDate(null);
-                          }}
-                          className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer"
-                          title="Next Month"
-                        >
-                          <ChevronRight className="w-4 h-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCalendarMonth(new Date());
-                            setSelectedCalendarDate(null);
-                          }}
-                          className="ml-1 px-2.5 py-1 rounded-lg bg-[#F4EFFA] text-[#8B63B5] border border-[#E4D7F5] text-[11px] font-bold hover:bg-[#EAE0F6] cursor-pointer"
-                        >
-                          Today
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-7 gap-1.5 text-center text-[10px] font-black uppercase tracking-wider text-slate-400">
-                      {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
-                        <div key={d} className="py-1">{d}</div>
-                      ))}
-                    </div>
-
-                    <div className="grid grid-cols-7 gap-1.5">
-                      {Array.from({ length: firstDayOfMonth }).map((_, idx) => (
-                        <div key={`empty-${idx}`} className="h-12 sm:h-14 rounded-xl bg-slate-50/50" />
-                      ))}
-                      {Array.from({ length: daysInMonth }).map((_, idx) => {
-                        const day = idx + 1;
-                        const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-                        const dayBookings = getBookingsForDate(dateStr);
-                        const hasBookings = dayBookings.length > 0;
-                        const isToday = dateStr === todayStr;
-                        const isSelected = selectedCalendarDate === dateStr;
-
-                        return (
-                          <button
-                            key={dateStr}
-                            type="button"
-                            disabled={!hasBookings}
-                            onClick={() => {
-                              if (dayBookings.length > 0) {
-                                setSelectedCalendarDate(dateStr);
-                                setSelectedBookingForDetails(dayBookings[0]);
-                              }
-                            }}
-                            className={`h-12 sm:h-14 rounded-xl border p-1.5 flex flex-col items-center justify-between transition-all ${
-                              hasBookings
-                                ? isSelected
-                                  ? 'bg-[#8B63B5] text-white border-[#8B63B5] shadow-sm cursor-pointer'
-                                  : 'bg-[#F4EFFA]/80 hover:bg-[#EAE0F6] text-slate-900 border-[#E4D7F5] cursor-pointer'
-                                : isToday
-                                ? 'bg-sky-50/70 text-sky-900 border-sky-200 cursor-default'
-                                : 'bg-white text-slate-400 border-slate-100 cursor-default'
-                            }`}
-                          >
-                            <span className={`text-xs font-extrabold ${isToday && !isSelected ? 'text-[#0284C7]' : ''}`}>
-                              {day}
-                            </span>
-                            {hasBookings && (
-                              <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-black leading-none ${
-                                isSelected ? 'bg-white text-[#8B63B5]' : 'bg-[#8B63B5] text-white'
-                              }`}>
-                                {dayBookings.length} {dayBookings.length === 1 ? 'Booking' : 'Bookings'}
-                              </span>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {selectedCalendarDate && selectedDayBookings.length > 1 && (
-                      <div className="pt-3 border-t border-slate-100 space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-black text-slate-900">
-                            Bookings on {formatDisplayDate(selectedCalendarDate)} ({selectedDayBookings.length})
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => setSelectedCalendarDate(null)}
-                            className="text-[11px] font-bold text-slate-500 hover:text-slate-800 cursor-pointer"
-                          >
-                            Close
-                          </button>
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                          {selectedDayBookings.map((b) => (
-                            <button
-                              key={b.id || b.booking_id}
-                              type="button"
-                              onClick={() => setSelectedBookingForDetails(b)}
-                              className="p-3 rounded-xl bg-slate-50 hover:bg-[#F4EFFA] border border-slate-200 hover:border-[#E4D7F5] text-left flex items-center justify-between gap-2 transition-all cursor-pointer"
-                            >
-                              <div className="min-w-0">
-                                <div className="text-xs font-black text-slate-900 truncate">{b.guest_name || 'Guest'}</div>
-                                <div className="text-[11px] text-slate-500 truncate">{b.room_details?.title || `Room #${b.room}`}</div>
-                              </div>
-                              <span className="text-[10px] font-mono font-bold text-[#8B63B5] shrink-0">
-                                #{b.booking_id}
-                              </span>
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </>
-                );
-              })()}
-            </div>
           </div>
         )}
 
@@ -2861,11 +2679,15 @@ const OwnerDashboard = () => {
 
                           return (
                             <tr key={earning.id} className="hover:bg-slate-50 transition-colors">
-                              <td className="p-4 font-mono font-bold text-slate-900 text-sm whitespace-nowrap">
-                                #{earning.booking_id || earning.booking}
-                                <span className="block text-[10px] text-slate-400 font-sans font-medium">
-                                  {earning.created_at ? formatDisplayDate(earning.created_at) : ''}
-                                </span>
+                              <td className="p-4 whitespace-nowrap align-top">
+                                <div className="font-mono font-bold text-slate-900 text-sm">
+                                  #{earning.booking_id || earning.booking}
+                                </div>
+                                {earning.created_at && (
+                                  <div className="text-[10px] text-slate-400 font-sans font-medium mt-0.5">
+                                    {formatDisplayDate(earning.created_at)}
+                                  </div>
+                                )}
                               </td>
                               <td className="p-4">
                                 <div className="font-extrabold text-slate-900">{earning.hotel_name || 'Hotel Property'}</div>
@@ -2879,25 +2701,27 @@ const OwnerDashboard = () => {
                                 <div>In: {formatDisplayDate(earning.check_in)}</div>
                                 <div>Out: {formatDisplayDate(earning.check_out)}</div>
                               </td>
-                              <td className="p-4 font-black text-slate-900 text-sm">
-                                ₹{parseFloat(earning.gross_amount).toFixed(2)}
+                              <td className="p-4 font-black text-slate-900 text-sm whitespace-nowrap">
+                                ₹{parseFloat(earning.gross_amount || 0).toFixed(2)}
                               </td>
-                              <td className="p-4 text-amber-700 font-bold">
-                                -₹{parseFloat(earning.platform_fee).toFixed(2)}
+                              <td className="p-4 text-amber-700 font-bold whitespace-nowrap">
+                                -₹{parseFloat(earning.platform_fee || 0).toFixed(2)}
                               </td>
-                              <td className="p-4 text-sm font-mono">
+                              <td className="p-4 text-sm font-mono whitespace-nowrap">
                                 {earning.status === 'REVERSED' || earning.booking_status === 'CANCELLED' || earning.status === 'CANCELLED' || earning.status === 'REFUNDED' ? (
                                   <div>
-                                    <span className="font-bold text-slate-400 line-through text-xs block">
-                                      ₹{parseFloat(earning.net_amount).toFixed(2)}
-                                    </span>
                                     <span className="font-black text-rose-600 text-sm block">
                                       ₹0.00
                                     </span>
+                                    {parseFloat(earning.refund_amount || 0) > 0 && (
+                                      <span className="text-[10px] font-sans font-semibold text-rose-500 block mt-0.5">
+                                        Refunded: ₹{parseFloat(earning.refund_amount).toFixed(2)}
+                                      </span>
+                                    )}
                                   </div>
                                 ) : (
                                   <span className="font-black text-emerald-700 text-sm">
-                                    ₹{parseFloat(earning.net_amount).toFixed(2)}
+                                    ₹{parseFloat(earning.net_amount || 0).toFixed(2)}
                                   </span>
                                 )}
                               </td>
@@ -2955,7 +2779,7 @@ const OwnerDashboard = () => {
                                   </div>
                                 )}
                               </td>
-                              <td className="p-4 text-right">
+                              <td className="p-4 text-right whitespace-nowrap">
                                 <button
                                   type="button"
                                   onClick={() => setSelectedStatement(earning)}
@@ -3792,18 +3616,34 @@ const OwnerDashboard = () => {
                             return true;
                           });
 
-                          // Parse room numbers list
-                          const roomNums = room.all_room_numbers || Array.from({ length: room.total_rooms }, (_, i) => `Room ${101 + i}`);
+                          // Parse room numbers list from API fields
+                          const parsedRoomNumbers = Array.isArray(room.all_room_numbers) && room.all_room_numbers.length > 0
+                            ? room.all_room_numbers
+                            : Array.isArray(room.room_numbers) && room.room_numbers.length > 0
+                              ? room.room_numbers
+                              : typeof room.room_numbers === 'string' && room.room_numbers.trim()
+                                ? room.room_numbers.split(',').map((s) => s.trim()).filter(Boolean)
+                                : Array.from({ length: Number(room.total_rooms) || 0 }, (_, i) => String(101 + i));
+                          const roomNums = parsedRoomNumbers;
+                          const totalRoomsCount = room.total_rooms ?? roomNums.length;
+                          const availableRoomsCount = room.available_count ?? Math.max(0, roomNums.length - roomBookings.length);
 
                           return (
                             <div key={room.id} className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-3">
-                              <div className="flex items-center justify-between">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
                                 <div>
                                   <h4 className="text-sm font-extrabold text-slate-900">{room.title}</h4>
-                                  <p className="text-xs text-slate-500 font-semibold">{room.room_type} • ₹{room.price_per_night}/night</p>
+                                  <p className="text-xs text-slate-500 font-semibold">
+                                    {room.room_type} • ₹{room.price_per_night}/night • Total: {totalRoomsCount}
+                                  </p>
                                 </div>
-                                <div className="text-xs font-bold text-slate-600">
-                                  {roomBookings.length} Active Reservation(s)
+                                <div className="flex items-center gap-3 text-xs font-bold">
+                                  <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                    Available: {availableRoomsCount}
+                                  </span>
+                                  <span className="text-slate-600">
+                                    {roomBookings.length} Active Reservation(s)
+                                  </span>
                                 </div>
                               </div>
 

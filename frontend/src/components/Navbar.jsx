@@ -5,7 +5,7 @@ import {
   Hotel, Heart, CalendarCheck, User, LogOut, ShieldCheck,
   Building2, Sparkles, Tag, Menu, X, Search, Globe, Check,
   MapPin, Minus, Plus, Palmtree, Landmark, Waves, Compass,
-  Navigation, Loader2, AlertCircle
+  Navigation, Loader2, AlertCircle, Bell, UserRound
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { isAdminPortalAllowed } from '../config/roleConfig';
@@ -270,13 +270,18 @@ const Navbar = () => {
     setMenuOpen(false);
   }, [location.pathname]);
 
-  // Prevent background scrolling when mobile menu is open
+  // Prevent background scrolling & close on Escape when mobile menu is open
   useEffect(() => {
     if (!menuOpen) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
     return () => {
       document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
     };
   }, [menuOpen]);
 
@@ -1051,42 +1056,100 @@ const Navbar = () => {
 
 
           {/* Mobile Menu Toggle & Actions */}
-          <div className="md:hidden flex items-center gap-2">
-            {/* Mobile Notification Bell */}
-            <NotificationBell />
-
-            {/* Mobile Profile Direct Link to Manage Profile */}
-            <Link
-              to={user ? "/profile" : "/login"}
-              className="w-9 h-9 rounded-full flex items-center justify-center transition-all cursor-pointer shadow-2xs bg-white hover:bg-[#F8FAFC] text-[#475569] hover:text-slate-900 border border-[#E2E8F0] active:scale-95"
-              title={user ? t('manage_profile') : t('sign_in')}
-            >
-              {user ? (
-                user.avatar ? (
+          {user && (
+            <div className="md:hidden flex items-center gap-2">
+              {/* Mobile Profile Direct Link to Manage Profile */}
+              <Link
+                to="/profile"
+                className="w-9 h-9 rounded-full flex items-center justify-center transition-all cursor-pointer shadow-2xs bg-white hover:bg-[#F8FAFC] text-[#475569] hover:text-slate-900 border border-[#E2E8F0] active:scale-95"
+                title={t('manage_profile')}
+              >
+                {user.avatar ? (
                   <img src={user.avatar} alt={user.username} className="w-full h-full rounded-full object-cover" />
                 ) : (
                   <span className="font-black text-xs text-slate-800">{user.first_name ? user.first_name[0].toUpperCase() : user.username[0].toUpperCase()}</span>
-                )
-              ) : (
-                <User className="w-4 h-4 text-[#475569] stroke-[1.75]" />
-              )}
-            </Link>
-
-            {/* Hamburger Toggle */}
-            <button
-              onClick={() => setMenuOpen(!menuOpen)}
-              aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
-              aria-expanded={menuOpen}
-              className="p-1.5 rounded-xl text-slate-700 hover:bg-slate-100 cursor-pointer"
-            >
-              {menuOpen ? <X className="w-5 h-5" aria-hidden="true" /> : <Menu className="w-5 h-5" aria-hidden="true" />}
-            </button>
-          </div>
+                )}
+              </Link>
+            </div>
+          )}
         </div>
 
-        {/* Mobile Dropdown Menu */}
-        {menuOpen && (
-          <div className="md:hidden border-t border-slate-100 py-3 px-2 space-y-1.5 animate-fade-in bg-white/95 backdrop-blur-xl shadow-lg rounded-b-2xl max-h-[calc(100vh-5rem)] overflow-y-auto">
+        {/* Fixed Airbnb-Style Mobile Bottom Navigation (Customer Website) */}
+        {!location.pathname.startsWith('/owner') &&
+          !location.pathname.startsWith('/admin') &&
+          !location.pathname.startsWith('/staff') &&
+          createPortal(
+            <nav
+              aria-label="Mobile Navigation"
+              className="md:hidden fixed bottom-0 left-0 right-0 z-[9990] bg-white border-t border-slate-200/80 pb-[env(safe-area-inset-bottom)]"
+            >
+              <div className={`grid ${user ? 'grid-cols-5' : 'grid-cols-2'} h-14 items-center`}>
+                <Link
+                  to="/"
+                  className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] transition-colors ${location.pathname === '/' ? 'text-[#0284C7] font-semibold' : 'text-slate-500 font-medium'}`}
+                >
+                  <Compass className="w-6 h-6" strokeWidth={1.6} />
+                  <span>Explore</span>
+                </Link>
+                {user && (
+                  <>
+                    <Link
+                      to="/wishlist"
+                      className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] transition-colors ${location.pathname.startsWith('/wishlist') ? 'text-[#0284C7] font-semibold' : 'text-slate-500 font-medium'}`}
+                    >
+                      <Heart className="w-6 h-6" strokeWidth={1.6} />
+                      <span>Wishlist</span>
+                    </Link>
+                    <Link
+                      to="/my-bookings"
+                      className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] transition-colors ${location.pathname.startsWith('/my-bookings') || location.pathname.startsWith('/trips') ? 'text-[#0284C7] font-semibold' : 'text-slate-500 font-medium'}`}
+                    >
+                      <CalendarCheck className="w-6 h-6" strokeWidth={1.6} />
+                      <span>My Booking</span>
+                    </Link>
+                    <Link
+                      to="/notifications"
+                      className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] transition-colors ${location.pathname.startsWith('/notifications') ? 'text-[#0284C7] font-semibold' : 'text-slate-500 font-medium'}`}
+                    >
+                      <Bell className="w-6 h-6" strokeWidth={1.6} />
+                      <span>Notification</span>
+                    </Link>
+                  </>
+                )}
+                <Link
+                  to={user ? '/profile' : '/login'}
+                  className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] transition-colors ${location.pathname.startsWith('/profile') ? 'text-[#0284C7] font-semibold' : 'text-slate-500 font-medium'}`}
+                >
+                  <UserRound className="w-6 h-6" strokeWidth={1.6} />
+                  <span>Profile</span>
+                </Link>
+              </div>
+            </nav>,
+            document.body
+          )}
+
+        {/* Removed old mobile slide-over drawer */}
+        {false && menuOpen && createPortal(
+          <div className="fixed inset-0 z-[9999] md:hidden flex justify-end">
+            {/* Backdrop */}
+            <div
+              className="fixed inset-0 bg-slate-950/50 backdrop-blur-xs"
+              onClick={() => setMenuOpen(false)}
+              aria-hidden="true"
+            />
+            {/* Drawer Panel */}
+            <div className="relative z-10 w-full max-w-xs h-full bg-white shadow-2xl border-l border-slate-200 p-4 space-y-1.5 overflow-y-auto animate-fade-in">
+              <div className="flex items-center justify-between pb-2 mb-1 border-b border-slate-100">
+                <span className="text-sm font-black text-slate-900">Menu</span>
+                <button
+                  type="button"
+                  onClick={() => setMenuOpen(false)}
+                  aria-label="Close navigation menu"
+                  className="p-1.5 rounded-full text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             {user && (
               <div className="px-3 py-2.5 border-b border-slate-100 flex items-center justify-between gap-2 mb-1">
                 <div className="min-w-0">
@@ -1264,7 +1327,9 @@ const Navbar = () => {
                 </Link>
               </div>
             )}
-          </div>
+            </div>
+          </div>,
+          document.body
         )}
       </div>
 

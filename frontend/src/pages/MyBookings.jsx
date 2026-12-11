@@ -606,7 +606,7 @@ const MyBookings = () => {
   const isBookingHoldExpired = (b) => Boolean(resolveBookingCancellationState(b).isExpired);
 
   return (
-    <div className="min-h-screen py-10 px-4 sm:px-6 lg:px-8 bg-gradient-to-b from-[#eaf3f9] via-[#f1f7fb] to-[#f8fafc] text-slate-900">
+    <div className="min-h-screen py-4 md:py-10 px-3 md:px-6 lg:px-8 pb-24 md:pb-10 bg-[#F8FAFC] text-slate-900">
       <div className="max-w-7xl mx-auto space-y-8">
         
         {/* Header */}
@@ -671,9 +671,80 @@ const MyBookings = () => {
             </Link>
           </div>
         ) : (
-          <div className="space-y-6">
+          <div className="space-y-3 md:space-y-6">
             {(isBackendPaginated ? filteredBookings : filteredBookings.slice((currentPage - 1) * 10, currentPage * 10)).map((b) => (
-              <div key={b.id} className="card-white overflow-hidden flex flex-col md:flex-row border border-slate-200 hover:shadow-md transition-all">
+              <div key={b.id} className="card-white overflow-hidden border border-slate-200 hover:shadow-md transition-all">
+                {/* Compact Mobile Card (< 768px) */}
+                <div className="md:hidden">
+                  <div className="flex gap-3 p-3">
+                    <img
+                      src={b.hotel_details?.primary_image || 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=600&q=80'}
+                      alt={b.hotel_details?.name}
+                      className="w-20 h-20 rounded-xl object-cover shrink-0 bg-slate-200"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-[10px] text-gray-400 truncate">
+                          {isBookingPaymentVerified(b) ? b.booking_id : isBookingHoldExpired(b) ? 'EXPIRED' : 'PAYMENT PENDING'}
+                        </span>
+                        <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase shrink-0 ${
+                          b.booking_status === 'CONFIRMED' || b.booking_status === 'COMPLETED'
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : b.booking_status === 'CANCELLED'
+                              ? 'bg-rose-50 text-rose-700'
+                              : 'bg-amber-50 text-amber-700'
+                        }`}>
+                          {b.booking_status}
+                        </span>
+                      </div>
+                      <h3 className="text-sm font-bold text-gray-900 truncate mt-0.5">{t(b.hotel_details?.name)}</h3>
+                      <p className="text-[11px] text-gray-500 truncate">
+                        {b.hotel_details?.address ? t(b.hotel_details?.address) : ''}{b.hotel_details?.city ? `, ${t(b.hotel_details?.city)}` : ''}
+                      </p>
+                      <p className="text-[11px] font-medium text-gray-700 truncate mt-0.5">
+                        {b.room_details?.title || b.room_type || 'Room'}{b.room_number ? ` · ${b.room_number}` : ''}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between text-[11px] text-gray-600 px-3 py-2 bg-gray-50/80 border-y border-gray-100">
+                    <span className="truncate">{b.check_in} → {b.check_out}</span>
+                    <span className="shrink-0 font-medium">{b.number_of_guests || 1} Guest(s)</span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 px-3 py-2.5">
+                    <span className="text-sm font-bold text-emerald-700">₹{b.total_amount}</span>
+                    <div className="flex items-center gap-1.5">
+                      {(b.booking_status === 'CONFIRMED' || b.booking_status === 'COMPLETED' || b.booking_status === 'CHECKED_OUT') && !b.user_review && (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenRatingModal(b)}
+                          className="px-2.5 py-1 rounded-lg bg-amber-500 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                        >
+                          <Star className="w-3 h-3 fill-white" /> Rate
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedBookingForDetails(b)}
+                        className="px-2.5 py-1 rounded-lg border border-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer"
+                      >
+                        Details
+                      </button>
+                      {isBookingPaymentVerified(b) && (
+                        <Link
+                          to={`/booking-confirmation/${b.id}`}
+                          className="px-3 py-1 rounded-full bg-[#8B63B5] hover:bg-[#764EA0] !text-white text-[11px] font-bold"
+                        >
+                          Receipt
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Desktop Card (md and above) */}
+                <div className="hidden md:flex flex-row w-full">
                 
                 {/* Image */}
                 <div className="w-full md:w-64 h-48 md:h-[220px] bg-slate-200 relative shrink-0 overflow-hidden">
@@ -903,39 +974,41 @@ const MyBookings = () => {
                       <span className="text-lg font-black text-teal-600">₹{b.total_amount}</span>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-col gap-2 w-full md:w-auto md:flex-row md:items-center">
                       {/* Rate Stay Button or Rated Badge */}
                       {(b.booking_status === 'CONFIRMED' || b.booking_status === 'COMPLETED' || b.booking_status === 'CHECKED_OUT') && !b.user_review && (
                         <button
                           onClick={() => handleOpenRatingModal(b)}
-                          className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-xs shadow-md shadow-amber-500/20 flex items-center gap-1.5 transition-colors cursor-pointer"
+                          className="w-full md:w-auto justify-center px-4 py-2.5 md:py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-sm md:text-xs shadow-md shadow-amber-500/20 flex items-center gap-1.5 transition-colors cursor-pointer"
                         >
                           <Star className="w-3.5 h-3.5 fill-white" /> Rate Your Stay
                         </button>
                       )}
 
                       {b.user_review && (
-                        <div className="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 font-black text-xs flex items-center gap-1.5">
+                        <div className="w-full md:w-auto justify-center px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 font-black text-xs flex items-center gap-1.5">
                           <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" /> Rated {b.user_review.rating}★
                         </div>
                       )}
 
-                      <button
-                        type="button"
-                        onClick={() => setSelectedBookingForDetails(b)}
-                        className="py-2 px-3.5 rounded-full border border-slate-200 text-slate-700 bg-white hover:bg-slate-50 text-xs font-black flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
-                      >
-                        <Eye className="w-3.5 h-3.5 text-slate-500" /> View Details
-                      </button>
-
-                      {isBookingPaymentVerified(b) && (
-                        <Link
-                          to={`/booking-confirmation/${b.id}`}
-                          className="btn-dark py-2 px-4 text-xs font-extrabold flex items-center gap-1.5"
+                      <div className="grid grid-cols-2 gap-2 w-full md:flex md:w-auto md:items-center">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedBookingForDetails(b)}
+                          className="w-full md:w-auto justify-center py-2 px-2 md:px-3.5 rounded-full border border-slate-200 text-slate-700 bg-white hover:bg-slate-50 text-xs whitespace-nowrap font-black flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
                         >
-                          <Printer className="w-3.5 h-3.5" /> Receipt
-                        </Link>
-                      )}
+                          <Eye className="w-3.5 h-3.5 text-slate-500 shrink-0" /> View Details
+                        </button>
+
+                        {isBookingPaymentVerified(b) && (
+                          <Link
+                            to={`/booking-confirmation/${b.id}`}
+                            className="btn-dark w-full md:w-auto justify-center py-2 px-2 md:px-4 text-xs whitespace-nowrap font-extrabold flex items-center gap-1.5"
+                          >
+                            <Printer className="w-3.5 h-3.5 shrink-0" /> Receipt
+                          </Link>
+                        )}
+                      </div>
 
                       {canCancelBooking(b) && (
                         <button
@@ -949,12 +1022,12 @@ const MyBookings = () => {
                   </div>
 
                 </div>
-
+                </div>
               </div>
             ))}
             <Pagination
               currentPage={currentPage}
-              totalItems={isBackendPaginated ? totalBookingsCount : filteredBookings.length}
+              totalItems={isBackendPaginated && filteredBookings.length === bookings.length && !searchBookingId ? totalBookingsCount : filteredBookings.length}
               itemsPerPage={10}
               onPageChange={(p) => {
                 setCurrentPage(p);
@@ -1226,40 +1299,40 @@ const MyBookings = () => {
         const state = resolveBookingCancellationState(b);
 
         return (
-          <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-            <div className="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-7 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-200 space-y-5 text-slate-900 text-left my-8 max-h-[92vh] overflow-y-auto">
+          <div className="fixed inset-0 z-[9999] bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 md:p-4 overflow-y-auto">
+            <div className="bg-white rounded-2xl md:rounded-3xl max-w-xl w-full p-3.5 md:p-7 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-200 space-y-3 md:space-y-5 text-slate-900 text-left my-4 md:my-8 max-h-[90vh] overflow-y-auto">
               
               {/* Header */}
-              <div className="flex items-start justify-between border-b border-slate-100 pb-4">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="px-2.5 py-0.5 rounded-full bg-sky-50 text-sky-800 border border-sky-200 text-[10px] font-black uppercase tracking-wider">
-                      Verified Reservation Voucher
+              <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-3 md:pb-4">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="px-2 py-0.5 rounded-full bg-sky-50 text-sky-800 border border-sky-200 text-[9px] md:text-[10px] font-black uppercase tracking-wider whitespace-nowrap">
+                      Verified Voucher
                     </span>
                     <span className={`badge text-[10px] ${state.color}`}>
                       {state.label}
                     </span>
                   </div>
-                  <h3 className="text-xl font-black text-slate-900 mt-1">
+                  <h3 className="text-base md:text-xl font-black text-slate-900 mt-1 truncate">
                     {t(b.hotel_details?.name)}
                   </h3>
-                  <p className="text-xs text-slate-500 font-bold flex items-center gap-1 mt-0.5">
-                    <MapPin className="w-3.5 h-3.5 text-teal-600 shrink-0" />
-                    {b.hotel_details?.address ? t(b.hotel_details?.address) : ''}{b.hotel_details?.city ? `, ${t(b.hotel_details?.city)}` : ''}
+                  <p className="text-[11px] md:text-xs text-slate-500 font-bold flex items-center gap-1 mt-0.5 truncate">
+                    <MapPin className="w-3 h-3 md:w-3.5 md:h-3.5 text-teal-600 shrink-0" />
+                    <span className="truncate">{b.hotel_details?.address ? t(b.hotel_details?.address) : ''}{b.hotel_details?.city ? `, ${t(b.hotel_details?.city)}` : ''}</span>
                   </p>
                 </div>
 
                 <button
                   type="button"
                   onClick={() => setSelectedBookingForDetails(null)}
-                  className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-900 flex items-center justify-center transition-colors cursor-pointer"
+                  className="w-7 h-7 md:w-8 md:h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-900 flex items-center justify-center transition-colors cursor-pointer shrink-0"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
               {/* Photo & Booking ID Banner */}
-              <div className="relative h-44 rounded-2xl overflow-hidden bg-slate-100 border border-slate-200">
+              <div className="relative h-28 md:h-44 rounded-xl md:rounded-2xl overflow-hidden bg-slate-100 border border-slate-200">
                 <img
                   src={b.hotel_details?.primary_image || 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=600&q=80'}
                   alt={b.hotel_details?.name}

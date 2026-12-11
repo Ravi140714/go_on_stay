@@ -22,11 +22,6 @@ export const adminRefundService = {
     return response.data;
   },
 
-  getRefundStatus: async (bookingId, config = {}) => {
-    const response = await apiClient.get(ENDPOINTS.PAYMENTS.REFUND_STATUS(bookingId), config);
-    return response.data;
-  },
-
   lookupRefund: async (lookupId, config = {}) => {
     const response = await apiClient.get(ENDPOINTS.PAYMENTS.REFUND_LOOKUP(lookupId), config);
     return response.data;
