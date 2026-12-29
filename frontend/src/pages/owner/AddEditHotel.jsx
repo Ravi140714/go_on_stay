@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Building2, MapPin, Star, Clock, ShieldCheck, Plus, ArrowLeft, Upload, Image as ImageIcon, X, CheckCircle2 } from 'lucide-react';
 import api from '../../services/api';
@@ -218,7 +218,7 @@ const AddEditHotel = () => {
                 name="property_type"
                 value={formData.property_type || 'HOTEL'}
                 onChange={handleChange}
-                className="w-full px-4 py-2.5 bg-[#F4EFFA]/40 border border-[#E4D7F5] rounded-xl text-sm font-bold text-slate-900 focus:border-[#8B63B5] focus:bg-white outline-none focus:ring-2 focus:ring-sky-500/20 cursor-pointer shadow-2xs"
+                className="w-full px-4 py-2.5 bg-[#F4EFFA]/40 border border-[#E4D7F5] rounded-xl text-sm font-bold text-slate-900 focus:border-[#8B63B5] focus:bg-white outline-none focus:ring-2 focus:ring-[#8B63B5]/20 cursor-pointer shadow-2xs"
               >
                 <option value="HOTEL">🏨 Hotel</option>
                 <option value="VILLA">🏡 Private Villa (Luxury / Pool)</option>
@@ -259,7 +259,7 @@ const AddEditHotel = () => {
                 className={`w-full px-4 py-2.5 bg-slate-50 border rounded-xl text-sm font-semibold focus:bg-white outline-none ${
                   fieldErrors.name
                     ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/10 focus:border-rose-600'
-                    : 'border-slate-300 focus:border-[#8B63B5] focus:ring-2 focus:ring-sky-500/20'
+                    : 'border-slate-300 focus:border-[#8B63B5] focus:ring-2 focus:ring-[#8B63B5]/20'
                 }`}
               />
               <FieldError error={fieldErrors.name} />
@@ -295,7 +295,7 @@ const AddEditHotel = () => {
               value={formData.description}
               onChange={handleChange}
               placeholder="Describe your hotel rooms, ambience, dining, location highlights..."
-              className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:border-[#8B63B5] focus:bg-white resize-none outline-none focus:ring-2 focus:ring-sky-500/20"
+              className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:border-[#8B63B5] focus:bg-white resize-none outline-none focus:ring-2 focus:ring-[#8B63B5]/20"
             />
           </div>
 
@@ -312,7 +312,7 @@ const AddEditHotel = () => {
                 value={formData.address}
                 onChange={handleChange}
                 placeholder="CG Road, Navrangpura"
-                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:border-[#8B63B5] focus:bg-white outline-none focus:ring-2 focus:ring-sky-500/20"
+                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:border-[#8B63B5] focus:bg-white outline-none focus:ring-2 focus:ring-[#8B63B5]/20"
               />
             </div>
 
@@ -327,7 +327,7 @@ const AddEditHotel = () => {
                 value={formData.city}
                 onChange={handleChange}
                 placeholder="Ahmedabad"
-                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:border-[#8B63B5] focus:bg-white outline-none focus:ring-2 focus:ring-sky-500/20"
+                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:border-[#8B63B5] focus:bg-white outline-none focus:ring-2 focus:ring-[#8B63B5]/20"
               />
             </div>
           </div>
@@ -344,7 +344,7 @@ const AddEditHotel = () => {
                 value={formData.state}
                 onChange={handleChange}
                 placeholder="Gujarat"
-                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:border-[#8B63B5] focus:bg-white outline-none focus:ring-2 focus:ring-sky-500/20"
+                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:border-[#8B63B5] focus:bg-white outline-none focus:ring-2 focus:ring-[#8B63B5]/20"
               />
             </div>
 
@@ -358,7 +358,7 @@ const AddEditHotel = () => {
                 value={formData.zip_code}
                 onChange={handleChange}
                 placeholder="380009"
-                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:border-[#8B63B5] focus:bg-white outline-none focus:ring-2 focus:ring-sky-500/20"
+                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:border-[#8B63B5] focus:bg-white outline-none focus:ring-2 focus:ring-[#8B63B5]/20"
               />
             </div>
           </div>
@@ -440,7 +440,7 @@ const AddEditHotel = () => {
                 className="hidden"
               />
               <label htmlFor="hotel-photo-upload" className="cursor-pointer space-y-2 block">
-                <div className="w-12 h-12 rounded-full bg-sky-100 text-[#8B63B5] flex items-center justify-center mx-auto shadow-sm">
+                <div className="w-12 h-12 rounded-full bg-[#F4EFFA] text-[#8B63B5] flex items-center justify-center mx-auto shadow-sm">
                   <Upload className="w-6 h-6 stroke-[2.5]" />
                 </div>
                 <div>
@@ -523,7 +523,7 @@ const AddEditHotel = () => {
             <button
               type="submit"
               disabled={loading}
-              className="bg-gradient-to-r from-[#8E65B8] to-[#A47FD0] hover:brightness-105 text-white font-bold rounded-full shadow-md shadow-[#8E65B8]/25 transition-all py-3 px-8 text-xs uppercase tracking-wider font-extrabold shadow-lg shadow-teal-600/30"
+              className="bg-gradient-to-r from-[#8B63B5] to-[#A47FD0] hover:brightness-105 text-white font-bold rounded-full shadow-md shadow-[#8B63B5]/25 transition-all py-3 px-8 text-xs uppercase tracking-wider font-extrabold shadow-lg shadow-teal-600/30"
             >
               {loading ? t('loading', 'Uploading & Saving Property...') : isEditMode ? t('edit_hotel', 'Update Hotel') : t('add_hotel', 'Save & Publish Hotel')}
             </button>

@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Hotel, Mail, Phone, MapPin, ShieldCheck, Heart, Sparkles, ArrowUpRight } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
@@ -124,7 +124,7 @@ const Footer = () => {
             <ul className="space-y-3 text-xs font-semibold text-slate-600">
               <li className="flex items-start gap-2.5">
                 <MapPin className="w-4 h-4 text-[#8B63B5] shrink-0 mt-0.5" />
-                <span>paneliya Technology ring road </span>
+                <span>nikol </span>
               </li>
               <li className="flex items-center gap-2.5">
                 <Phone className="w-4 h-4 text-emerald-600 shrink-0" />

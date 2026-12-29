@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+﻿import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   ClipboardList, CheckSquare, ListTodo, Plus, Search, Filter,
   Trash2, Edit, Eye, X, Check, Play, CheckCircle2, Clock,
@@ -384,7 +384,7 @@ const OwnerTaskManagement = ({ hotels = [], createTrigger = 0 }) => {
     <div className="space-y-6 font-sans">
       {/* Backend Integration Transparency Notice (Requirement 7) */}
       {!isBackendConnected && (
-        <div className="bg-[#F4EFFA]/70 border border-[#E4D7F5]/80 px-4 py-3 rounded-2xl flex items-start gap-3 text-xs text-sky-900 shadow-2xs">
+        <div className="bg-[#F4EFFA]/70 border border-[#E4D7F5]/80 px-4 py-3 rounded-2xl flex items-start gap-3 text-xs text-[#764EA0] shadow-2xs">
           <HelpCircle className="w-4 h-4 text-[#8B63B5] shrink-0 mt-0.5" />
           <div className="space-y-0.5">
             <span className="font-black text-[#764EA0]">Architecture Status: Backend Integration Ready</span>
@@ -450,7 +450,7 @@ const OwnerTaskManagement = ({ hotels = [], createTrigger = 0 }) => {
             <span className="text-2xl font-black text-[#8B63B5]">{stats.inProgress}</span>
           </div>
           <div className="mt-3">
-            <span className="text-xs font-black text-sky-900 uppercase tracking-wider">In Progress</span>
+            <span className="text-xs font-black text-[#764EA0] uppercase tracking-wider">In Progress</span>
             <p className="text-[11px] text-[#8B63B5]/80 font-medium">Work actively ongoing</p>
           </div>
         </div>

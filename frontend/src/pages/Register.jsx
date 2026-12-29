@@ -1,8 +1,9 @@
-﻿import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   User, Mail, Phone, CheckCircle2,
-  ArrowRight, ShieldCheck, Check, Sparkles, Search, ChevronDown, AlertCircle, KeyRound, Star
+  ArrowRight, ShieldCheck, Check, Sparkles, Search, ChevronDown, AlertCircle, KeyRound, Star,
+  Lock, Eye, EyeOff
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
@@ -45,6 +46,11 @@ const Register = () => {
   const [otpCode, setOtpCode] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [isOtpVerified, setIsOtpVerified] = useState(false);
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [passwordError, setPasswordError] = useState('');
   const [sendingOtp, setSendingOtp] = useState(false);
   const [verifyingOtp, setVerifyingOtp] = useState(false);
 
@@ -287,18 +293,31 @@ const Register = () => {
   };
 
   const handleVerifyOtp = async () => {
-    if (!otpCode || otpCode.trim().length !== 6) {
+    const cleanEmail = (formData.email || '').trim();
+    const cleanCode = String(otpCode || '').trim();
+    if (!cleanEmail) {
+      showToast('Please enter your email address.', 'error');
+      return;
+    }
+    if (!/^\d{6}$/.test(cleanCode)) {
       showToast('Please enter the 6-digit OTP code sent to your email.', 'error');
       return;
     }
+    if (verifyingOtp) return;
     setVerifyingOtp(true);
     try {
-      const res = await api.post('/users/verify-otp/', { email: formData.email.trim(), otp: otpCode.trim() });
-      if (res.data.is_verified) {
+      const res = await api.post('/users/verify-otp/', { email: cleanEmail, otp: cleanCode, code: cleanCode });
+      const data = res?.data || {};
+      const verified =
+        data.is_verified === true ||
+        data.verified === true ||
+        data.success === true ||
+        (res?.status >= 200 && res?.status < 300 && !data.error);
+      if (verified) {
         setIsOtpVerified(true);
         showToast('Email verified successfully! ✅', 'success');
       } else {
-        showToast(res.data.message || 'Invalid OTP code. Please try again.', 'error');
+        showToast(data.message || data.error || 'Invalid OTP code. Please try again.', 'error');
       }
     } catch (err) {
       const errMsg = err.response?.data?.error || err.response?.data?.message || 'Invalid or expired OTP code.';
@@ -408,15 +427,31 @@ const Register = () => {
       return;
     }
 
+    // 6. Password validation (for manual OTP signup)
+    if (!isGoogleVerified) {
+      if (!password || password.length < 8) {
+        setPasswordError('Password must be at least 8 characters long.');
+        showToast('Password must be at least 8 characters long.', 'error');
+        return;
+      }
+      if (password !== confirmPassword) {
+        setPasswordError('Passwords do not match.');
+        showToast('Passwords do not match.', 'error');
+        return;
+      }
+    }
+    setPasswordError('');
+
     setLoading(true);
     try {
-      // Clean payload strictly with the four required fields + role
+      // Clean payload with required fields + role (+ password for manual signup)
       const payload = {
         first_name: formData.first_name.trim(),
         last_name: formData.last_name.trim(),
         phone_number: selectedCountry.code === 'IN' ? phoneDigits.trim() : `${selectedCountry.dialCode}${phoneDigits.trim()}`,
         email: formData.email.trim(),
         role: 'CUSTOMER',
+        ...(isGoogleVerified ? {} : { password, password_confirm: confirmPassword }),
       };
 
       const result = await register(payload);
@@ -460,7 +495,7 @@ const Register = () => {
       
       {/* Background Ambient Glows with GoOnStay Blue Theme (#8B63B5) */}
       <div className="absolute -top-32 -left-32 w-96 h-96 bg-[#8B63B5]/10 rounded-full blur-3xl pointer-events-none"></div>
-      <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-sky-600/10 rounded-full blur-3xl pointer-events-none"></div>
+      <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-[#8B63B5]/10 rounded-full blur-3xl pointer-events-none"></div>
 
       {/* Two-Column Split Auth Box */}
       <div className="max-w-5xl w-full bg-white rounded-3xl shadow-2xl border border-slate-200/80 overflow-hidden grid grid-cols-1 lg:grid-cols-12 relative z-10 animate-fade-in my-auto">
@@ -519,8 +554,8 @@ const Register = () => {
                   className={`w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border rounded-xl text-xs font-bold text-slate-900 placeholder-slate-400 focus:bg-white outline-none transition-all ${
                     firstNameError
                       ? 'border-[#8B63B5] ring-2 ring-[#8B63B5]/20'
-                      : 'border-slate-300 focus:border-[#8B63B5] focus:ring-2 focus:ring-sky-500/20'
-                  } ${isGoogleVerified && formData.first_name ? 'bg-sky-50/60 cursor-not-allowed text-slate-800' : ''}`}
+                      : 'border-slate-300 focus:border-[#8B63B5] focus:ring-2 focus:ring-[#8B63B5]/20'
+                  } ${isGoogleVerified && formData.first_name ? 'bg-[#F4EFFA]/60 cursor-not-allowed text-slate-800' : ''}`}
                 />
                 {isGoogleVerified && formData.first_name && (
                   <span className="absolute inset-y-0 right-0 pr-3 flex items-center text-[10px] font-extrabold text-[#8B63B5] select-none">
@@ -557,8 +592,8 @@ const Register = () => {
                   className={`w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border rounded-xl text-xs font-bold text-slate-900 placeholder-slate-400 focus:bg-white outline-none transition-all ${
                     lastNameError
                       ? 'border-[#8B63B5] ring-2 ring-[#8B63B5]/20'
-                      : 'border-slate-300 focus:border-[#8B63B5] focus:ring-2 focus:ring-sky-500/20'
-                  } ${isGoogleVerified && formData.last_name ? 'bg-sky-50/60 cursor-not-allowed text-slate-800' : ''}`}
+                      : 'border-slate-300 focus:border-[#8B63B5] focus:ring-2 focus:ring-[#8B63B5]/20'
+                  } ${isGoogleVerified && formData.last_name ? 'bg-[#F4EFFA]/60 cursor-not-allowed text-slate-800' : ''}`}
                 />
                 {isGoogleVerified && formData.last_name && (
                   <span className="absolute inset-y-0 right-0 pr-3 flex items-center text-[10px] font-extrabold text-[#8B63B5] select-none">
@@ -584,7 +619,7 @@ const Register = () => {
                 className={`flex rounded-xl border transition-all shadow-xs relative ${
                   phoneError
                     ? 'border-[#8B63B5] bg-[#F4EFFA]/20 ring-2 ring-[#8B63B5]/20'
-                    : 'border-slate-300 bg-slate-50 focus-within:border-[#8B63B5] focus-within:bg-white focus-within:ring-2 focus-within:ring-sky-500/20'
+                    : 'border-slate-300 bg-slate-50 focus-within:border-[#8B63B5] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#8B63B5]/20'
                 }`}
               >
                 {/* Searchable Country Selector Dropdown */}
@@ -607,7 +642,7 @@ const Register = () => {
                   {isCountryDropdownOpen && (
                     <div className="absolute top-full left-0 mt-1.5 w-72 max-h-72 bg-white rounded-2xl shadow-2xl border border-slate-200 z-50 overflow-hidden flex flex-col animate-fade-in">
                       <div className="p-2 border-b border-slate-100 bg-slate-50">
-                        <div className="flex items-center gap-2 px-2.5 py-1.5 bg-white border border-slate-200 rounded-xl focus-within:border-[#8B63B5] focus-within:ring-2 focus-within:ring-sky-500/20">
+                        <div className="flex items-center gap-2 px-2.5 py-1.5 bg-white border border-slate-200 rounded-xl focus-within:border-[#8B63B5] focus-within:ring-2 focus-within:ring-[#8B63B5]/20">
                           <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                           <input
                             type="text"
@@ -637,7 +672,7 @@ const Register = () => {
                                 onClick={() => handleSelectCountry(c)}
                                 className={`w-full px-3 py-2 text-left flex items-center justify-between rounded-lg transition-colors text-xs ${
                                   isSelected
-                                    ? 'bg-sky-50 text-[#8B63B5] font-black'
+                                    ? 'bg-[#F4EFFA] text-[#8B63B5] font-black'
                                     : isHighlighted
                                     ? 'bg-slate-100 text-slate-900 font-extrabold ring-1 ring-slate-300'
                                     : 'hover:bg-slate-50 text-slate-700 font-semibold'
@@ -724,7 +759,7 @@ const Register = () => {
                     className={`w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border rounded-xl text-xs font-bold text-slate-900 placeholder-slate-400 focus:bg-white outline-none disabled:bg-slate-100 ${
                       emailError
                         ? 'border-[#8B63B5] ring-2 ring-[#8B63B5]/20'
-                        : 'border-slate-300 focus:border-[#8B63B5] focus:ring-2 focus:ring-sky-500/20'
+                        : 'border-slate-300 focus:border-[#8B63B5] focus:ring-2 focus:ring-[#8B63B5]/20'
                     }`}
                   />
                 </div>
@@ -796,11 +831,79 @@ const Register = () => {
                   </div>
                 </div>
               )}
+              {/* CREATE PASSWORD SECTION (Shown immediately after OTP verification) */}
+              {isOtpVerified && !isGoogleVerified && (
+                <div className="p-4 rounded-2xl bg-[#F4EFFA]/60 border border-[#E4D7F5] space-y-3 animate-fadeIn mt-3">
+                  <div className="flex items-center gap-2 text-xs font-bold text-[#764EA0]">
+                    <Lock className="w-4 h-4 text-[#8B63B5]" />
+                    <span>Create Your Password</span>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Create Password
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        value={password}
+                        onChange={(e) => {
+                          setPassword(e.target.value);
+                          if (passwordError) setPasswordError('');
+                        }}
+                        placeholder="Minimum 8 characters"
+                        className="w-full px-3.5 py-2.5 pr-10 bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-900 outline-none focus:border-[#8B63B5]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#8B63B5] cursor-pointer"
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      >
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Confirm Password
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showConfirmPassword ? 'text' : 'password'}
+                        value={confirmPassword}
+                        onChange={(e) => {
+                          setConfirmPassword(e.target.value);
+                          if (passwordError) setPasswordError('');
+                        }}
+                        placeholder="Re-enter your password"
+                        className="w-full px-3.5 py-2.5 pr-10 bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-900 outline-none focus:border-[#8B63B5]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowConfirmPassword((prev) => !prev)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#8B63B5] cursor-pointer"
+                        aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+                      >
+                        {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  {passwordError && (
+                    <p className="text-[11px] font-bold text-red-600 flex items-center gap-1.5">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                      <span>{passwordError}</span>
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Google Signup Feedback Notice (Prompting for phone if needed) */}
             {googleSuccessNotice && (
-              <div className="p-3 bg-sky-50 border border-sky-200 rounded-xl text-xs text-sky-900 font-bold flex items-center gap-2 animate-fade-in">
+              <div className="p-3 bg-[#F4EFFA] border border-[#E4D7F5] rounded-xl text-xs text-[#764EA0] font-bold flex items-center gap-2 animate-fade-in">
                 <CheckCircle2 className="w-4 h-4 text-[#8B63B5] shrink-0" />
                 <span>{googleSuccessNotice}</span>
               </div>
@@ -821,7 +924,7 @@ const Register = () => {
 
             {/* Duplicate Account Alert */}
             {hasDuplicateAccount && (
-              <div className="p-3.5 bg-sky-50 border border-sky-200 rounded-2xl flex items-center justify-between gap-3 text-xs text-sky-950 font-bold animate-fade-in">
+              <div className="p-3.5 bg-[#F4EFFA] border border-[#E4D7F5] rounded-2xl flex items-center justify-between gap-3 text-xs text-sky-950 font-bold animate-fade-in">
                 <div className="flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 text-[#8B63B5] shrink-0" />
                   <span>An account with these details already exists.</span>
@@ -839,7 +942,7 @@ const Register = () => {
             <button
               type="submit"
               disabled={loading || !isOtpVerified}
-              className={`w-full py-3.5 rounded-xl bg-[#8B63B5] hover:bg-[#764EA0] text-white text-xs font-black uppercase tracking-wider shadow-lg shadow-sky-600/25 flex items-center justify-center gap-2 transition-all cursor-pointer mt-2 ${
+              className={`w-full py-3.5 rounded-xl bg-[#8B63B5] hover:bg-[#764EA0] text-white text-xs font-black uppercase tracking-wider shadow-lg shadow-[#8B63B5]/25 flex items-center justify-center gap-2 transition-all cursor-pointer mt-2 ${
                 !isOtpVerified ? 'opacity-60 cursor-not-allowed' : ''
               }`}
             >
@@ -904,7 +1007,7 @@ const Register = () => {
           <div className="absolute top-0 right-0 w-80 h-80 bg-[#8B63B5]/10 rounded-full blur-3xl pointer-events-none"></div>
 
           <div className="space-y-6 relative z-10">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-sky-500/20 border border-sky-400/30 text-sky-300 text-xs font-extrabold uppercase tracking-wider">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#8B63B5]/20 border border-[#A47FD0]/30 text-[#E4D7F5] text-xs font-extrabold uppercase tracking-wider">
               <Sparkles className="w-3.5 h-3.5" /> GoOnStay Guarantee
             </div>
 
@@ -914,7 +1017,7 @@ const Register = () => {
 
             <div className="space-y-4 pt-2">
               <div className="flex items-start gap-3">
-                <div className="p-2 rounded-xl bg-sky-500/20 text-sky-400 border border-sky-500/30 shrink-0">
+                <div className="p-2 rounded-xl bg-[#8B63B5]/20 text-[#A47FD0] border border-[#8B63B5]/30 shrink-0">
                   <CheckCircle2 className="w-4 h-4" />
                 </div>
                 <div>
@@ -924,7 +1027,7 @@ const Register = () => {
               </div>
 
               <div className="flex items-start gap-3">
-                <div className="p-2 rounded-xl bg-sky-500/20 text-sky-400 border border-sky-500/30 shrink-0">
+                <div className="p-2 rounded-xl bg-[#8B63B5]/20 text-[#A47FD0] border border-[#8B63B5]/30 shrink-0">
                   <ShieldCheck className="w-4 h-4" />
                 </div>
                 <div>
@@ -934,7 +1037,7 @@ const Register = () => {
               </div>
 
               <div className="flex items-start gap-3">
-                <div className="p-2 rounded-xl bg-sky-500/20 text-sky-400 border border-sky-500/30 shrink-0">
+                <div className="p-2 rounded-xl bg-[#8B63B5]/20 text-[#A47FD0] border border-[#8B63B5]/30 shrink-0">
                   <Star className="w-4 h-4" />
                 </div>
                 <div>

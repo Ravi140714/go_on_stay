@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { BedDouble, Plus, ArrowLeft, Trash2, Edit, Users, Utensils, CheckCircle, IndianRupee, DoorClosed, CalendarCheck } from 'lucide-react';
 import api from '../../services/api';
@@ -71,7 +71,7 @@ const ManageRooms = () => {
         <Link
           to={`/owner/hotels/${hotelId}/rooms/new`}
           style={{ color: '#ffffff' }}
-          className="bg-gradient-to-r from-[#8E65B8] to-[#A47FD0] hover:brightness-105 text-white !text-white font-bold text-xs py-2.5 px-5 rounded-full shadow-sm shadow-[#8E65B8]/25 inline-flex items-center justify-center gap-2 transition-all whitespace-nowrap shrink-0 leading-none"
+          className="bg-gradient-to-r from-[#8B63B5] to-[#A47FD0] hover:brightness-105 text-white !text-white font-bold text-xs py-2.5 px-5 rounded-full shadow-sm shadow-[#8B63B5]/25 inline-flex items-center justify-center gap-2 transition-all whitespace-nowrap shrink-0 leading-none"
         >
           <Plus className="w-4 h-4 stroke-[2.5] text-white shrink-0" />
           <span className="text-white !text-white font-bold whitespace-nowrap" style={{ color: '#ffffff' }}>{t('add_room', 'Add Room Category')}</span>
@@ -96,7 +96,7 @@ const ManageRooms = () => {
             <Link
               to={`/owner/hotels/${hotelId}/rooms/new`}
               style={{ color: '#ffffff', display: 'inline-flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', whiteSpace: 'nowrap' }}
-              className="bg-[#8B63B5] hover:bg-[#764EA0] text-white !text-white font-black text-xs py-2.5 px-6 rounded-full shadow-md shadow-[#8E65B8]/25 inline-flex flex-row items-center justify-center gap-2 transition-all whitespace-nowrap leading-none"
+              className="bg-[#8B63B5] hover:bg-[#764EA0] text-white !text-white font-black text-xs py-2.5 px-6 rounded-full shadow-md shadow-[#8B63B5]/25 inline-flex flex-row items-center justify-center gap-2 transition-all whitespace-nowrap leading-none"
             >
               <Plus className="w-4 h-4 stroke-[3] text-white shrink-0" style={{ display: 'inline-block', flexShrink: 0 }} />
               <span className="text-white !text-white font-black whitespace-nowrap" style={{ color: '#ffffff', whiteSpace: 'nowrap' }}>Add First Room Category</span>
@@ -141,7 +141,7 @@ const ManageRooms = () => {
                         ₹{room.price_per_night}/night
                       </div>
                       <div className="absolute bottom-3 left-3 bg-slate-900/80 backdrop-blur-md px-2.5 py-1 rounded-lg text-[11px] font-bold text-white flex items-center gap-1.5">
-                        <DoorClosed className="w-3.5 h-3.5 text-sky-500" />
+                        <DoorClosed className="w-3.5 h-3.5 text-[#8B63B5]" />
                         {room.total_rooms} Physical Room Units
                       </div>
                     </div>

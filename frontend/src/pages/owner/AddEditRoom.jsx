@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { BedDouble, IndianRupee, Users, ArrowLeft, Plus, Upload, X, Building, Image as ImageIcon } from 'lucide-react';
 import api from '../../services/api';
@@ -259,7 +259,7 @@ const AddEditRoom = () => {
                 placeholder="e.g. Deluxe King Suite with Pool View"
                 className={`w-full px-4 py-2.5 bg-slate-50 border rounded-xl text-sm font-semibold focus:bg-white outline-none transition-all ${fieldErrors.title
                   ? 'border-rose-500 ring-2 ring-rose-500/20'
-                  : 'border-slate-300 focus:border-[#8B63B5] focus:ring-2 focus:ring-sky-500/20'
+                  : 'border-slate-300 focus:border-[#8B63B5] focus:ring-2 focus:ring-[#8B63B5]/20'
                   }`}
               />
               <FieldError error={fieldErrors.title} />
@@ -300,7 +300,7 @@ const AddEditRoom = () => {
                 placeholder="2500.00"
                 className={`w-full px-4 py-2.5 bg-slate-50 border rounded-xl text-sm font-bold text-[#8B63B5] focus:bg-white outline-none transition-all ${fieldErrors.price_per_night
                   ? 'border-rose-500 ring-2 ring-rose-500/20'
-                  : 'border-slate-300 focus:border-[#8B63B5] focus:ring-2 focus:ring-sky-500/20'
+                  : 'border-slate-300 focus:border-[#8B63B5] focus:ring-2 focus:ring-[#8B63B5]/20'
                   }`}
               />
               <FieldError error={fieldErrors.price_per_night} />
@@ -372,7 +372,7 @@ const AddEditRoom = () => {
               placeholder="e.g. 101, 102, 103, 104, 105 or Villa-1, Villa-2"
               className={`w-full px-4 py-2.5 bg-slate-50 border rounded-xl text-sm font-mono font-bold text-slate-900 focus:bg-white outline-none transition-all ${fieldErrors.room_numbers
                 ? 'border-rose-500 ring-2 ring-rose-500/20'
-                : 'border-slate-300 focus:border-[#8B63B5] focus:ring-2 focus:ring-sky-500/20'
+                : 'border-slate-300 focus:border-[#8B63B5] focus:ring-2 focus:ring-[#8B63B5]/20'
                 }`}
             />
             <FieldError error={fieldErrors.room_numbers} />
@@ -437,7 +437,7 @@ const AddEditRoom = () => {
               value={formData.description}
               onChange={handleChange}
               placeholder="Describe room amenities, view, bathroom features..."
-              className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:border-[#8B63B5] focus:bg-white resize-none outline-none focus:ring-2 focus:ring-sky-500/20"
+              className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:border-[#8B63B5] focus:bg-white resize-none outline-none focus:ring-2 focus:ring-[#8B63B5]/20"
             />
           </div>
 
@@ -574,7 +574,7 @@ const AddEditRoom = () => {
                   </p>
                 </div>
                 {roomFiles.length > 0 && (
-                  <span className="text-xs font-bold px-2.5 py-1 bg-sky-100 text-[#764EA0] rounded-full">
+                  <span className="text-xs font-bold px-2.5 py-1 bg-[#F4EFFA] text-[#764EA0] rounded-full">
                     {roomFiles.length} new selected
                   </span>
                 )}
@@ -591,7 +591,7 @@ const AddEditRoom = () => {
                   className="hidden"
                 />
                 <label htmlFor="room-photos-upload" className="cursor-pointer space-y-2 block">
-                  <div className="w-10 h-10 rounded-full bg-sky-100 text-[#8B63B5] flex items-center justify-center mx-auto shadow-sm">
+                  <div className="w-10 h-10 rounded-full bg-[#F4EFFA] text-[#8B63B5] flex items-center justify-center mx-auto shadow-sm">
                     <Upload className="w-5 h-5 stroke-[2.5]" />
                   </div>
                   <div>
@@ -606,7 +606,7 @@ const AddEditRoom = () => {
               {/* Previews of newly selected Room images */}
               {roomPreviews.length > 0 && (
                 <div>
-                  <p className="text-xs font-extrabold text-sky-900 mb-2">New Room Photos to Upload:</p>
+                  <p className="text-xs font-extrabold text-[#764EA0] mb-2">New Room Photos to Upload:</p>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     {roomPreviews.map((previewUrl, idx) => (
                       <div key={idx} className="relative group h-28 rounded-xl overflow-hidden border border-slate-200 shadow-sm bg-slate-100">
@@ -663,7 +663,7 @@ const AddEditRoom = () => {
             <button
               type="submit"
               disabled={loading}
-              className="bg-gradient-to-r from-[#8E65B8] to-[#A47FD0] hover:brightness-105 text-white font-bold rounded-full shadow-md shadow-[#8E65B8]/25 transition-all py-3 px-8 text-xs uppercase tracking-wider font-extrabold shadow-lg shadow-teal-600/30"
+              className="bg-gradient-to-r from-[#8B63B5] to-[#A47FD0] hover:brightness-105 text-white font-bold rounded-full shadow-md shadow-[#8B63B5]/25 transition-all py-3 px-8 text-xs uppercase tracking-wider font-extrabold shadow-lg shadow-teal-600/30"
             >
               {loading ? t('loading', 'Uploading Photos & Saving...') : isEditMode ? t('edit', 'Update Room & Photos') : t('add', 'Save Room & Photos')}
             </button>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+﻿import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
@@ -21,7 +21,7 @@ const destinationsList = [
     state: 'Gujarat',
     desc: 'Heritage city & Sabarmati Riverfront',
     icon: Landmark,
-    color: 'bg-teal-50 text-teal-600'
+    color: 'bg-[#F4EFFA] text-[#8B63B5]'
   },
   {
     name: 'Mumbai',
@@ -42,7 +42,7 @@ const destinationsList = [
     state: 'Rajasthan',
     desc: 'For lake palaces & romantic stays',
     icon: Waves,
-    color: 'bg-cyan-50 text-cyan-600'
+    color: 'bg-[#F4EFFA] text-[#8B63B5]'
   },
   {
     name: 'Jaipur',
@@ -56,7 +56,7 @@ const destinationsList = [
     state: 'Delhi',
     desc: 'For its stunning capital architecture',
     icon: Building2,
-    color: 'bg-indigo-50 text-indigo-600'
+    color: 'bg-[#F4EFFA] text-[#8B63B5]'
   },
   {
     name: 'Bengaluru',
@@ -70,7 +70,7 @@ const destinationsList = [
     state: 'Uttar Pradesh',
     desc: 'Popular with travellers near you',
     icon: Sparkles,
-    color: 'bg-purple-50 text-purple-600'
+    color: 'bg-[#F4EFFA] text-[#8B63B5]'
   }
 ];
 
@@ -345,10 +345,10 @@ const Navbar = () => {
 
   const roleBadges = {
     CUSTOMER: <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#F4EFFA] text-[#764EA0] border border-[#E4D7F5]">Customer</span>,
-    HOTEL_OWNER: <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#F4EFFA] text-sky-700 border border-[#E4D7F5]">Hotel Owner</span>,
-    HOTEL_STAFF: <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-50 text-indigo-700 border border-indigo-200">Hotel Staff</span>,
+    HOTEL_OWNER: <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#F4EFFA] text-[#764EA0] border border-[#E4D7F5]">Hotel Owner</span>,
+    HOTEL_STAFF: <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#F4EFFA] text-[#764EA0] border border-[#E4D7F5]">Hotel Staff</span>,
     ADMIN: <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-50 text-amber-700 border border-amber-200">Admin</span>,
-    SUPER_ADMIN: <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-purple-50 text-purple-700 border border-purple-200">Super Admin</span>,
+    SUPER_ADMIN: <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#F4EFFA] text-[#764EA0] border border-[#E4D7F5]">Super Admin</span>,
     SUPPORT_AGENT: <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">Support Agent</span>,
   };
 
@@ -439,7 +439,7 @@ const Navbar = () => {
               <button
                 type="button"
                 onClick={handleNavSearchSubmit}
-                className="w-8 h-8 rounded-full bg-gradient-to-r from-[#8E65B8] to-[#A47FD0] hover:brightness-105 flex items-center justify-center text-white shrink-0 ml-1 shadow-md shadow-[#8E65B8]/30 hover:scale-105 active:scale-95 transition-all cursor-pointer"
+                className="w-8 h-8 rounded-full bg-gradient-to-r from-[#8B63B5] to-[#A47FD0] hover:brightness-105 flex items-center justify-center text-white shrink-0 ml-1 shadow-md shadow-[#8B63B5]/30 hover:scale-105 active:scale-95 transition-all cursor-pointer"
                 title="Search Stays"
               >
                 <Search className="w-3.5 h-3.5 stroke-[3]" />
@@ -477,10 +477,10 @@ const Navbar = () => {
                 <div
                   onClick={handleNavNearMe}
                   className={`flex items-center gap-3 p-2.5 rounded-2xl cursor-pointer transition-all mb-3 border ${isNavNearMeActive
-                      ? 'bg-[#F4EFFA] border-sky-300 ring-2 ring-sky-400/20 shadow-xs'
+                      ? 'bg-[#F4EFFA] border-[#E4D7F5] ring-2 ring-[#A47FD0]/20 shadow-xs'
                       : isLocatingNav
                         ? 'bg-[#F4EFFA]/70 border-[#E4D7F5] animate-pulse'
-                        : 'bg-gradient-to-r from-sky-50/80 to-teal-50/60 hover:from-sky-100/90 hover:to-teal-100/70 border-sky-100 hover:border-[#E4D7F5] shadow-xs'
+                        : 'bg-gradient-to-r from-[#F4EFFA]/80 to-[#F4EFFA]/60 hover:from-[#F4EFFA]/90 hover:to-[#F4EFFA]/70 border-[#F4EFFA] hover:border-[#E4D7F5] shadow-xs'
                     }`}
                   title={t('use_current_location')}
                 >
@@ -495,7 +495,7 @@ const Navbar = () => {
                     ) : isNavNearMeActive ? (
                       <Check className="w-4 h-4 stroke-[2.5]" />
                     ) : (
-                      <Navigation className="w-4 h-4 stroke-[2.5] fill-sky-100" />
+                      <Navigation className="w-4 h-4 stroke-[2.5] fill-[#F4EFFA]" />
                     )}
                   </div>
                   <div className="flex-grow min-w-0">
@@ -894,9 +894,9 @@ const Navbar = () => {
                         <Link
                           to="/owner/dashboard"
                           onClick={() => setMenuDropdownOpen(false)}
-                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-sky-700 hover:bg-[#F4EFFA] transition-colors cursor-pointer"
+                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-[#764EA0] hover:bg-[#F4EFFA] transition-colors cursor-pointer"
                         >
-                          <Building2 className="w-4 h-4 text-sky-600 shrink-0" />
+                          <Building2 className="w-4 h-4 text-[#8B63B5] shrink-0" />
                           <span>{t('owner_portal')}</span>
                         </Link>
                       )}
@@ -905,9 +905,9 @@ const Navbar = () => {
                         <Link
                           to="/staff/dashboard"
                           onClick={() => setMenuDropdownOpen(false)}
-                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-indigo-700 hover:bg-indigo-50 transition-colors cursor-pointer"
+                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-[#764EA0] hover:bg-[#F4EFFA] transition-colors cursor-pointer"
                         >
-                          <Hotel className="w-4 h-4 text-indigo-600 shrink-0" />
+                          <Hotel className="w-4 h-4 text-[#8B63B5] shrink-0" />
                           <span>{user.department_name ? `${user.department_name} Portal` : t('staff_desk')}</span>
                         </Link>
                       )}
@@ -930,9 +930,9 @@ const Navbar = () => {
                         <Link
                           to="/support-tickets"
                           onClick={() => setMenuDropdownOpen(false)}
-                          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-purple-50 hover:text-purple-600 transition-colors"
+                          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-[#F4EFFA] hover:text-[#8B63B5] transition-colors"
                         >
-                          <Sparkles className="w-4 h-4 text-purple-600 shrink-0" />
+                          <Sparkles className="w-4 h-4 text-[#8B63B5] shrink-0" />
                           <span>{t('help_support')}</span>
                         </Link>
 
@@ -1032,9 +1032,9 @@ const Navbar = () => {
                         <Link
                           to="/support-tickets"
                           onClick={() => setMenuDropdownOpen(false)}
-                          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-purple-50 hover:text-purple-600 transition-colors"
+                          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-[#F4EFFA] hover:text-[#8B63B5] transition-colors"
                         >
-                          <Sparkles className="w-4 h-4 text-purple-600 shrink-0" />
+                          <Sparkles className="w-4 h-4 text-[#8B63B5] shrink-0" />
                           <span>{t('help_support')}</span>
                         </Link>
 
@@ -1086,7 +1086,7 @@ const Navbar = () => {
               <div className={`grid ${user ? 'grid-cols-5' : 'grid-cols-2'} h-14 items-center`}>
                 <Link
                   to="/"
-                  className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] transition-colors ${location.pathname === '/' ? 'text-[#0284C7] font-semibold' : 'text-slate-500 font-medium'}`}
+                  className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] transition-colors ${location.pathname === '/' ? 'text-[#8B63B5] font-semibold' : 'text-slate-500 font-medium'}`}
                 >
                   <Compass className="w-6 h-6" strokeWidth={1.6} />
                   <span>Explore</span>
@@ -1095,21 +1095,21 @@ const Navbar = () => {
                   <>
                     <Link
                       to="/wishlist"
-                      className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] transition-colors ${location.pathname.startsWith('/wishlist') ? 'text-[#0284C7] font-semibold' : 'text-slate-500 font-medium'}`}
+                      className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] transition-colors ${location.pathname.startsWith('/wishlist') ? 'text-[#8B63B5] font-semibold' : 'text-slate-500 font-medium'}`}
                     >
                       <Heart className="w-6 h-6" strokeWidth={1.6} />
                       <span>Wishlist</span>
                     </Link>
                     <Link
                       to="/my-bookings"
-                      className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] transition-colors ${location.pathname.startsWith('/my-bookings') || location.pathname.startsWith('/trips') ? 'text-[#0284C7] font-semibold' : 'text-slate-500 font-medium'}`}
+                      className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] transition-colors ${location.pathname.startsWith('/my-bookings') || location.pathname.startsWith('/trips') ? 'text-[#8B63B5] font-semibold' : 'text-slate-500 font-medium'}`}
                     >
                       <CalendarCheck className="w-6 h-6" strokeWidth={1.6} />
                       <span>My Booking</span>
                     </Link>
                     <Link
                       to="/notifications"
-                      className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] transition-colors ${location.pathname.startsWith('/notifications') ? 'text-[#0284C7] font-semibold' : 'text-slate-500 font-medium'}`}
+                      className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] transition-colors ${location.pathname.startsWith('/notifications') ? 'text-[#8B63B5] font-semibold' : 'text-slate-500 font-medium'}`}
                     >
                       <Bell className="w-6 h-6" strokeWidth={1.6} />
                       <span>Notification</span>
@@ -1118,7 +1118,7 @@ const Navbar = () => {
                 )}
                 <Link
                   to={user ? '/profile' : '/login'}
-                  className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] transition-colors ${location.pathname.startsWith('/profile') ? 'text-[#0284C7] font-semibold' : 'text-slate-500 font-medium'}`}
+                  className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] transition-colors ${location.pathname.startsWith('/profile') ? 'text-[#8B63B5] font-semibold' : 'text-slate-500 font-medium'}`}
                 >
                   <UserRound className="w-6 h-6" strokeWidth={1.6} />
                   <span>Profile</span>
@@ -1224,7 +1224,7 @@ const Navbar = () => {
                     onClick={() => setMenuOpen(false)}
                     className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-50"
                   >
-                    <Building2 className="w-4 h-4 text-sky-600 shrink-0" />
+                    <Building2 className="w-4 h-4 text-[#8B63B5] shrink-0" />
                     <span>{t('owner_portal', 'Hotel Owner Portal')}</span>
                   </Link>
                 )}
@@ -1234,7 +1234,7 @@ const Navbar = () => {
                     onClick={() => setMenuOpen(false)}
                     className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-50"
                   >
-                    <Building2 className="w-4 h-4 text-indigo-600 shrink-0" />
+                    <Building2 className="w-4 h-4 text-[#8B63B5] shrink-0" />
                     <span>Hotel Staff Desk</span>
                   </Link>
                 )}
@@ -1244,7 +1244,7 @@ const Navbar = () => {
                     onClick={() => setMenuOpen(false)}
                     className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-50"
                   >
-                    <ShieldCheck className="w-4 h-4 text-cyan-600 shrink-0" />
+                    <ShieldCheck className="w-4 h-4 text-[#8B63B5] shrink-0" />
                     <span>{t('admin_portal', 'Admin Portal')}</span>
                   </Link>
                 )}

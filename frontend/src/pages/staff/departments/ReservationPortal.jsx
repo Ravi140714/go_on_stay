@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Department Portal: Reservation & Stays
  * 
  * Strict Department-Specific Workspace for RESERVATION staff.
@@ -108,15 +108,15 @@ export const ReservationPortal = () => {
       onSelectTab={handleSelectTab}
     >
       {/* Top Department Identity Banner */}
-      <div className="bg-gradient-to-r from-sky-900 via-slate-900 to-sky-950 border border-sky-800/40 rounded-2xl p-5 text-white shadow-lg flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <div className="bg-gradient-to-r from-[#764EA0] via-slate-900 to-sky-950 border border-[#764EA0]/40 rounded-2xl p-5 text-white shadow-lg flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="flex items-start gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-sky-500/20 text-sky-400 border border-sky-400/30 flex items-center justify-center shrink-0">
+          <div className="w-11 h-11 rounded-xl bg-[#8B63B5]/20 text-[#A47FD0] border border-[#A47FD0]/30 flex items-center justify-center shrink-0">
             <CalendarCheck className="w-6 h-6" />
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-lg font-black text-white">Reservation & Stays Workspace</h1>
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-sky-500/20 text-sky-300 border border-sky-400/30">
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#8B63B5]/20 text-[#E4D7F5] border border-[#A47FD0]/30">
                 Department Portal
               </span>
             </div>
@@ -155,11 +155,11 @@ export const ReservationPortal = () => {
         </div>
 
         <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs">
-          <div className="text-xs font-bold text-sky-600 uppercase tracking-wider">Check-ins Today</div>
-          <div className="text-2xl sm:text-3xl font-black text-sky-700 mt-1">
+          <div className="text-xs font-bold text-[#8B63B5] uppercase tracking-wider">Check-ins Today</div>
+          <div className="text-2xl sm:text-3xl font-black text-[#764EA0] mt-1">
             {metrics?.upcoming_checkins_today ?? 0}
           </div>
-          <p className="text-[11px] text-sky-600 font-semibold mt-1">Scheduled guest arrivals</p>
+          <p className="text-[11px] text-[#8B63B5] font-semibold mt-1">Scheduled guest arrivals</p>
         </div>
 
         <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs">
@@ -180,7 +180,7 @@ export const ReservationPortal = () => {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search by Booking ID, Guest Name..."
-            className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-sky-600 focus:bg-white transition-all select-text"
+            className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-[#8B63B5] focus:bg-white transition-all select-text"
           />
         </div>
 
@@ -188,7 +188,7 @@ export const ReservationPortal = () => {
           <select
             value={statusFilter}
             onChange={(e) => { setStatusFilter(e.target.value); setCurrentPage(1); }}
-            className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-sky-600 cursor-pointer"
+            className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-[#8B63B5] cursor-pointer"
           >
             <option value="ALL">All Booking Statuses</option>
             <option value="CONFIRMED">Confirmed</option>
@@ -219,7 +219,7 @@ export const ReservationPortal = () => {
               {loading ? (
                 <tr>
                   <td colSpan="7" className="py-12 text-center text-slate-500">
-                    <div className="w-8 h-8 border-4 border-sky-600 border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
+                    <div className="w-8 h-8 border-4 border-[#8B63B5] border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
                     Loading reservation records...
                   </td>
                 </tr>

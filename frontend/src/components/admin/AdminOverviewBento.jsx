@@ -227,20 +227,20 @@ const AdminOverviewBento = ({
           <div className="bg-white rounded-2xl p-4 md:p-6 border border-slate-100 shadow-xs flex flex-row md:flex-col items-center md:justify-center gap-4 md:gap-0 text-left md:text-center">
             <div className="relative w-16 h-16 md:w-24 md:h-24 flex items-center justify-center shrink-0">
               <svg className="w-16 h-16 md:w-24 md:h-24 -rotate-90" viewBox="0 0 88 88">
-                <circle cx="44" cy="44" r="36" fill="none" stroke="#F1EEF7" strokeWidth="8" />
+                <circle cx="44" cy="44" r="36" fill="none" stroke="#E0F2FE" strokeWidth="8" />
                 <circle
                   cx="44"
                   cy="44"
                   r="36"
                   fill="none"
-                  stroke="#8B63B5"
+                  stroke="#0284C7"
                   strokeWidth="8"
                   strokeLinecap="round"
                   strokeDasharray={ringCircumference}
                   strokeDashoffset={ringCircumference * (1 - approvedRatio / 100)}
                 />
               </svg>
-              <span className="absolute text-xs md:text-sm font-extrabold text-[#8B63B5]">{approvedRatio}%</span>
+              <span className="absolute text-xs md:text-sm font-extrabold text-[#0284C7]">{approvedRatio}%</span>
             </div>
             <div>
               <div className="text-2xl md:text-3xl font-extrabold text-slate-900 md:mt-3">{approvedHotelsCount}</div>
@@ -268,7 +268,7 @@ const AdminOverviewBento = ({
               </div>
               <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#8B63B5] to-[#C8B6E2]"
+                  className="h-full rounded-full bg-gradient-to-r from-[#0284C7] to-[#C8B6E2]"
                   style={{ width: `${Math.max(6, Math.round((statusStats.completed / statusStats.total) * 100))}%` }}
                 />
               </div>
@@ -288,7 +288,7 @@ const AdminOverviewBento = ({
               </div>
               <div>
                 <div className="flex items-center justify-center gap-1 text-[11px] text-slate-400 font-semibold">
-                  <span className="w-2 h-2 rounded-full bg-[#8B63B5]" /> Done
+                  <span className="w-2 h-2 rounded-full bg-[#0284C7]" /> Done
                 </div>
                 <div className="text-sm font-extrabold text-slate-900 mt-0.5">{statusStats.completed}</div>
               </div>
@@ -329,8 +329,8 @@ const AdminOverviewBento = ({
             <svg viewBox={`0 0 ${chartGeom.width} ${chartGeom.height}`} className="w-full h-52 overflow-visible">
               <defs>
                 <linearGradient id="adminPurpleGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#8B63B5" stopOpacity="0.28" />
-                  <stop offset="100%" stopColor="#8B63B5" stopOpacity="0.0" />
+                  <stop offset="0%" stopColor="#0284C7" stopOpacity="0.28" />
+                  <stop offset="100%" stopColor="#0284C7" stopOpacity="0.0" />
                 </linearGradient>
                 <linearGradient id="adminAmberGrad" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="#F5A623" stopOpacity="0.22" />
@@ -357,7 +357,7 @@ const AdminOverviewBento = ({
               {chartGeom.totalArea && <path d={chartGeom.totalArea} fill="url(#adminPurpleGrad)" />}
               {chartGeom.confArea && <path d={chartGeom.confArea} fill="url(#adminAmberGrad)" />}
               {chartGeom.totalLine && (
-                <path d={chartGeom.totalLine} fill="none" stroke="#8B63B5" strokeWidth="3" strokeLinecap="round" />
+                <path d={chartGeom.totalLine} fill="none" stroke="#0284C7" strokeWidth="3" strokeLinecap="round" />
               )}
               {chartGeom.confLine && (
                 <path d={chartGeom.confLine} fill="none" stroke="#F5A623" strokeWidth="2.5" strokeLinecap="round" />
@@ -369,7 +369,7 @@ const AdminOverviewBento = ({
                     cx={pt.x}
                     cy={pt.y}
                     r={hoveredIdx === i ? 6 : 4}
-                    fill="#8B63B5"
+                    fill="#0284C7"
                     stroke="#FFFFFF"
                     strokeWidth="2"
                     className="pointer-events-none"
@@ -399,7 +399,7 @@ const AdminOverviewBento = ({
             {hoveredIdx !== null && chartGeom.totalPts[hoveredIdx] && (
               <div className="absolute top-1 left-4 z-20 pointer-events-none inline-flex items-center gap-3 px-3.5 py-2 rounded-xl bg-white border border-slate-100 shadow-md text-xs">
                 <span className="font-bold text-slate-800">{chartGeom.totalPts[hoveredIdx].full}</span>
-                <span className="text-[#8B63B5] font-extrabold">
+                <span className="text-[#0284C7] font-extrabold">
                   {chartGeom.totalPts[hoveredIdx].val} Bookings
                 </span>
                 <span className="text-amber-600 font-bold">
@@ -446,7 +446,7 @@ const AdminOverviewBento = ({
                   onClick={() => cell.hasBooking && onSelectTab?.('BOOKINGS')}
                   className={`w-8 h-8 mx-auto rounded-full flex items-center justify-center shrink-0 text-xs font-semibold ${
                     cell.hasBooking
-                      ? 'bg-[#8B63B5] text-white font-bold shadow-xs cursor-pointer hover:brightness-95'
+                      ? 'bg-[#0284C7] text-white font-bold shadow-xs cursor-pointer hover:brightness-95'
                       : 'text-slate-700 hover:bg-slate-50'
                   }`}
                 >
@@ -464,7 +464,7 @@ const AdminOverviewBento = ({
               <button
                 type="button"
                 onClick={() => onSelectTab?.('BOOKINGS')}
-                className="text-[11px] font-bold text-[#8B63B5] hover:underline cursor-pointer"
+                className="text-[11px] font-bold text-[#0284C7] hover:underline cursor-pointer"
               >
                 More
               </button>
@@ -476,7 +476,7 @@ const AdminOverviewBento = ({
                 <div
                   key={b.id}
                   onClick={() => onSelectTab?.('BOOKINGS')}
-                  className="flex items-center justify-between p-2.5 rounded-xl bg-[#F8F9FB] hover:bg-[#F4EFFA] transition-colors cursor-pointer text-xs"
+                  className="flex items-center justify-between p-2.5 rounded-xl bg-[#F8F9FB] hover:bg-[#E0F2FE] transition-colors cursor-pointer text-xs"
                 >
                   <div className="min-w-0">
                     <div className="font-bold text-slate-800 truncate">
@@ -486,7 +486,7 @@ const AdminOverviewBento = ({
                       {b.hotel_name || 'Hotel Stay'}
                     </div>
                   </div>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-[#8B63B5] border border-[#E6DCF2]">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-[#0284C7] border border-[#BAE6FD]">
                     ₹{Number(b.total_amount || b.total_price || 0).toLocaleString('en-IN')}
                   </span>
                 </div>
@@ -504,13 +504,13 @@ const AdminOverviewBento = ({
             <div className="flex items-center gap-2.5 md:gap-4">
               <div className="relative w-12 h-12 md:w-20 md:h-20 flex items-center justify-center shrink-0">
                 <svg className="w-12 h-12 md:w-20 md:h-20 -rotate-90" viewBox="0 0 88 88">
-                  <circle cx="44" cy="44" r="36" fill="none" stroke="#F1EEF7" strokeWidth="9" />
+                  <circle cx="44" cy="44" r="36" fill="none" stroke="#E0F2FE" strokeWidth="9" />
                   <circle
                     cx="44"
                     cy="44"
                     r="36"
                     fill="none"
-                    stroke="#8B63B5"
+                    stroke="#0284C7"
                     strokeWidth="9"
                     strokeLinecap="round"
                     strokeDasharray={ringCircumference}
@@ -555,7 +555,7 @@ const AdminOverviewBento = ({
               <button
                 type="button"
                 onClick={() => onSelectTab?.('HOTELS')}
-                className="text-xs font-bold text-[#8B63B5] hover:underline cursor-pointer"
+                className="text-xs font-bold text-[#0284C7] hover:underline cursor-pointer"
               >
                 View All
               </button>
@@ -573,7 +573,7 @@ const AdminOverviewBento = ({
                     className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#F8F9FB] border border-slate-100"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-full bg-[#EFE7F8] text-[#8B63B5] font-extrabold text-xs flex items-center justify-center shrink-0">
+                      <div className="w-10 h-10 rounded-full bg-[#EFE7F8] text-[#0284C7] font-extrabold text-xs flex items-center justify-center shrink-0">
                         {(h.name || 'H').slice(0, 2).toUpperCase()}
                       </div>
                       <div className="min-w-0">

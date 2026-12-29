@@ -145,6 +145,10 @@ const OwnerDashboard = () => {
   const [reservationFromDate, setReservationFromDate] = useState('');
   const [reservationToDate, setReservationToDate] = useState('');
   const [downloadingReservationPdf, setDownloadingReservationPdf] = useState(false);
+  const [occupancyDate, setOccupancyDate] = useState(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  });
 
   // Pagination States (Strict 10 items per page)
   const [bookingPage, setBookingPage] = useState(1);
@@ -566,9 +570,10 @@ const OwnerDashboard = () => {
 
     setLoading(true);
     try {
-      const [hotelsRes, bookingsRes] = await Promise.allSettled([
+      const [hotelsRes, bookingsRes, reviewsRes] = await Promise.allSettled([
         ownerDashboardService.getOwnerHotels(),
-        ownerBookingService.getAllOwnerBookings()
+        ownerBookingService.getAllOwnerBookings(),
+        ownerDashboardService.getOwnerReviews({ page: 1, page_size: 100 })
       ]);
       if (hotelsRes.status === 'fulfilled') {
         const rawHotels = hotelsRes.value?.results || hotelsRes.value || [];
@@ -589,6 +594,13 @@ const OwnerDashboard = () => {
         loadedTabsRef.current.add('BOOKED_ROOMS');
       } else {
         showToast(getApiErrorMessage(bookingsRes.reason, 'Failed to load bookings.'), 'error');
+      }
+      if (reviewsRes.status === 'fulfilled') {
+        const revPayload = reviewsRes.value;
+        const revList = revPayload?.results || (Array.isArray(revPayload) ? revPayload : []);
+        setReviews(revList);
+        setReviewsTotalCount(revPayload?.count ?? revList.length);
+        loadedTabsRef.current.add('REVIEWS');
       }
     } catch (err) {
       console.error('Failed to load owner data:', err);
@@ -1184,7 +1196,14 @@ const OwnerDashboard = () => {
     }
   };
 
-  const totalRooms = hotels.reduce((acc, h) => acc + (h.rooms?.length || 0), 0);
+  const totalRooms = hotels.reduce((acc, h) => {
+    const roomList = Array.isArray(h.rooms) ? h.rooms : [];
+    const hotelUnitSum = roomList.reduce((sum, r) => {
+      const units = Number(r.total_rooms) || (Array.isArray(r.all_room_numbers) ? r.all_room_numbers.length : 1);
+      return sum + units;
+    }, 0);
+    return acc + (hotelUnitSum > 0 ? hotelUnitSum : (Number(h.total_rooms) || 0));
+  }, 0);
 
   const getOwnerApproval = (bookingOrId) => {
     if (!bookingOrId) return null;
@@ -1699,7 +1718,7 @@ const OwnerDashboard = () => {
                       type="button"
                       onClick={() => handleDownloadStatementPdf()}
                       disabled={downloadingStatement}
-                      className="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#8E65B8] to-[#A47FD0] hover:brightness-105 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm shadow-[#8E65B8]/25 transition-all cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                      className="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#8B63B5] to-[#A47FD0] hover:brightness-105 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm shadow-[#8B63B5]/25 transition-all cursor-pointer disabled:opacity-50 whitespace-nowrap"
                       title="Download Official Settlement Statement PDF"
                     >
                       <Download className="w-3.5 h-3.5 text-white" />
@@ -1753,7 +1772,7 @@ const OwnerDashboard = () => {
                   <Link
                     to="/owner/hotels/new"
                     style={{ color: '#ffffff' }}
-                    className="bg-[#8B63B5] hover:bg-[#764EA0] text-white !text-white font-black text-[11px] sm:text-xs py-2 sm:py-2.5 px-3 sm:px-4.5 rounded-full shadow-md shadow-[#8E65B8]/25 inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-all whitespace-nowrap shrink-0 leading-none"
+                    className="bg-[#8B63B5] hover:bg-[#764EA0] text-white !text-white font-black text-[11px] sm:text-xs py-2 sm:py-2.5 px-3 sm:px-4.5 rounded-full shadow-md shadow-[#8B63B5]/25 inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-all whitespace-nowrap shrink-0 leading-none"
                   >
                     <Plus className="w-4 h-4 stroke-[3] text-white shrink-0" />
                     <span className="text-white !text-white font-black" style={{ color: '#ffffff' }}>Add New Hotel</span>
@@ -1764,18 +1783,18 @@ const OwnerDashboard = () => {
                     type="button"
                     onClick={() => setTaskCreateTrigger(prev => prev + 1)}
                     style={{ color: '#ffffff' }}
-                    className="bg-[#8B63B5] hover:bg-[#764EA0] text-white !text-white font-black text-xs py-2.5 px-4.5 rounded-full shadow-md shadow-[#8E65B8]/25 inline-flex items-center justify-center gap-1.5 transition-all whitespace-nowrap shrink-0 leading-none cursor-pointer"
+                    className="bg-[#8B63B5] hover:bg-[#764EA0] text-white !text-white font-black text-xs py-2.5 px-4.5 rounded-full shadow-md shadow-[#8B63B5]/25 inline-flex items-center justify-center gap-1.5 transition-all whitespace-nowrap shrink-0 leading-none cursor-pointer"
                   >
                     <Plus className="w-4 h-4 stroke-[3] text-white shrink-0" />
                     <span className="text-white !text-white font-black" style={{ color: '#ffffff' }}>Add Task</span>
                   </button>
                 )}
-                {(activeTab === 'SETTINGS' || activeTab === 'SETTING_PROFILE' || activeTab === 'SETTING_NOTIFICATIONS') && (
+                {(activeTab === 'SETTINGS' || activeTab === 'SETTING_PROFILE') && (
                   <button
                     type="submit"
                     form="owner-settings-form"
                     disabled={savingSettings}
-                    className="bg-gradient-to-r from-[#8E65B8] to-[#A47FD0] hover:brightness-105 text-white font-bold text-xs py-2.5 px-5 rounded-full shadow-md shadow-[#8E65B8]/25 inline-flex items-center justify-center gap-1.5 transition-all whitespace-nowrap shrink-0 leading-none cursor-pointer disabled:opacity-60"
+                    className="bg-gradient-to-r from-[#8B63B5] to-[#A47FD0] hover:brightness-105 text-white font-bold text-xs py-2.5 px-5 rounded-full shadow-md shadow-[#8B63B5]/25 inline-flex items-center justify-center gap-1.5 transition-all whitespace-nowrap shrink-0 leading-none cursor-pointer disabled:opacity-60"
                   >
                     {savingSettings ? (
                       <>
@@ -1853,7 +1872,7 @@ const OwnerDashboard = () => {
                 <Link
                   to="/owner/hotels/new"
                   style={{ color: '#ffffff' }}
-                  className="bg-[#8B63B5] hover:bg-[#764EA0] text-white !text-white font-black text-xs py-2.5 px-6 rounded-full shadow-md shadow-[#8E65B8]/25 inline-flex items-center justify-center gap-1.5 transition-all whitespace-nowrap leading-none"
+                  className="bg-[#8B63B5] hover:bg-[#764EA0] text-white !text-white font-black text-xs py-2.5 px-6 rounded-full shadow-md shadow-[#8B63B5]/25 inline-flex items-center justify-center gap-1.5 transition-all whitespace-nowrap leading-none"
                 >
                   <Plus className="w-4 h-4 stroke-[3] text-white shrink-0" />
                   <span className="text-white !text-white font-black" style={{ color: '#ffffff' }}>Add Your First Hotel</span>
@@ -1914,7 +1933,7 @@ const OwnerDashboard = () => {
                       <div className="p-2.5 sm:p-4 bg-slate-50 border-t border-slate-100 grid grid-cols-2 sm:grid-cols-3 gap-1.5 sm:gap-2">
                         <Link
                           to={`/owner/hotels/${hotel.id}/rooms`}
-                          className="bg-gradient-to-r from-[#8E65B8] to-[#A47FD0] hover:brightness-105 text-white font-bold rounded-full shadow-sm shadow-[#8E65B8]/25 py-2.5 px-2 text-[11px] font-extrabold inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 leading-none"
+                          className="bg-gradient-to-r from-[#8B63B5] to-[#A47FD0] hover:brightness-105 text-white font-bold rounded-full shadow-sm shadow-[#8B63B5]/25 py-2.5 px-2 text-[11px] font-extrabold inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 leading-none"
                         >
                           <BedDouble className="w-3.5 h-3.5 shrink-0" />
                           Rooms
@@ -1980,7 +1999,7 @@ const OwnerDashboard = () => {
                 >
                   <Menu className="w-4 h-4" />
                 </button>
-                <div className="w-12 h-12 rounded-2xl bg-[#F4EFFA] border border-sky-100 flex items-center justify-center text-[#8B63B5] shrink-0">
+                <div className="w-12 h-12 rounded-2xl bg-[#F4EFFA] border border-[#F4EFFA] flex items-center justify-center text-[#8B63B5] shrink-0">
                   <Crown className="w-6 h-6" />
                 </div>
                 <div>
@@ -2012,7 +2031,7 @@ const OwnerDashboard = () => {
             </div>
 
             {/* 1. CURRENT ACTIVE PLAN CARD */}
-            <div className="card-white p-6 sm:p-8 rounded-2xl border-2 border-sky-500/30 bg-gradient-to-br from-white via-white to-sky-50/30 shadow-sm relative overflow-hidden">
+            <div className="card-white p-6 sm:p-8 rounded-2xl border-2 border-[#8B63B5]/30 bg-gradient-to-br from-white via-white to-[#F4EFFA]/30 shadow-sm relative overflow-hidden">
               <div className="absolute top-0 right-0 w-32 h-32 bg-[#8B63B5]/5 rounded-bl-full pointer-events-none" />
 
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-100">
@@ -2046,7 +2065,13 @@ const OwnerDashboard = () => {
                   <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Billing Rate</span>
                   <div className="flex items-baseline md:justify-end gap-1">
                     <span className="text-3xl font-black text-slate-900 font-mono">
-                      ₹{Number(subscriptionData?.currentPlan?.price || 25000).toLocaleString('en-IN')}
+                      ₹{Number((() => {
+                        const planName = String(subscriptionData?.currentPlan?.name || '').toLowerCase();
+                        if (planName.includes('platinum')) return 40000;
+                        if (planName.includes('gold')) return 25000;
+                        if (planName.includes('silver')) return 15000;
+                        return subscriptionData?.currentPlan?.price || 25000;
+                      })()).toLocaleString('en-IN')}
                     </span>
                     <span className="text-xs font-bold text-slate-500">/ year</span>
                   </div>
@@ -2060,7 +2085,7 @@ const OwnerDashboard = () => {
 
               {/* Current Plan Key Details Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 py-6 border-b border-slate-100">
-                <div className="p-3.5 bg-[#F4EFFA]/60 rounded-xl border border-sky-100">
+                <div className="p-3.5 bg-[#F4EFFA]/60 rounded-xl border border-[#F4EFFA]">
                   <span className="text-[10px] font-bold text-[#764EA0] uppercase tracking-wider block mb-1">Active Plan Name</span>
                   <p className="text-xs font-black text-[#8B63B5] flex items-center gap-1.5 truncate">
                     <Crown className="w-3.5 h-3.5 text-[#8B63B5] shrink-0" />
@@ -2460,7 +2485,9 @@ const OwnerDashboard = () => {
                     <p className="text-xl font-extrabold text-slate-900">₹{parseFloat(settlementData.summary?.total_gross ?? grossRevenue).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</p>
                   </div>
                   <div className="p-4 rounded-2xl bg-[#FAD6A5] space-y-1">
-                    <p className="text-slate-800 font-bold uppercase tracking-wider text-[10px]">Commission (10%)</p>
+                    <p className="text-slate-800 font-bold uppercase tracking-wider text-[10px]">
+                      Commission{(settlementData.summary?.commission_rate ?? settlementData.summary?.platform_fee_percent) != null ? ` (${Number(settlementData.summary?.commission_rate ?? settlementData.summary?.platform_fee_percent)}%)` : ''}
+                    </p>
                     <p className="text-xl font-extrabold text-slate-900">- ₹{parseFloat(settlementData.summary?.total_platform_commission ?? platformFee).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</p>
                   </div>
                   <div className="p-4 rounded-2xl bg-[#DBEAFE] space-y-1">
@@ -2559,7 +2586,7 @@ const OwnerDashboard = () => {
                         type="button"
                         onClick={() => setSettlementFilter('ALL')}
                         className={`px-3.5 py-1.5 rounded-full text-xs font-black transition-all shrink-0 cursor-pointer ${settlementFilter === 'ALL'
-                          ? 'bg-[#8B63B5] text-white shadow-md shadow-[#8E65B8]/25'
+                          ? 'bg-[#8B63B5] text-white shadow-md shadow-[#8B63B5]/25'
                           : 'bg-white border border-[#E2E8F0] text-[#475569] hover:text-[#0F172A] hover:bg-slate-50'
                           }`}
                       >
@@ -2569,7 +2596,7 @@ const OwnerDashboard = () => {
                         type="button"
                         onClick={() => setSettlementFilter('ON_HOLD')}
                         className={`px-3.5 py-1.5 rounded-full text-xs font-black transition-all shrink-0 cursor-pointer ${settlementFilter === 'ON_HOLD'
-                          ? 'bg-[#8B63B5] text-white shadow-md shadow-[#8E65B8]/25'
+                          ? 'bg-[#8B63B5] text-white shadow-md shadow-[#8B63B5]/25'
                           : 'bg-white border border-[#E2E8F0] text-[#475569] hover:text-[#0F172A] hover:bg-slate-50'
                           }`}
                       >
@@ -2579,7 +2606,7 @@ const OwnerDashboard = () => {
                         type="button"
                         onClick={() => setSettlementFilter('ELIGIBLE')}
                         className={`px-3.5 py-1.5 rounded-full text-xs font-black transition-all shrink-0 cursor-pointer ${settlementFilter === 'ELIGIBLE'
-                          ? 'bg-[#8B63B5] text-white shadow-md shadow-[#8E65B8]/25'
+                          ? 'bg-[#8B63B5] text-white shadow-md shadow-[#8B63B5]/25'
                           : 'bg-white border border-[#E2E8F0] text-[#475569] hover:text-[#0F172A] hover:bg-slate-50'
                           }`}
                       >
@@ -2589,7 +2616,7 @@ const OwnerDashboard = () => {
                         type="button"
                         onClick={() => setSettlementFilter('DISPUTED')}
                         className={`px-3.5 py-1.5 rounded-full text-xs font-black transition-all shrink-0 cursor-pointer ${settlementFilter === 'DISPUTED'
-                          ? 'bg-[#8B63B5] text-white shadow-md shadow-[#8E65B8]/25'
+                          ? 'bg-[#8B63B5] text-white shadow-md shadow-[#8B63B5]/25'
                           : 'bg-white border border-[#E2E8F0] text-[#475569] hover:text-[#0F172A] hover:bg-slate-50'
                           }`}
                       >
@@ -2599,7 +2626,7 @@ const OwnerDashboard = () => {
                         type="button"
                         onClick={() => setSettlementFilter('PAID')}
                         className={`px-3.5 py-1.5 rounded-full text-xs font-black transition-all shrink-0 cursor-pointer ${settlementFilter === 'PAID'
-                          ? 'bg-[#8B63B5] text-white shadow-md shadow-[#8E65B8]/25'
+                          ? 'bg-[#8B63B5] text-white shadow-md shadow-[#8B63B5]/25'
                           : 'bg-white border border-[#E2E8F0] text-[#475569] hover:text-[#0F172A] hover:bg-slate-50'
                           }`}
                       >
@@ -2653,7 +2680,8 @@ const OwnerDashboard = () => {
                         <th className="p-4">Guest Details</th>
                         <th className="p-4 whitespace-nowrap">Stay Period</th>
                         <th className="p-4">Gross Collected</th>
-                        <th className="p-4">Platform Fee (10%)</th>
+                        <th className="p-4">Platform Fee</th>
+                        <th className="p-4">GST</th>
                         <th className="p-4">Net Host Payable</th>
                         <th className="p-4">7-Day Escrow Status</th>
                         <th className="p-4 text-right">Statement</th>
@@ -2662,7 +2690,7 @@ const OwnerDashboard = () => {
                     <tbody className="divide-y divide-slate-100 font-medium text-slate-800">
                       {filteredItems.length === 0 ? (
                         <tr>
-                          <td colSpan="9" className="p-12 text-center text-slate-500 font-bold">
+                          <td colSpan="10" className="p-12 text-center text-slate-500 font-bold">
                             <Wallet className="w-10 h-10 text-slate-300 mx-auto mb-2" />
                             <p className="text-sm font-black text-slate-700">No Settlement Records Found</p>
                             <p className="text-xs text-slate-400 max-w-sm mx-auto mt-0.5">
@@ -2706,6 +2734,19 @@ const OwnerDashboard = () => {
                               </td>
                               <td className="p-4 text-amber-700 font-bold whitespace-nowrap">
                                 -₹{parseFloat(earning.platform_fee || 0).toFixed(2)}
+                              </td>
+                              <td className="p-4 text-amber-700 font-bold whitespace-nowrap font-mono">
+                                {(() => {
+                                  const isCancelledRow = earning.status === 'REVERSED' || earning.booking_status === 'CANCELLED' || earning.status === 'CANCELLED' || earning.status === 'REFUNDED';
+                                  if (isCancelledRow) return '₹0.00';
+                                  const explicitGst = parseFloat(earning.gst_amount ?? earning.gst_deducted ?? earning.commission_gst ?? earning.tax_amount ?? earning.gst ?? 0);
+                                  const grossVal = parseFloat(earning.gross_amount || 0);
+                                  const feeVal = parseFloat(earning.platform_fee || 0);
+                                  const netVal = parseFloat(earning.net_amount || 0);
+                                  const derivedGst = grossVal > 0 && netVal > 0 ? Math.round((grossVal - feeVal - netVal) * 100) / 100 : 0;
+                                  const gstVal = explicitGst > 0 ? explicitGst : (derivedGst > 0.01 ? derivedGst : 0);
+                                  return gstVal > 0 ? `-₹${gstVal.toFixed(2)}` : '₹0.00';
+                                })()}
                               </td>
                               <td className="p-4 text-sm font-mono whitespace-nowrap">
                                 {earning.status === 'REVERSED' || earning.booking_status === 'CANCELLED' || earning.status === 'CANCELLED' || earning.status === 'REFUNDED' ? (
@@ -2947,7 +2988,7 @@ const OwnerDashboard = () => {
                     ₹{netEarnings.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
                   </h3>
                   <div className="flex items-center gap-1.5 mt-2 text-xs font-bold text-slate-500">
-                    <span>After 10% platform fee</span>
+                    <span>After platform fee</span>
                   </div>
                 </div>
               </div>
@@ -3188,7 +3229,7 @@ const OwnerDashboard = () => {
                             e.stopPropagation();
                             handleViewHotelBookings(h);
                           }}
-                          className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#8E65B8] to-[#A47FD0] hover:brightness-105 text-white text-[11px] font-black transition-all flex items-center gap-1.5 shadow-xs cursor-pointer shrink-0"
+                          className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#8B63B5] to-[#A47FD0] hover:brightness-105 text-white text-[11px] font-black transition-all flex items-center gap-1.5 shadow-xs cursor-pointer shrink-0"
                           title={`View guest bookings for ${h.name}`}
                         >
                           <Eye className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -3571,12 +3612,24 @@ const OwnerDashboard = () => {
                 <h2 className="text-xl font-black text-slate-900">Room Unit Reserved Status Matrix</h2>
                 <p className="text-xs text-slate-500 font-semibold">🔴 BOOKED / RESERVED  🟢 AVAILABLE</p>
               </div>
+              <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-1.5 shadow-2xs">
+                <span className="text-[11px] font-bold text-slate-500">Date:</span>
+                <input
+                  type="date"
+                  value={occupancyDate}
+                  onChange={(e) => setOccupancyDate(e.target.value)}
+                  className="text-xs font-bold text-slate-800 bg-transparent focus:outline-none cursor-pointer"
+                />
+              </div>
             </div>
 
             <div className="space-y-6">
               {hotels.map((hotel) => {
                 const hotelBookings = bookings.filter(
-                  (b) => b.hotel === hotel.id || b.hotel_details?.id === hotel.id
+                  (b) =>
+                    Number(b.hotel) === Number(hotel.id) ||
+                    Number(b.hotel_details?.id) === Number(hotel.id) ||
+                    Number(b.room_details?.hotel) === Number(hotel.id)
                 );
 
                 return (
@@ -3588,7 +3641,7 @@ const OwnerDashboard = () => {
                       </div>
                       <Link
                         to={`/owner/hotels/${hotel.id}/rooms`}
-                        className="bg-gradient-to-r from-[#8E65B8] to-[#A47FD0] hover:brightness-105 text-white font-bold rounded-full shadow-sm shadow-[#8E65B8]/25 py-1.5 px-3 text-xs font-bold"
+                        className="bg-gradient-to-r from-[#8B63B5] to-[#A47FD0] hover:brightness-105 text-white font-bold rounded-full shadow-sm shadow-[#8B63B5]/25 py-1.5 px-3 text-xs font-bold"
                       >
                         Manage Rooms
                       </Link>
@@ -3597,22 +3650,34 @@ const OwnerDashboard = () => {
                     <div className="space-y-4">
                       {hotel.rooms && hotel.rooms.length > 0 ? (
                         hotel.rooms.map((room) => {
-                          const activeStatuses = ['CONFIRMED', 'CHECKED_IN', 'PENDING_PAYMENT'];
-                          const today = new Date();
-                          today.setHours(0, 0, 0, 0);
+                          const activeStatuses = ['CONFIRMED', 'CHECKED_IN', 'PENDING_PAYMENT', 'PAID'];
+                          const excludedStatuses = ['CANCELLED', 'REJECTED', 'EXPIRED', 'CHECKED_OUT', 'COMPLETED', 'NO_SHOW', 'REFUNDED'];
+                          const targetDate = occupancyDate || new Date().toISOString().slice(0, 10);
+                          const nowMs = Date.now();
 
                           const roomBookings = hotelBookings.filter((b) => {
-                            if (b.room !== room.id && b.room_details?.id !== room.id) return false;
-                            const bStatus = (b.booking_status || b.status || '').toUpperCase();
-                            if (!activeStatuses.includes(bStatus)) return false;
-                            if (['CANCELLED', 'CHECKED_OUT', 'COMPLETED', 'NO_SHOW', 'REFUNDED'].includes(bStatus)) return false;
+                            const matchesRoom =
+                              Number(b.room) === Number(room.id) ||
+                              Number(b.room_details?.id) === Number(room.id);
+                            if (!matchesRoom) return false;
 
-                            // If check_out is in the past (before today), the guest has already departed and the room is free!
-                            if (b.check_out) {
-                              const checkOut = new Date(b.check_out);
-                              checkOut.setHours(0, 0, 0, 0);
-                              if (checkOut < today) return false;
+                            const bStatus = (b.booking_status || b.status || '').toUpperCase();
+                            if (!activeStatuses.includes(bStatus) || excludedStatuses.includes(bStatus)) return false;
+
+                            // Skip expired unpaid 5-minute holds
+                            if (bStatus === 'PENDING_PAYMENT' && b.hold_expires_at) {
+                              const expMs = new Date(b.hold_expires_at).getTime();
+                              if (!isNaN(expMs) && expMs <= nowMs) return false;
                             }
+
+                            // Check date overlap: check_in <= targetDate < check_out (or == if same day)
+                            const cIn = String(b.check_in || '').slice(0, 10);
+                            const cOut = String(b.check_out || '').slice(0, 10);
+                            if (cIn && cOut) {
+                              if (cIn === cOut) return targetDate === cIn;
+                              return cIn <= targetDate && targetDate < cOut;
+                            }
+                            if (cIn) return targetDate === cIn;
                             return true;
                           });
 
@@ -3625,8 +3690,73 @@ const OwnerDashboard = () => {
                                 ? room.room_numbers.split(',').map((s) => s.trim()).filter(Boolean)
                                 : Array.from({ length: Number(room.total_rooms) || 0 }, (_, i) => String(101 + i));
                           const roomNums = parsedRoomNumbers;
-                          const totalRoomsCount = room.total_rooms ?? roomNums.length;
-                          const availableRoomsCount = room.available_count ?? Math.max(0, roomNums.length - roomBookings.length);
+
+                          const extractUnitTokens = (b) => {
+                            const tokens = new Set();
+                            const addRaw = (val) => {
+                              if (val == null) return;
+                              if (Array.isArray(val)) {
+                                val.forEach(addRaw);
+                                return;
+                              }
+                              if (typeof val === 'object') {
+                                if (val.room_number != null) addRaw(val.room_number);
+                                if (val.unit_number != null) addRaw(val.unit_number);
+                                if (val.id != null) tokens.add(`id:${val.id}`);
+                                return;
+                              }
+                              String(val)
+                                .split(/[,\s/]+/)
+                                .map((s) => s.trim().toLowerCase())
+                                .filter(Boolean)
+                                .forEach((tok) => {
+                                  tokens.add(tok);
+                                  const stripped = tok.replace(/^room[-_]?/, '');
+                                  if (stripped) tokens.add(stripped);
+                                });
+                            };
+                            addRaw(b.room_number);
+                            addRaw(b.assigned_room_number);
+                            addRaw(b.room_unit_number);
+                            addRaw(b.unit_number);
+                            addRaw(b.room_unit);
+                            if (b.room_unit_id != null) tokens.add(`id:${b.room_unit_id}`);
+                            addRaw(b.room_units);
+                            return tokens;
+                          };
+
+                          const unitIdByNumber = new Map();
+                          if (Array.isArray(room.room_units)) {
+                            room.room_units.forEach((u) => {
+                              if (u && u.room_number != null && u.id != null) {
+                                unitIdByNumber.set(String(u.room_number).trim().toLowerCase(), `id:${u.id}`);
+                              }
+                            });
+                          }
+
+                          const doesBookingMatchUnit = (b, numStr) => {
+                            const tokens = extractUnitTokens(b);
+                            const normNum = String(numStr).trim().toLowerCase();
+                            const strippedNum = normNum.replace(/^room\s*/i, '');
+                            if (tokens.has(normNum) || (strippedNum && tokens.has(strippedNum))) return true;
+                            const mappedUnitId = unitIdByNumber.get(normNum) || unitIdByNumber.get(strippedNum);
+                            return mappedUnitId ? tokens.has(mappedUnitId) : false;
+                          };
+
+                          const unitMatchMap = new Map();
+                          roomNums.forEach((numStr) => {
+                            const match = roomBookings
+                              .filter((b) => doesBookingMatchUnit(b, numStr))
+                              .sort((a, b) => new Date(a.check_in) - new Date(b.check_in))[0];
+                            if (match) unitMatchMap.set(numStr, match);
+                          });
+
+                          const unassignedBookingsCount = roomBookings.filter(
+                            (b) => !roomNums.some((numStr) => doesBookingMatchUnit(b, numStr))
+                          ).length;
+                          const occupiedUnitsCount = unitMatchMap.size;
+                          const totalRoomsCount = Number(room.total_rooms) || roomNums.length;
+                          const availableRoomsCount = Math.max(0, totalRoomsCount - occupiedUnitsCount - unassignedBookingsCount);
 
                           return (
                             <div key={room.id} className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-3">
@@ -3637,10 +3767,15 @@ const OwnerDashboard = () => {
                                     {room.room_type} • ₹{room.price_per_night}/night • Total: {totalRoomsCount}
                                   </p>
                                 </div>
-                                <div className="flex items-center gap-3 text-xs font-bold">
+                                <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
                                   <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">
                                     Available: {availableRoomsCount}
                                   </span>
+                                  {unassignedBookingsCount > 0 && (
+                                    <span className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-200">
+                                      {unassignedBookingsCount} Unassigned
+                                    </span>
+                                  )}
                                   <span className="text-slate-600">
                                     {roomBookings.length} Active Reservation(s)
                                   </span>
@@ -3650,10 +3785,7 @@ const OwnerDashboard = () => {
                               {/* Unit Badges Grid */}
                               <div className="grid grid-cols-4 md:grid-cols-6 gap-1.5 sm:gap-3 pt-1">
                                 {roomNums.map((numStr) => {
-                                  // Check if this room number is booked in active bookings (closest check-in first)
-                                  const matchingBooking = roomBookings
-                                    .filter((b) => (b.room_number || '').includes(numStr))
-                                    .sort((a, b) => new Date(a.check_in) - new Date(b.check_in))[0];
+                                  const matchingBooking = unitMatchMap.get(numStr);
 
                                   return (
                                     <div
@@ -3932,7 +4064,7 @@ const OwnerDashboard = () => {
                                 value={responseText}
                                 onChange={(e) => setResponseText(e.target.value)}
                                 placeholder="Thank your guest, address their feedback, or explain improvements made..."
-                                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-medium outline-none focus:border-sky-500 transition-all resize-none"
+                                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-medium outline-none focus:border-[#8B63B5] transition-all resize-none"
                               />
                               <div className="flex items-center justify-end gap-2">
                                 <button
@@ -3949,7 +4081,7 @@ const OwnerDashboard = () => {
                                   type="button"
                                   disabled={submittingResponse || !responseText.trim()}
                                   onClick={() => handleSendResponse(rev.id)}
-                                  className="px-4 py-1.5 rounded-lg bg-gradient-to-r from-[#8E65B8] to-[#A47FD0] hover:brightness-105 text-white font-bold text-xs shadow-xs disabled:opacity-50 transition-colors"
+                                  className="px-4 py-1.5 rounded-lg bg-gradient-to-r from-[#8B63B5] to-[#A47FD0] hover:brightness-105 text-white font-bold text-xs shadow-xs disabled:opacity-50 transition-colors"
                                 >
                                   {submittingResponse ? 'Posting...' : 'Post Reply'}
                                 </button>
@@ -3962,7 +4094,7 @@ const OwnerDashboard = () => {
                                 setRespondingReviewId(rev.id);
                                 setResponseText('');
                               }}
-                              className="text-xs font-black text-[#8B63B5] hover:text-[#764EA0] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-[#F4EFFA] border border-transparent hover:border-sky-100 transition-colors ml-4 sm:ml-8 cursor-pointer"
+                              className="text-xs font-black text-[#8B63B5] hover:text-[#764EA0] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-[#F4EFFA] border border-transparent hover:border-[#F4EFFA] transition-colors ml-4 sm:ml-8 cursor-pointer"
                             >
                               <CornerDownRight className="w-3.5 h-3.5" /> Reply to Review
                             </button>
@@ -4116,7 +4248,7 @@ const OwnerDashboard = () => {
                     <button
                       type="button"
                       onClick={() => setShowPayoutModal(true)}
-                      className="px-5 py-2.5 bg-gradient-to-r from-[#8E65B8] to-[#A47FD0] hover:brightness-105 text-white font-black text-xs rounded-xl shadow-md shadow-[#8E65B8]/25 flex items-center gap-2 shrink-0 cursor-pointer"
+                      className="px-5 py-2.5 bg-gradient-to-r from-[#8B63B5] to-[#A47FD0] hover:brightness-105 text-white font-black text-xs rounded-xl shadow-md shadow-[#8B63B5]/25 flex items-center gap-2 shrink-0 cursor-pointer"
                     >
                       <Landmark className="w-4 h-4 stroke-[2.5]" />
                       <span>{payoutAccount ? 'Update Payout Details' : 'Register Payout Destination'}</span>
@@ -4430,7 +4562,7 @@ const OwnerDashboard = () => {
                 <button
                   type="submit"
                   disabled={savingPayout}
-                  className="bg-gradient-to-r from-[#8E65B8] to-[#A47FD0] hover:brightness-105 text-white font-bold rounded-full shadow-sm shadow-[#8E65B8]/25 py-2.5 px-6 text-xs uppercase tracking-wider font-extrabold rounded-xl shadow-md shadow-[#8E65B8]/25 flex items-center gap-2 cursor-pointer"
+                  className="bg-gradient-to-r from-[#8B63B5] to-[#A47FD0] hover:brightness-105 text-white font-bold rounded-full shadow-sm shadow-[#8B63B5]/25 py-2.5 px-6 text-xs uppercase tracking-wider font-extrabold rounded-xl shadow-md shadow-[#8B63B5]/25 flex items-center gap-2 cursor-pointer"
                 >
                   {savingPayout ? (
                     <>
@@ -4508,9 +4640,30 @@ const OwnerDashboard = () => {
                       <span className="font-bold text-slate-900 font-mono">₹{gross.toFixed(2)}</span>
                     </div>
                     <div className="flex justify-between text-amber-700">
-                      <span>Less: Book My Room Platform Commission (10%):</span>
+                      <span>Less: GoOnStay Platform Commission:</span>
                       <span className="font-bold font-mono">-₹{fee.toFixed(2)}</span>
                     </div>
+                    {(() => {
+                      const explicitGst = parseFloat(
+                        selectedStatement?.gst_amount ??
+                        selectedStatement?.gst_deducted ??
+                        selectedStatement?.commission_gst ??
+                        selectedStatement?.tax_amount ??
+                        selectedStatement?.gst ??
+                        0
+                      );
+                      const derivedGst =
+                        !isFullRefund && effectiveRefund === 0 && gross > 0 && netPayable > 0
+                          ? Math.round((gross - fee - netPayable) * 100) / 100
+                          : 0;
+                      const gstVal = explicitGst > 0 ? explicitGst : (derivedGst > 0.01 ? derivedGst : 0);
+                      return gstVal > 0 ? (
+                        <div className="flex justify-between text-amber-700">
+                          <span>Less: GST Deducted:</span>
+                          <span className="font-bold font-mono">-₹{gstVal.toFixed(2)}</span>
+                        </div>
+                      ) : null;
+                    })()}
                     {effectiveRefund > 0 && (
                       <div className="flex justify-between text-rose-600">
                         <span>Less: Cancellation Refund / Chargeback:</span>
@@ -4572,16 +4725,9 @@ const OwnerDashboard = () => {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => window.print()}
-                  className="py-2 px-4 rounded-xl border border-slate-200 text-slate-700 font-bold hover:bg-slate-50 cursor-pointer"
-                >
-                  Print Voucher
-                </button>
-                <button
-                  type="button"
                   onClick={() => handleDownloadStatementPdf(selectedStatement.id)}
                   disabled={downloadingStatement}
-                  className="py-2 px-4 rounded-xl bg-[#F4EFFA] text-[#764EA0] border border-[#D6C3EE] font-bold hover:bg-sky-100 transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+                  className="py-2 px-4 rounded-xl bg-[#F4EFFA] text-[#764EA0] border border-[#D6C3EE] font-bold hover:bg-[#F4EFFA] transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
                   title="Download PDF statement for this settlement"
                 >
                   <Download className="w-3.5 h-3.5 text-[#8B63B5]" />
@@ -4592,7 +4738,7 @@ const OwnerDashboard = () => {
               <button
                 type="button"
                 onClick={() => setSelectedStatement(null)}
-                className="bg-gradient-to-r from-[#8E65B8] to-[#A47FD0] hover:brightness-105 text-white font-bold rounded-full shadow-sm shadow-[#8E65B8]/25 py-2 px-6 rounded-xl text-xs font-black cursor-pointer"
+                className="bg-gradient-to-r from-[#8B63B5] to-[#A47FD0] hover:brightness-105 text-white font-bold rounded-full shadow-sm shadow-[#8B63B5]/25 py-2 px-6 rounded-xl text-xs font-black cursor-pointer"
               >
                 Close Statement
               </button>
@@ -4708,7 +4854,7 @@ const OwnerDashboard = () => {
                       {/* Top Row: Guest & Status */}
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
                         <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-full bg-sky-100/70 border border-[#E4D7F5] text-[#764EA0] font-black text-sm flex items-center justify-center shrink-0">
+                          <div className="w-10 h-10 rounded-full bg-[#F4EFFA]/70 border border-[#E4D7F5] text-[#764EA0] font-black text-sm flex items-center justify-center shrink-0">
                             {(b.guest_name || b.customer_name || 'G')[0].toUpperCase()}
                           </div>
                           <div>
@@ -4826,7 +4972,7 @@ const OwnerDashboard = () => {
                     setSelectedHotelForBookings(null);
                     setHotelBookingSearch('');
                   }}
-                  className="w-full sm:w-auto px-5 py-2.5 rounded-full bg-gradient-to-r from-[#8E65B8] to-[#A47FD0] hover:brightness-105 text-white text-xs font-bold transition-all shadow-sm shadow-[#8E65B8]/25 flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="w-full sm:w-auto px-5 py-2.5 rounded-full bg-gradient-to-r from-[#8B63B5] to-[#A47FD0] hover:brightness-105 text-white text-xs font-bold transition-all shadow-sm shadow-[#8B63B5]/25 flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <ExternalLink className="w-3.5 h-3.5" /> Open in Full Reservations Table
                 </button>
@@ -4995,7 +5141,7 @@ const OwnerDashboard = () => {
                       <span className={`px-2.5 py-0.5 rounded text-[10px] font-black uppercase tracking-wider ${isRefunded
                         ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
                         : (bSt === 'OWNER_APPROVED' || cSt === 'OWNER_APPROVED')
-                          ? 'bg-sky-100 text-[#764EA0] border border-[#D6C3EE]'
+                          ? 'bg-[#F4EFFA] text-[#764EA0] border border-[#D6C3EE]'
                           : (bSt === 'OWNER_REJECTED' || cSt === 'OWNER_REJECTED')
                             ? 'bg-rose-100 text-rose-800 border border-rose-300'
                             : 'bg-amber-100 text-amber-900 border border-amber-300'
@@ -5100,7 +5246,7 @@ const OwnerDashboard = () => {
               <button
                 type="button"
                 onClick={() => setSelectedBookingForDetails(null)}
-                className="bg-gradient-to-r from-[#8E65B8] to-[#A47FD0] hover:brightness-105 text-white font-bold rounded-full shadow-sm shadow-[#8E65B8]/25 py-2.5 px-7 text-xs font-black uppercase tracking-wider rounded-xl cursor-pointer"
+                className="bg-gradient-to-r from-[#8B63B5] to-[#A47FD0] hover:brightness-105 text-white font-bold rounded-full shadow-sm shadow-[#8B63B5]/25 py-2.5 px-7 text-xs font-black uppercase tracking-wider rounded-xl cursor-pointer"
               >
                 Close Details
               </button>

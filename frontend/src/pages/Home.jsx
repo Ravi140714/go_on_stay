@@ -710,131 +710,6 @@ const Home = () => {
                   onSearch={handleSearchFromBar}
                 />
 
-                {/* SEARCH BAR SUB-ROW: Recently Viewed beside Filter Controls (List/Map, Filters Drawer, Sort By) */}
-                <div className="mt-3 flex items-center justify-center relative z-20">
-                  {/* RECENTLY VIEWED HOTELS BUTTON & POPUP - CENTERED IN THE MIDDLE */}
-                  <div className="relative" ref={recentPopoverRef}>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        loadRecentlyViewed();
-                        setShowRecentPopover((prev) => !prev);
-                      }}
-                      onMouseDown={(e) => {
-                        e.stopPropagation();
-                      }}
-                      className="px-4 py-2 rounded-full bg-white hover:bg-[#F4EFFA] border border-slate-200 hover:border-[#E4D7F5] shadow-2xs hover:shadow-md text-xs font-extrabold text-slate-700 hover:text-[#8B63B5] flex items-center gap-2 transition-all cursor-pointer group"
-                    >
-                      <Clock className="w-3.5 h-3.5 text-[#8B63B5] group-hover:rotate-12 transition-transform" />
-                      <span>
-                        {t('recently_viewed')} {recentlyViewed && recentlyViewed.length > 0 ? `(${recentlyViewed.length})` : ''}
-                      </span>
-                      <ChevronDown className={`w-3.5 h-3.5 text-slate-400 group-hover:text-[#8B63B5] transition-transform duration-200 ${showRecentPopover ? 'rotate-180' : ''}`} />
-                    </button>
-
-                    {/* DROPDOWN POPOVER - CENTERED UNDER BUTTON */}
-                    {showRecentPopover && (
-                      <div
-                        onMouseDown={(e) => e.stopPropagation()}
-                        className="absolute top-full mt-2 left-1/2 -translate-x-1/2 w-80 sm:w-96 rounded-3xl bg-white/98 backdrop-blur-xl border border-slate-100 shadow-2xl p-4 animate-in fade-in zoom-in-95 duration-200 z-50 text-left"
-                      >
-                        <div className="flex items-center justify-between pb-2.5 mb-2 border-b border-slate-100">
-                          <div className="flex items-center gap-2">
-                            <div className="p-1.5 rounded-xl bg-[#F4EFFA] text-[#8B63B5]">
-                              <Clock className="w-4 h-4" />
-                            </div>
-                            <div>
-                              <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider">{t('recently_viewed')}</h4>
-                              <p className="text-[10px] text-slate-400 font-bold">Pick up right where you left off</p>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            {recentlyViewed && recentlyViewed.length > 0 && (
-                              <button
-                                type="button"
-                                onClick={handleClearAllRecent}
-                                onMouseDown={(e) => {
-                                  e.stopPropagation();
-                                  handleClearAllRecent(e);
-                                }}
-                                onTouchEnd={(e) => {
-                                  e.stopPropagation();
-                                  handleClearAllRecent(e);
-                                }}
-                                className="text-xs font-black text-[#8B63B5] hover:text-[#764EA0] bg-[#F4EFFA] hover:bg-[#EAE0F6] border border-[#E4D7F5] transition-all cursor-pointer px-2.5 py-1 rounded-lg active:scale-95 shadow-2xs shrink-0"
-                                title="Clear all recent history"
-                              >
-                                {t('clear_all')}
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                setShowRecentPopover(false);
-                              }}
-                              onMouseDown={(e) => e.stopPropagation()}
-                              className="p-1 rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600 cursor-pointer"
-                              title="Close"
-                            >
-                              <X className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </div>
-
-                        <div className="max-h-72 overflow-y-auto space-y-2 pr-1 custom-scrollbar">
-                          {recentlyViewed && recentlyViewed.length > 0 ? (
-                            recentlyViewed.map((item) => (
-                              <div
-                                key={item.id}
-                                onClick={() => {
-                                  setShowRecentPopover(false);
-                                  navigate(`/hotels/${item.id}`);
-                                }}
-                                className="group p-2 rounded-2xl border border-slate-100 bg-slate-50/60 hover:bg-teal-50/50 hover:border-teal-200 flex items-center justify-between gap-3 cursor-pointer transition-all"
-                              >
-                                <div className="flex items-center gap-2.5 min-w-0">
-                                  <img
-                                    src={item.image || 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=400&q=80'}
-                                    alt={item.name}
-                                    className="w-10 h-10 rounded-xl object-cover shrink-0 border border-slate-200"
-                                  />
-                                  <div className="min-w-0">
-                                    <h5 className="text-xs font-black text-slate-800 group-hover:text-[#8B63B5] truncate transition-colors">
-                                      {item.name}
-                                    </h5>
-                                    <p className="text-[10px] font-bold text-slate-400 flex items-center gap-1">
-                                      <MapPin className="w-3 h-3 text-[#8B63B5] shrink-0" /> {item.city}
-                                    </p>
-                                  </div>
-                                </div>
-                                <div className="flex items-center gap-1.5 shrink-0">
-                                  <button
-                                    type="button"
-                                    onClick={(e) => handleRemoveRecent(e, item.id)}
-                                    className="p-1.5 rounded-lg text-slate-400 hover:text-[#8B63B5] hover:bg-[#EAE0F6]/50 transition-colors cursor-pointer sm:opacity-0 sm:group-hover:opacity-100"
-                                    title="Remove from history"
-                                  >
-                                    <X className="w-3.5 h-3.5" />
-                                  </button>
-                                  <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-[#8B63B5] group-hover:translate-x-1 transition-all" />
-                                </div>
-                              </div>
-                            ))
-                          ) : (
-                            <div className="py-6 text-center space-y-2">
-                              <Clock className="w-6 h-6 text-slate-300 mx-auto" />
-                              <p className="text-xs font-bold text-slate-500">No recently viewed hotels</p>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
               </div>
             </div>
 
@@ -862,8 +737,8 @@ const Home = () => {
                           className="w-full h-full object-cover select-none pointer-events-none transition-opacity duration-300"
                         />
                       ) : (
-                        <div className="w-full h-full flex flex-col items-center justify-center p-3 bg-gradient-to-br from-sky-100 to-teal-50 text-slate-400">
-                          <Hotel className="w-6 h-6 text-teal-600/40 mb-1" />
+                        <div className="w-full h-full flex flex-col items-center justify-center p-3 bg-gradient-to-br from-[#F4EFFA] to-[#F4EFFA] text-slate-400">
+                          <Hotel className="w-6 h-6 text-[#8B63B5]/40 mb-1" />
                           <span className="text-[9px] font-bold text-slate-400 text-center">Verified Stays</span>
                         </div>
                       )}
@@ -892,8 +767,8 @@ const Home = () => {
                           className="w-full h-full object-cover select-none pointer-events-none transition-opacity duration-300"
                         />
                       ) : (
-                        <div className="w-full h-full flex flex-col items-center justify-center p-3 bg-gradient-to-br from-sky-100 to-teal-50 text-slate-400">
-                          <Hotel className="w-6 h-6 text-teal-600/40 mb-1" />
+                        <div className="w-full h-full flex flex-col items-center justify-center p-3 bg-gradient-to-br from-[#F4EFFA] to-[#F4EFFA] text-slate-400">
+                          <Hotel className="w-6 h-6 text-[#8B63B5]/40 mb-1" />
                           <span className="text-[9px] font-bold text-slate-400 text-center">Verified Stays</span>
                         </div>
                       )}
@@ -922,8 +797,8 @@ const Home = () => {
                           className="w-full h-full object-cover select-none pointer-events-none transition-opacity duration-300"
                         />
                       ) : (
-                        <div className="w-full h-full flex flex-col items-center justify-center p-3 bg-gradient-to-br from-sky-100 to-teal-50 text-slate-400">
-                          <Hotel className="w-6 h-6 text-teal-600/40 mb-1" />
+                        <div className="w-full h-full flex flex-col items-center justify-center p-3 bg-gradient-to-br from-[#F4EFFA] to-[#F4EFFA] text-slate-400">
+                          <Hotel className="w-6 h-6 text-[#8B63B5]/40 mb-1" />
                           <span className="text-[9px] font-bold text-slate-400 text-center">Verified Stays</span>
                         </div>
                       )}
@@ -1066,7 +941,7 @@ const Home = () => {
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
                     />
                   ) : (
-                    <div className="w-full h-full bg-gradient-to-br from-sky-800 via-slate-800 to-teal-900 flex flex-col items-center justify-center p-4 text-center">
+                    <div className="w-full h-full bg-gradient-to-br from-[#764EA0] via-slate-800 to-[#764EA0] flex flex-col items-center justify-center p-4 text-center">
                       <Hotel className="w-10 h-10 text-white/30 mb-1" />
                       <span className="text-xs font-bold text-white/60">{city.name}</span>
                     </div>
@@ -1238,7 +1113,7 @@ const Home = () => {
                 <div className="flex items-center justify-between border-b border-slate-200 pb-3">
                   <h3 className="text-xl font-black text-slate-900 flex items-center gap-2">
                     {searchCriteria.isSearched && searchCriteria.nearMe ? (
-                      <Navigation className="w-5 h-5 text-[#8B63B5] fill-sky-200" />
+                      <Navigation className="w-5 h-5 text-[#8B63B5] fill-[#E4D7F5]" />
                     ) : (
                       <MapPin className="w-5 h-5 text-[#8B63B5]" />
                     )}
@@ -1262,21 +1137,12 @@ const Home = () => {
                     >
                       Clear Search & View All
                     </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => navigate('/search', { state: { city: selectedCityFilter === 'ALL' ? '' : selectedCityFilter } })}
-                      aria-label={`View all in ${selectedCityFilter}`}
-                      className="w-7 h-7 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-800 shrink-0 cursor-pointer transition-colors"
-                    >
-                      →
-                    </button>
-                  )}
+                  ) : null}
                 </div>
 
                 {/* Near Me Active Alert Banner */}
                 {searchCriteria.isSearched && searchCriteria.nearMe && (
-                  <div className="p-3.5 rounded-2xl bg-gradient-to-r from-sky-50 via-teal-50 to-white border border-[#E4D7F5] flex items-center justify-between shadow-xs">
+                  <div className="p-3.5 rounded-2xl bg-gradient-to-r from-[#F4EFFA] via-[#F4EFFA] to-white border border-[#E4D7F5] flex items-center justify-between shadow-xs">
                     <div className="flex items-center gap-2.5">
                       <div className="w-9 h-9 rounded-xl bg-[#8B63B5] text-white flex items-center justify-center shadow-xs shrink-0">
                         <Navigation className="w-4 h-4 fill-white" />
@@ -1293,7 +1159,7 @@ const Home = () => {
                     <button
                       type="button"
                       onClick={handleClearSearch}
-                      className="text-xs font-bold text-sky-700 hover:text-sky-900 px-3 py-1 rounded-xl bg-white border border-[#E4D7F5] hover:border-sky-300 transition-colors shadow-2xs cursor-pointer shrink-0"
+                      className="text-xs font-bold text-[#764EA0] hover:text-[#764EA0] px-3 py-1 rounded-xl bg-white border border-[#E4D7F5] hover:border-[#E4D7F5] transition-colors shadow-2xs cursor-pointer shrink-0"
                     >
                       Clear Near Me
                     </button>
@@ -1337,7 +1203,7 @@ const Home = () => {
                             <MapPin className="w-3 h-3 text-[#A47FD0] shrink-0" />
                             <span>{t(hotel.city)}</span>
                             {hotel.distanceKm != null && (
-                              <span className="text-sky-300 font-bold ml-1 flex items-center gap-0.5">
+                              <span className="text-[#E4D7F5] font-bold ml-1 flex items-center gap-0.5">
                                 • <Navigation className="w-2.5 h-2.5 fill-current" /> {hotel.distanceKm} km
                               </span>
                             )}
@@ -1403,7 +1269,7 @@ const Home = () => {
                                   state: { checkIn: cIn, checkOut: cOut, rooms: searchCriteria.rooms || 1, guests: searchCriteria.guests || 2 }
                                 });
                               }}
-                              className="btn-rose py-1.5 px-3.5 text-[11px] font-extrabold rounded-xl shadow-xs cursor-pointer"
+                              className="bg-[#8B63B5] hover:bg-[#764EA0] text-white py-2 px-4 mt-2 text-xs font-bold rounded-full shadow-xs cursor-pointer transition-colors shrink-0"
                             >
                               Book Room
                             </button>
@@ -1500,7 +1366,7 @@ const Home = () => {
                               <MapPin className="w-3 h-3 text-[#A47FD0] shrink-0" />
                               <span>{t(hotel.city)}</span>
                               {hotel.distanceKm != null && (
-                                <span className="text-sky-300 font-bold ml-1 flex items-center gap-0.5">
+                                <span className="text-[#E4D7F5] font-bold ml-1 flex items-center gap-0.5">
                                   • <Navigation className="w-2.5 h-2.5 fill-current" /> {hotel.distanceKm} km
                                 </span>
                               )}
@@ -1554,7 +1420,7 @@ const Home = () => {
                                     state: { checkIn: cIn, checkOut: cOut, rooms: searchCriteria.rooms || 1, guests: searchCriteria.guests || 2 }
                                   });
                                 }}
-                                className="btn-rose py-1.5 px-3.5 text-[11px] font-extrabold rounded-xl shadow-xs cursor-pointer"
+                                className="bg-[#8B63B5] hover:bg-[#764EA0] text-white py-2 px-4 mt-2 text-xs font-bold rounded-full shadow-xs cursor-pointer transition-colors shrink-0"
                               >
                                 Book Room
                               </button>
@@ -1743,7 +1609,7 @@ const Home = () => {
               <div className="p-5 overflow-y-auto space-y-4 flex-1">
                 <div>
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-black uppercase text-sky-700 bg-[#F4EFFA] px-2.5 py-0.5 rounded-full border border-[#E4D7F5]">
+                    <span className="text-[11px] font-black uppercase text-[#764EA0] bg-[#F4EFFA] px-2.5 py-0.5 rounded-full border border-[#E4D7F5]">
                       {t(selectedRoomDetail.room_type || 'Standard')}
                     </span>
                     <span className="text-base font-black text-[#8B63B5]">
@@ -1852,13 +1718,13 @@ const Home = () => {
               </div>
 
               {/* Selected Dates & Guest Info Banner */}
-              <div className="bg-[#F4EFFA] px-5 py-2.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-sky-900">
+              <div className="bg-[#F4EFFA] px-5 py-2.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-[#764EA0]">
                 <span className="flex items-center gap-1.5">
-                  <Calendar className="w-3.5 h-3.5 text-sky-600" />
+                  <Calendar className="w-3.5 h-3.5 text-[#8B63B5]" />
                   <span>Stay: {searchCriteria.checkIn || getTodayStr()} → {searchCriteria.checkOut || getTomorrowStr(searchCriteria.checkIn || getTodayStr(), 1)}</span>
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <Users className="w-3.5 h-3.5 text-sky-600" />
+                  <Users className="w-3.5 h-3.5 text-[#8B63B5]" />
                   <span>{searchCriteria.guests || 2} Guests • {searchCriteria.rooms || 1} Room</span>
                 </span>
               </div>
@@ -1867,7 +1733,7 @@ const Home = () => {
               <div className="p-5 overflow-y-auto space-y-3.5 flex-1 max-h-[58vh]">
                 {modalRoomsLoading ? (
                   <div className="py-14 text-center space-y-3">
-                    <div className="w-9 h-9 border-3 border-sky-600 border-t-transparent rounded-full animate-spin mx-auto" />
+                    <div className="w-9 h-9 border-3 border-[#8B63B5] border-t-transparent rounded-full animate-spin mx-auto" />
                     <p className="text-xs font-bold text-slate-500">Checking room availability...</p>
                   </div>
                 ) : modalRooms.length === 0 ? (
@@ -1899,7 +1765,7 @@ const Home = () => {
                       return (
                         <div
                           key={room.id}
-                          className="border border-slate-200 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 hover:border-sky-300 hover:shadow-xs transition-all bg-white"
+                          className="border border-slate-200 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 hover:border-[#E4D7F5] hover:shadow-xs transition-all bg-white"
                         >
                           <div className="flex items-center gap-3.5">
                             <img
@@ -1932,7 +1798,7 @@ const Home = () => {
                                   state: { checkIn: checkInVal, checkOut: checkOutVal, rooms: searchCriteria.rooms || 1, guests: searchCriteria.guests || 2 }
                                 });
                               }}
-                              className="btn-rose text-xs py-1.5 px-4 font-black rounded-xl cursor-pointer"
+                              className="bg-[#8B63B5] hover:bg-[#764EA0] text-white py-2 px-4 mt-2 text-xs font-bold rounded-full shadow-xs cursor-pointer transition-colors shrink-0"
                             >
                               Book Room
                             </button>
@@ -2002,7 +1868,7 @@ const Home = () => {
               <div className="p-5 overflow-y-auto space-y-4 flex-1">
                 <div>
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-black uppercase text-sky-700 bg-[#F4EFFA] px-2.5 py-0.5 rounded-full border border-[#E4D7F5]">
+                    <span className="text-[11px] font-black uppercase text-[#764EA0] bg-[#F4EFFA] px-2.5 py-0.5 rounded-full border border-[#E4D7F5]">
                       {t(selectedRoomDetail.room_type || 'Standard')}
                     </span>
                     <span className="text-base font-black text-[#8B63B5]">

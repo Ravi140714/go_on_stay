@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 
 const CategoryTabs = ({ selectedCategory = 'HOTELS', onSelectCategory, className = '' }) => {
   return (
@@ -69,13 +69,13 @@ const CategoryTabs = ({ selectedCategory = 'HOTELS', onSelectCategory, className
             <ellipse cx="26" cy="43" rx="19" ry="3.5" fill="#000000" fillOpacity="0.08" />
             
             {/* Tree beside house */}
-            <ellipse cx="14" cy="27" rx="5" ry="6.5" fill="#38BDF8" opacity="0.4" />
-            <ellipse cx="15.5" cy="25" rx="4" ry="5.5" fill="#0284C7" opacity="0.6" />
+            <ellipse cx="14" cy="27" rx="5" ry="6.5" fill="#A47FD0" opacity="0.4" />
+            <ellipse cx="15.5" cy="25" rx="4" ry="5.5" fill="#8B63B5" opacity="0.6" />
             <path d="M14.5 32V40" stroke="#475569" strokeWidth="1.8" strokeLinecap="round" />
             
             {/* Villa Isometric Roof with Vibrant Cyan-Blue */}
-            <path d="M22 17L38 10L44 19L28 26Z" fill="#0284C7" stroke="#0369A1" strokeWidth="1.2" strokeLinejoin="round" />
-            <path d="M18 21L28 15L28 26L18 31Z" fill="#0084FF" stroke="#0284C7" strokeWidth="1.2" strokeLinejoin="round" />
+            <path d="M22 17L38 10L44 19L28 26Z" fill="#8B63B5" stroke="#764EA0" strokeWidth="1.2" strokeLinejoin="round" />
+            <path d="M18 21L28 15L28 26L18 31Z" fill="#0084FF" stroke="#8B63B5" strokeWidth="1.2" strokeLinejoin="round" />
             
             {/* Front Wall */}
             <path d="M18 31L28 26L28 42L18 45Z" fill="#FFFFFF" stroke="#1E293B" strokeWidth="1.2" strokeLinejoin="round" />

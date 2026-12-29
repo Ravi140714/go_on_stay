@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+﻿import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Bell, CheckCheck, Clock, Sparkles, Volume2, X, ShieldCheck, CheckCircle2,
@@ -10,13 +10,10 @@ import { notificationService } from '../services/common/notificationService';
 import { useAuth } from '../context/AuthContext';
 import { requestFcmToken, onForegroundMessage } from '../services/firebase';
 
-// Centralized singleton polling & shared state across all NotificationBell instances
-const POLL_INTERVAL_MS = 30000;
+// Centralized singleton unread count state across all NotificationBell instances
+// Fetched ONLY on notification icon tap or actual real-time push event (no polling / no auto-fetch on load)
 let globalUnreadPromise = null;
-let lastUnreadFetchTime = 0;
 let cachedUnreadCount = 0;
-let sharedIntervalId = null;
-let sharedVisibilityHandler = null;
 const unreadSubscribers = new Set();
 
 const notifyUnreadSubscribers = (count) => {
@@ -24,17 +21,12 @@ const notifyUnreadSubscribers = (count) => {
   unreadSubscribers.forEach((cb) => cb(count));
 };
 
-const getSharedUnreadCount = async (force = false) => {
-  const now = Date.now();
-  if (!force && now - lastUnreadFetchTime < POLL_INTERVAL_MS - 1000 && !globalUnreadPromise) {
-    return cachedUnreadCount;
-  }
+const getSharedUnreadCount = async () => {
   if (globalUnreadPromise) {
     return globalUnreadPromise;
   }
   globalUnreadPromise = notificationService.getUnreadCount()
     .then((data) => {
-      lastUnreadFetchTime = Date.now();
       const count = data.unread_count || 0;
       notifyUnreadSubscribers(count);
       return count;
@@ -46,36 +38,8 @@ const getSharedUnreadCount = async (force = false) => {
   return globalUnreadPromise;
 };
 
-const startCentralizedPolling = () => {
-  if (sharedIntervalId) return;
-  if (typeof document === 'undefined' || !document.hidden) {
-    getSharedUnreadCount();
-  }
-  sharedIntervalId = setInterval(() => {
-    if (typeof document !== 'undefined' && !document.hidden) {
-      getSharedUnreadCount();
-    }
-  }, POLL_INTERVAL_MS);
-
-  sharedVisibilityHandler = () => {
-    if (typeof document !== 'undefined' && !document.hidden) {
-      getSharedUnreadCount();
-    }
-  };
-  document.addEventListener('visibilitychange', sharedVisibilityHandler);
-};
-
-const stopCentralizedPolling = () => {
-  if (sharedIntervalId) {
-    clearInterval(sharedIntervalId);
-    sharedIntervalId = null;
-  }
-  if (sharedVisibilityHandler) {
-    document.removeEventListener('visibilitychange', sharedVisibilityHandler);
-    sharedVisibilityHandler = null;
-  }
+const resetSharedUnreadState = () => {
   globalUnreadPromise = null;
-  lastUnreadFetchTime = 0;
   cachedUnreadCount = 0;
 };
 
@@ -166,6 +130,7 @@ const NotificationBell = () => {
   const [selectedNotification, setSelectedNotification] = useState(null);
   const [pushPermission, setPushPermission] = useState('default');
   const dropdownRef = useRef(null);
+  const portalRef = useRef(null);
   const prevUnreadRef = useRef(0);
 
   useEffect(() => {
@@ -178,19 +143,18 @@ const NotificationBell = () => {
     if (!user) {
       setUnreadCount(0);
       if (unreadSubscribers.size === 0) {
-        stopCentralizedPolling();
+        resetSharedUnreadState();
       }
       return;
     }
 
     unreadSubscribers.add(setUnreadCount);
     setUnreadCount(cachedUnreadCount);
-    startCentralizedPolling();
 
     return () => {
       unreadSubscribers.delete(setUnreadCount);
       if (unreadSubscribers.size === 0) {
-        stopCentralizedPolling();
+        resetSharedUnreadState();
       }
     };
   }, [user]);
@@ -211,7 +175,9 @@ const NotificationBell = () => {
 
   useEffect(() => {
     const handleClickOutside = (e) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+      const clickedInsideBell = dropdownRef.current && dropdownRef.current.contains(e.target);
+      const clickedInsidePortal = portalRef.current && portalRef.current.contains(e.target);
+      if (!clickedInsideBell && !clickedInsidePortal) {
         setIsOpen(false);
       }
     };
@@ -355,6 +321,16 @@ const NotificationBell = () => {
   };
 
   const fetchUnreadCount = async () => {
+    const role = String(user?.role || '').toUpperCase();
+    const isAdminOrOwner =
+      role === 'ADMIN' ||
+      role === 'SUPER_ADMIN' ||
+      role === 'HOTEL_OWNER' ||
+      role === 'OWNER' ||
+      Boolean(user?.is_superuser) ||
+      Boolean(user?.is_owner);
+    if (isAdminOrOwner) return;
+
     try {
       const newCount = await getSharedUnreadCount();
       
@@ -409,6 +385,7 @@ const NotificationBell = () => {
 
   const handleToggle = () => {
     if (!isOpen) {
+      fetchUnreadCount();
       fetchNotifications();
     }
     setIsOpen(!isOpen);
@@ -489,6 +466,7 @@ const NotificationBell = () => {
       {/* Dropdown Popover */}
       {user && isOpen && createPortal(
         <div
+          ref={portalRef}
           role="region"
           aria-label="Notifications Panel"
           className="fixed inset-x-3 top-16 bottom-20 md:inset-auto md:right-6 md:top-16 md:w-96 md:max-h-[75vh] flex flex-col rounded-2xl md:rounded-3xl bg-white border border-slate-300 shadow-2xl p-4 animate-in fade-in zoom-in-95 duration-200 z-[9998] text-left overflow-y-auto"
@@ -587,7 +565,7 @@ const NotificationBell = () => {
                         setIsOpen(false);
                         setSelectedNotification(n);
                       }}
-                      className="text-teal-600 font-extrabold hover:underline cursor-pointer flex items-center gap-1"
+                      className="text-[#8B63B5] font-extrabold hover:underline cursor-pointer flex items-center gap-1"
                     >
                       View Details →
                     </button>
@@ -680,7 +658,7 @@ const NotificationBell = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 {bookingId && (
                   <div className="p-3 rounded-2xl bg-[#F4EFFA]/70 border border-[#E4D7F5] space-y-0.5">
-                    <span className="text-[10px] font-black uppercase text-sky-700 block">Booking Reference</span>
+                    <span className="text-[10px] font-black uppercase text-[#764EA0] block">Booking Reference</span>
                     <span className="font-black font-mono text-sky-950 text-sm">#{bookingId}</span>
                   </div>
                 )}
@@ -715,7 +693,7 @@ const NotificationBell = () => {
                     setSelectedNotification(null);
                     navigate(url);
                   }}
-                  className="px-6 py-2.5 rounded-full bg-[#8B63B5] hover:bg-sky-700 text-white text-xs font-black shadow-md shadow-sky-600/20 flex items-center gap-1.5 cursor-pointer transition-all"
+                  className="px-6 py-2.5 rounded-full bg-[#8B63B5] hover:bg-[#764EA0] text-white text-xs font-black shadow-md shadow-[#8B63B5]/20 flex items-center gap-1.5 cursor-pointer transition-all"
                 >
                   <span>{isOwner ? 'Open Full Statement Record' : 'Open Booking Details'}</span>
                   <ArrowRight className="w-3.5 h-3.5" />

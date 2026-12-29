@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+﻿import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -200,7 +200,7 @@ const AdminHotelDetails = () => {
               <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                 Admin Panel • Hotel Details
               </p>
-              <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
+              <h1 className="text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">
                 {hotelLoading
                   ? 'Loading Property...'
                   : hotel?.name || `Hotel #${hotelId}`}
@@ -291,7 +291,7 @@ const AdminHotelDetails = () => {
                     <div className="lg:col-span-2 bg-white border border-slate-200/80 rounded-2xl p-6 shadow-xs space-y-5">
                       <div className="flex items-start justify-between gap-4">
                         <div>
-                          <h2 className="text-lg font-extrabold text-slate-900">
+                          <h2 className="text-lg font-semibold text-slate-900">
                             {hotel.name}
                           </h2>
                           <p className="text-xs text-slate-500 mt-1 flex items-center gap-1.5">
@@ -553,7 +553,7 @@ const AdminHotelDetails = () => {
                               <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-600">
                                 {room.room_type || 'Standard'}
                               </span>
-                              <h3 className="text-base font-extrabold text-slate-900">
+                              <h3 className="text-base font-semibold text-slate-900">
                                 {room.name || room.title || `Room #${room.id}`}
                               </h3>
                             </div>
@@ -578,7 +578,7 @@ const AdminHotelDetails = () => {
                             <p className="text-[10px] font-bold uppercase text-slate-400">
                               Price / Night
                             </p>
-                            <p className="font-extrabold text-slate-900 mt-0.5 flex items-center gap-0.5">
+                            <p className="font-semibold text-slate-900 mt-0.5 flex items-center gap-0.5">
                               <IndianRupee className="w-3 h-3" />
                               {formatINR ? formatINR(price) : price}
                             </p>
@@ -605,7 +605,7 @@ const AdminHotelDetails = () => {
                             <p className="text-[10px] font-bold uppercase text-slate-400">
                               Available
                             </p>
-                            <p className="font-extrabold text-emerald-700 mt-0.5">
+                            <p className="font-semibold text-emerald-700 mt-0.5">
                               {availableInventory}
                             </p>
                           </div>
@@ -648,7 +648,7 @@ const AdminHotelDetails = () => {
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                    <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                       <th className="py-3.5 px-4">Booking ID</th>
                       <th className="py-3.5 px-4">Customer</th>
                       <th className="py-3.5 px-4">Room</th>
@@ -684,7 +684,7 @@ const AdminHotelDetails = () => {
                           key={b.id}
                           className="hover:bg-slate-50/80 transition-colors"
                         >
-                          <td className="py-3.5 px-4 font-extrabold text-slate-900">
+                          <td className="py-3.5 px-4 font-semibold text-slate-900">
                             #{b.booking_reference || b.id}
                           </td>
                           <td className="py-3.5 px-4">
@@ -704,7 +704,7 @@ const AdminHotelDetails = () => {
                             <div>In: {b.check_in_date || b.check_in}</div>
                             <div>Out: {b.check_out_date || b.check_out}</div>
                           </td>
-                          <td className="py-3.5 px-4 font-extrabold text-slate-900">
+                          <td className="py-3.5 px-4 font-semibold text-slate-900">
                             <span className="inline-flex items-center gap-0.5">
                               <IndianRupee className="w-3 h-3" />
                               {formatINR ? formatINR(amount) : amount}

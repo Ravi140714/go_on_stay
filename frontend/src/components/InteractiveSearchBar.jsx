@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+﻿import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Search, MapPin, Calendar, Users, Minus, Plus, Building2,
@@ -17,7 +17,7 @@ const destinationsList = [
     state: 'Gujarat',
     desc: 'Heritage city & Sabarmati Riverfront',
     icon: Landmark,
-    color: 'bg-teal-50 text-teal-600'
+    color: 'bg-[#F4EFFA] text-[#8B63B5]'
   },
   {
     name: 'Surat',
@@ -45,7 +45,7 @@ const destinationsList = [
     state: 'Rajasthan',
     desc: 'For lake palaces & romantic stays',
     icon: Waves,
-    color: 'bg-cyan-50 text-cyan-600'
+    color: 'bg-[#F4EFFA] text-[#8B63B5]'
   },
   {
     name: 'Jaipur',
@@ -330,7 +330,7 @@ const InteractiveSearchBar = ({
       {/* Outer Capsule Pill Container with Glassmorphism */}
       <div
         className={`rounded-full transition-all duration-300 flex items-center justify-between gap-1 ${activeTab
-            ? 'border-sky-300/80 ring-4 ring-sky-500/15 shadow-[0_12px_36px_rgba(139,99,181,0.18)]'
+            ? 'border-[#E4D7F5]/80 ring-4 ring-[#8B63B5]/15 shadow-[0_12px_36px_rgba(139,99,181,0.18)]'
             : 'border-white/80 shadow-[0_8px_32px_0_rgba(31,38,135,0.08)] hover:shadow-[0_12px_40px_0_rgba(31,38,135,0.15)] hover:border-white'
           } p-1.5 sm:p-2`}
         style={{
@@ -477,10 +477,10 @@ const InteractiveSearchBar = ({
             onClick={handleNearMe}
             className={`flex items-center gap-3 p-3 rounded-2xl cursor-pointer transition-all mb-3 border ${
               isNearMeActive
-                ? 'bg-[#F4EFFA] border-sky-300 ring-2 ring-sky-400/20 shadow-sm'
+                ? 'bg-[#F4EFFA] border-[#E4D7F5] ring-2 ring-[#A47FD0]/20 shadow-sm'
                 : detectingLocation
                 ? 'bg-[#F4EFFA]/70 border-[#E4D7F5] animate-pulse'
-                : 'bg-gradient-to-r from-sky-50/80 to-teal-50/60 hover:from-sky-100/90 hover:to-teal-100/70 border-sky-100 hover:border-[#E4D7F5] shadow-xs'
+                : 'bg-gradient-to-r from-[#F4EFFA]/80 to-[#F4EFFA]/60 hover:from-[#F4EFFA]/90 hover:to-[#F4EFFA]/70 border-[#F4EFFA] hover:border-[#E4D7F5] shadow-xs'
             }`}
             title={t('use_current_location')}
           >
@@ -496,7 +496,7 @@ const InteractiveSearchBar = ({
               ) : isNearMeActive ? (
                 <Check className="w-5 h-5 stroke-[2.5]" />
               ) : (
-                <Navigation className="w-5 h-5 stroke-[2.5] fill-sky-100" />
+                <Navigation className="w-5 h-5 stroke-[2.5] fill-[#F4EFFA]" />
               )}
             </div>
             <div className="flex-grow min-w-0">

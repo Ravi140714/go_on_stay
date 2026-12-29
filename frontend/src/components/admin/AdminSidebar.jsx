@@ -84,7 +84,7 @@ const AdminSidebar = ({
               {title}
             </span>
             {badgeText && (
-              <span className="text-[9px] font-bold uppercase tracking-widest text-[#8B63B5] block mt-1">
+              <span className="text-[9px] font-bold uppercase tracking-widest text-[#0284C7] block mt-1">
                 {badgeText}
               </span>
             )}
@@ -96,7 +96,7 @@ const AdminSidebar = ({
         <button
           type="button"
           onClick={toggleCollapse}
-          className="hidden md:flex w-7 h-7 rounded-lg items-center justify-center text-slate-400 hover:text-[#8B63B5] hover:bg-[#F4EFFA] transition-colors cursor-pointer"
+          className="hidden md:flex w-7 h-7 rounded-lg items-center justify-center text-slate-400 hover:text-[#0284C7] hover:bg-[#E0F2FE] transition-colors cursor-pointer"
           title="Collapse Sidebar"
           aria-label="Collapse Sidebar"
         >
@@ -137,7 +137,7 @@ const AdminSidebar = ({
                   collapsed ? 'justify-center px-2 py-3' : 'justify-between px-4 py-2.5'
                 } rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer ${
                   isActive
-                    ? 'bg-gradient-to-r from-[#8E65B8] to-[#A47FD0] text-white shadow-md shadow-[#8E65B8]/25'
+                    ? 'bg-gradient-to-r from-[#0284C7] to-[#0EA5E9] text-white shadow-md shadow-[#0284C7]/25'
                     : 'text-slate-500 hover:text-slate-900 hover:bg-slate-50'
                 }`}
               >
@@ -156,7 +156,7 @@ const AdminSidebar = ({
                     className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                       isActive
                         ? 'bg-white/20 text-white'
-                        : 'bg-[#F4EFFA] text-[#8B63B5]'
+                        : 'bg-[#E0F2FE] text-[#0284C7]'
                     }`}
                   >
                     {item.badge}
@@ -176,7 +176,7 @@ const AdminSidebar = ({
       <button
         type="button"
         onClick={() => setMobileOpen(true)}
-        className="md:hidden fixed bottom-5 left-5 z-50 w-12 h-12 rounded-2xl bg-gradient-to-r from-[#8E65B8] to-[#A47FD0] text-white shadow-lg shadow-[#8E65B8]/30 flex items-center justify-center cursor-pointer"
+        className="md:hidden fixed bottom-5 left-5 z-50 w-12 h-12 rounded-2xl bg-gradient-to-r from-[#0284C7] to-[#0EA5E9] text-white shadow-lg shadow-[#0284C7]/30 flex items-center justify-center cursor-pointer"
         aria-label="Open Admin Menu"
       >
         <Menu className="w-5 h-5" />
@@ -221,7 +221,7 @@ const AdminSidebar = ({
             <button
               type="button"
               onClick={toggleCollapse}
-              className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-[#8B63B5] hover:bg-[#F4EFFA] transition-colors cursor-pointer"
+              className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-[#0284C7] hover:bg-[#E0F2FE] transition-colors cursor-pointer"
               title="Expand Sidebar"
               aria-label="Expand Sidebar"
             >

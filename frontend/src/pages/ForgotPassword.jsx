@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   KeyRound, Mail, User, Eye, EyeOff, ShieldCheck,
@@ -72,7 +72,17 @@ const ForgotPassword = () => {
     e.preventDefault();
     setFieldErrors({});
 
-    if (!otp.trim() || otp.trim().length !== 6) {
+    const targetEmail = (email || identifier || '').trim();
+    const cleanOtp = String(otp || '').trim();
+
+    if (!targetEmail) {
+      const msg = 'Email address is required.';
+      setFieldErrors({ otp: msg });
+      showToast(msg, 'error');
+      return;
+    }
+
+    if (!/^\d{6}$/.test(cleanOtp)) {
       const msg = 'Invalid OTP. Please enter the correct 6-digit code.';
       setFieldErrors({ otp: msg });
       showToast(msg, 'error');
@@ -82,8 +92,9 @@ const ForgotPassword = () => {
     setLoading(true);
     try {
       const data = await authService.verifyOtp({
-        email: email,
-        otp: otp.trim()
+        email: targetEmail,
+        otp: cleanOtp,
+        code: cleanOtp,
       });
       showToast(data.message || 'OTP code verified successfully!', 'success');
       setStep(3);
@@ -140,11 +151,21 @@ const ForgotPassword = () => {
       return;
     }
 
+    const targetEmail = (email || identifier || '').trim();
+    const cleanOtp = String(otp || '').trim();
+    if (!targetEmail || !/^\d{6}$/.test(cleanOtp)) {
+      const msg = 'Email address (or username) and 6-digit OTP code are required.';
+      showToast(msg, 'error');
+      return;
+    }
+
     setLoading(true);
     try {
       const data = await authService.resetPassword({
-        email: email,
-        otp: otp.trim(),
+        email: targetEmail,
+        identifier: targetEmail,
+        otp: cleanOtp,
+        code: cleanOtp,
         new_password: newPassword,
         confirm_password: confirmPassword,
       });
@@ -363,8 +384,8 @@ const ForgotPassword = () => {
         {/* STEP 3: SET NEW PASSWORD & CONFIRM */}
         {step === 3 && (
           <form onSubmit={handleResetPassword} className="space-y-4 animate-fade-in">
-            <div className="bg-sky-50 border border-sky-200 p-3 rounded-2xl flex items-center gap-2.5 text-xs text-sky-900 font-semibold">
-              <CheckCircle2 className="w-4 h-4 text-sky-600 shrink-0" />
+            <div className="bg-[#F4EFFA] border border-[#E4D7F5] p-3 rounded-2xl flex items-center gap-2.5 text-xs text-[#764EA0] font-semibold">
+              <CheckCircle2 className="w-4 h-4 text-[#8B63B5] shrink-0" />
               <span>Identity Verified. Please set your new password below.</span>
             </div>
 

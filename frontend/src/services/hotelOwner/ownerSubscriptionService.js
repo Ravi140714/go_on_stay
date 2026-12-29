@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Owner Subscription & Plan Management Service
  * 
  * Provides:
@@ -45,7 +45,7 @@ export const AVAILABLE_SUBSCRIPTION_PLANS = [
     billing: 'Billed Annually',
     validity: '12 Months Validity',
     badge: 'Most Popular',
-    badgeColor: 'bg-[#0284C7] text-white shadow-md shadow-sky-600/30',
+    badgeColor: 'bg-[#8B63B5] text-white shadow-md shadow-[#8B63B5]/30',
     isPopular: true,
     description: 'Ideal for established hotels & luxury resorts',
     features: [

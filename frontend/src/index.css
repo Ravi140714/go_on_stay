@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Noto+Sans+Gujarati:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
+﻿@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Noto+Sans+Gujarati:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
 @import "tailwindcss";
 
 @theme {
@@ -16,11 +16,12 @@
   --color-primary: #8B63B5;
   --color-primary-hover: #764EA0;
   --color-primary-light: #F4EFFA;
+  --color-primary-border: #E4D7F5;
 
-  --color-dark: #0f172a;
+  --color-dark: #1E293B;
   --color-body-bg: #F8F9FB;
-  --color-card-bg: #ffffff;
-  --color-border: #e2e8f0;
+  --color-card-bg: #FFFFFF;
+  --color-border: #E2E8F0;
 }
 
 /* Base Body Styles with Subtle Architectural Dot Grid */
@@ -31,7 +32,7 @@ body {
   background-color: #F8F9FB;
   background-image: radial-gradient(rgba(139, 99, 181, 0.08) 1.2px, transparent 1.2px);
   background-size: 28px 28px;
-  color: #0f172a;
+  color: #1E293B;
   line-height: 1.5;
   min-height: 100vh;
   margin: 0;
@@ -93,7 +94,7 @@ button:focus-visible,
 a:focus-visible,
 [role="button"]:focus-visible,
 [tabindex]:not(input):not(select):not(textarea):focus-visible {
-  outline: 2px solid #8B63B5;
+  outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
 
@@ -238,6 +239,17 @@ a.btn:active,
 [class*="btn-"]:active {
   opacity: 0.92;
   transform: scale(0.98);
+}
+
+/* Ensure white text & icons on primary purple / text-white buttons */
+button.text-white,
+a.text-white,
+button.text-white span,
+button.text-white svg,
+button[class*="from-[#8B63B5]"].text-white,
+button[class*="bg-[#8B63B5]"].text-white,
+button[class*="bg-[#764EA0]"].text-white {
+  color: #FFFFFF !important;
 }
 
 /* 1. Primary Buttons */
@@ -593,16 +605,16 @@ a.btn:disabled svg {
 }
 
 /* Sidebar individual menu item labels: dark readable text with 400/500 weight */
-.hotel-owner-panel aside button:not(.sidebar-group-header):not([class*="tracking-wider"]):not([class*="from-[#8E65B8]"]):not([class*="from-[#0284C7]"]) span:not(.badge) {
+.hotel-owner-panel aside button:not(.sidebar-group-header):not([class*="tracking-wider"]):not([class*="from-[#8B63B5]"]):not([class*="from-[#8B63B5]"]) span:not(.badge) {
   font-weight: 400 !important;
   color: #0f172a;
 }
 
 /* Active & Primary Purple Gradient Buttons always render crisp white text & icons */
-.hotel-owner-panel button[class*="from-[#8E65B8]"],
-.hotel-owner-panel button[class*="from-[#8E65B8]"] *,
-.hotel-owner-panel a[class*="from-[#8E65B8]"],
-.hotel-owner-panel a[class*="from-[#8E65B8]"] *,
+.hotel-owner-panel button[class*="from-[#8B63B5]"],
+.hotel-owner-panel button[class*="from-[#8B63B5]"] *,
+.hotel-owner-panel a[class*="from-[#8B63B5]"],
+.hotel-owner-panel a[class*="from-[#8B63B5]"] *,
 .hotel-owner-panel button.bg-\[\#8B63B5\],
 .hotel-owner-panel button.bg-\[\#8B63B5\] *,
 .hotel-owner-panel a.bg-\[\#8B63B5\],
@@ -638,7 +650,7 @@ a.btn:disabled svg {
 }
 
 .hotel-owner-panel table tbody tr:hover {
-  background-color: #f4effa;
+  background-color: #F4EFFA;
 }
 
 .hotel-owner-panel input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
@@ -652,7 +664,7 @@ a.btn:disabled svg {
 .hotel-owner-panel input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
 .hotel-owner-panel select:focus,
 .hotel-owner-panel textarea:focus {
-  border-color: #8b63b5;
+  border-color: #8B63B5;
   box-shadow: 0 0 0 3px rgba(139, 99, 181, 0.14);
   outline: none;
 }

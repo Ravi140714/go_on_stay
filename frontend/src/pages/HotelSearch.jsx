@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+﻿import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { cleanTemporaryUrlParams } from '../utils/urlManager';
 import {
@@ -127,7 +127,6 @@ const calculateHotelMatchScore = (hotel, query) => {
 
 // Module-level caching for instantaneous rendering
 let cachedCities = null;
-let cachedAmenities = null;
 let cachedAllHotels = null;
 let cachedAllHotelsTimestamp = 0;
 
@@ -160,13 +159,11 @@ const HotelSearch = () => {
     return `${year}-${month}-${day}`;
   };
 
-  // Dynamic Cities & Amenities from API
+  // Dynamic Cities from API
   const [activeCities, setActiveCities] = useState([]);
-  const [backendAmenities, setBackendAmenities] = useState([]);
 
   useEffect(() => {
     fetchCities();
-    fetchAmenities();
   }, []);
 
   const fetchCities = async () => {
@@ -184,29 +181,7 @@ const HotelSearch = () => {
     }
   };
 
-  const fetchAmenities = async () => {
-    if (cachedAmenities) {
-      setBackendAmenities(cachedAmenities);
-      return;
-    }
-    try {
-      const data = await hotelService.getAmenities();
-      const list = Array.isArray(data) ? data : (data?.results || []);
-      const names = list.map((item) => (typeof item === 'string' ? item : item.name)).filter(Boolean);
-      cachedAmenities = names;
-      setBackendAmenities(names);
-    } catch (e) {
-      setBackendAmenities([]);
-    }
-  };
-
-  const availableAmenities = useMemo(() => {
-    if (backendAmenities && backendAmenities.length > 0) {
-      const combined = [...new Set([...backendAmenities, ...defaultAmenities])];
-      return combined;
-    }
-    return defaultAmenities;
-  }, [backendAmenities]);
+  const availableAmenities = useMemo(() => defaultAmenities, []);
 
   const quickCities = useMemo(() => {
     const defaultList = [
@@ -697,7 +672,7 @@ const HotelSearch = () => {
                     key={city}
                     type="button"
                     onClick={() => handleQuickCitySelect(city)}
-                    className="px-3 py-1 rounded-full text-xs font-extrabold bg-[#F4EFFA] text-sky-800 hover:bg-[#F4EFFA] border border-[#E4D7F5] transition-all cursor-pointer"
+                    className="px-3 py-1 rounded-full text-xs font-extrabold bg-[#F4EFFA] text-[#764EA0] hover:bg-[#F4EFFA] border border-[#E4D7F5] transition-all cursor-pointer"
                   >
                     {city}
                   </button>
@@ -729,7 +704,7 @@ const HotelSearch = () => {
                     onClick={() => handleCardClick(hotel)}
                     className={`group bg-white rounded-2xl overflow-hidden border transition-all duration-200 cursor-pointer flex flex-col justify-between ${
                       isSelected
-                        ? 'border-[#8B63B5] ring-2 ring-sky-500/30 shadow-lg'
+                        ? 'border-[#8B63B5] ring-2 ring-[#8B63B5]/30 shadow-lg'
                         : isHovered
                         ? 'border-slate-300 shadow-md -translate-y-0.5'
                         : 'border-slate-200 hover:border-slate-300 hover:shadow-xs'
@@ -900,12 +875,12 @@ const HotelSearch = () => {
         >
           {mobileViewMode === 'list' ? (
             <>
-              <MapIcon className="w-4 h-4 text-sky-400" />
+              <MapIcon className="w-4 h-4 text-[#A47FD0]" />
               <span>Show Map</span>
             </>
           ) : (
             <>
-              <LayoutGrid className="w-4 h-4 text-sky-400" />
+              <LayoutGrid className="w-4 h-4 text-[#A47FD0]" />
               <span>Show List</span>
             </>
           )}

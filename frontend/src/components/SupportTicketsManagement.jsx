@@ -40,8 +40,13 @@ const SupportTicketsManagement = ({ usersList = [], hotelsList = [], bookingsLis
     setLoading(true);
     try {
       const res = await api.get('/payments/support-tickets/');
+      const ADMIN_CATEGORIES = new Set(['GENERAL_QUERY', 'PAYMENT_ISSUE', 'REFUND_REQUEST']);
       const list = res.data.results || res.data || [];
-      setTickets(Array.isArray(list) ? list : []);
+      const rawTickets = Array.isArray(list) ? list : [];
+      const adminTickets = rawTickets.filter((t) =>
+        ADMIN_CATEGORIES.has(String(t?.category || '').trim().toUpperCase())
+      );
+      setTickets(adminTickets);
     } catch (err) {
       console.error('Failed to load tickets:', err);
       const parsed = parseApiError(err, 'Failed to load support tickets from server.');
@@ -197,10 +202,10 @@ const SupportTicketsManagement = ({ usersList = [], hotelsList = [], bookingsLis
   // Category display helper
   const getCategoryBadge = (cat) => {
     const map = {
-      BOOKING: { label: 'Booking Issue', bg: 'bg-sky-50 text-sky-700 border-sky-200' },
+      BOOKING: { label: 'Booking Issue', bg: 'bg-[#F4EFFA] text-[#764EA0] border-[#E4D7F5]' },
       PAYMENT: { label: 'Payment Issue', bg: 'bg-amber-50 text-amber-700 border-amber-200' },
-      REFUND: { label: 'Refund Request', bg: 'bg-purple-50 text-purple-700 border-purple-200' },
-      HOTEL: { label: 'Hotel & Room', bg: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+      REFUND: { label: 'Refund Request', bg: 'bg-[#F4EFFA] text-[#764EA0] border-[#E4D7F5]' },
+      HOTEL: { label: 'Hotel & Room', bg: 'bg-[#F4EFFA] text-[#764EA0] border-[#E4D7F5]' },
       CANCELLATION: { label: 'Cancellation', bg: 'bg-rose-50 text-rose-700 border-rose-200' },
       ACCOUNT: { label: 'General Query', bg: 'bg-slate-50 text-slate-700 border-slate-200' },
       TECHNICAL: { label: 'Technical Bug', bg: 'bg-orange-50 text-orange-700 border-orange-200' },
@@ -234,9 +239,9 @@ const SupportTicketsManagement = ({ usersList = [], hotelsList = [], bookingsLis
       case 'CLOSED':
         return <span className="px-2.5 py-1 rounded-full text-[10px] font-black bg-slate-100 text-slate-600 border border-slate-200">CLOSED</span>;
       case 'IN_PROGRESS':
-        return <span className="px-2.5 py-1 rounded-full text-[10px] font-black bg-sky-50 text-sky-700 border border-sky-200 flex items-center gap-1"><Clock className="w-3 h-3 text-sky-600" /> IN PROGRESS</span>;
+        return <span className="px-2.5 py-1 rounded-full text-[10px] font-black bg-[#F4EFFA] text-[#764EA0] border border-[#E4D7F5] flex items-center gap-1"><Clock className="w-3 h-3 text-[#8B63B5]" /> IN PROGRESS</span>;
       case 'WAITING_FOR_USER':
-        return <span className="px-2.5 py-1 rounded-full text-[10px] font-black bg-purple-50 text-purple-700 border border-purple-200">WAITING GUEST</span>;
+        return <span className="px-2.5 py-1 rounded-full text-[10px] font-black bg-[#F4EFFA] text-[#764EA0] border border-[#E4D7F5]">WAITING GUEST</span>;
       case 'OPEN':
       default:
         return <span className="px-2.5 py-1 rounded-full text-[10px] font-black bg-rose-50 text-rose-700 border border-rose-200 flex items-center gap-1"><AlertCircle className="w-3 h-3 text-rose-600" /> OPEN</span>;
@@ -249,7 +254,7 @@ const SupportTicketsManagement = ({ usersList = [], hotelsList = [], bookingsLis
       <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="p-2 rounded-xl bg-purple-50 text-purple-700">
+            <span className="p-2 rounded-xl bg-[#F4EFFA] text-[#764EA0]">
               <MessageSquare className="w-5 h-5" />
             </span>
             <h2 className="text-xl font-black text-slate-900 tracking-tight">Support Tickets Management</h2>
@@ -258,17 +263,6 @@ const SupportTicketsManagement = ({ usersList = [], hotelsList = [], bookingsLis
             Monitor, assign to hotel owners, communicate with guests, and resolve platform support requests
           </p>
         </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            onClick={fetchTickets}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all cursor-pointer"
-            title="Refresh tickets list"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-purple-600' : ''}`} />
-            Refresh
-          </button>
-        </div>
       </div>
 
       {/* Navigation Filter Tabs */}
@@ -276,7 +270,7 @@ const SupportTicketsManagement = ({ usersList = [], hotelsList = [], bookingsLis
         {[
           { id: 'ALL', label: 'All Tickets', count: counts.all, color: 'text-slate-700' },
           { id: 'OPEN', label: 'Open', count: counts.open, color: 'text-rose-600' },
-          { id: 'IN_PROGRESS', label: 'In Progress', count: counts.inProgress, color: 'text-sky-600' },
+          { id: 'IN_PROGRESS', label: 'In Progress', count: counts.inProgress, color: 'text-[#8B63B5]' },
           { id: 'RESOLVED', label: 'Resolved', count: counts.resolved, color: 'text-emerald-600' },
           { id: 'URGENT', label: 'Urgent', count: counts.urgent, color: 'text-rose-700 font-black' },
         ].map(tab => (
@@ -308,7 +302,7 @@ const SupportTicketsManagement = ({ usersList = [], hotelsList = [], bookingsLis
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search by ticket #, subject, customer, or booking ID..."
-            className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold placeholder:text-slate-400 focus:outline-none focus:border-purple-600 shadow-2xs"
+            className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold placeholder:text-slate-400 focus:outline-none focus:border-[#8B63B5] shadow-2xs"
           />
           {searchQuery && (
             <button
@@ -325,7 +319,7 @@ const SupportTicketsManagement = ({ usersList = [], hotelsList = [], bookingsLis
           <select
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
-            className="w-full sm:w-auto px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:border-purple-600 shadow-2xs cursor-pointer"
+            className="w-full sm:w-auto px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:border-[#8B63B5] shadow-2xs cursor-pointer"
           >
             <option value="ALL">All Categories</option>
             <option value="BOOKING">Booking Issue</option>
@@ -343,7 +337,7 @@ const SupportTicketsManagement = ({ usersList = [], hotelsList = [], bookingsLis
       <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
         {loading ? (
           <div className="py-20 text-center space-y-3">
-            <div className="w-8 h-8 border-3 border-purple-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
+            <div className="w-8 h-8 border-3 border-[#8B63B5] border-t-transparent rounded-full animate-spin mx-auto"></div>
             <p className="text-xs font-bold text-slate-500">Loading support tickets...</p>
           </div>
         ) : filteredTickets.length === 0 ? (
@@ -378,10 +372,10 @@ const SupportTicketsManagement = ({ usersList = [], hotelsList = [], bookingsLis
                     <tr
                       key={t.id}
                       onClick={() => handleOpenTicket(t)}
-                      className="hover:bg-purple-50/40 transition-colors cursor-pointer group"
+                      className="hover:bg-[#F4EFFA]/40 transition-colors cursor-pointer group"
                     >
                       <td className="py-3.5 px-4">
-                        <div className="font-mono font-black text-purple-700 text-xs flex items-center gap-1">
+                        <div className="font-mono font-black text-[#764EA0] text-xs flex items-center gap-1">
                           #{t.ticket_number}
                         </div>
                         <div className="text-[10px] text-slate-400 font-semibold mt-0.5">
@@ -422,7 +416,7 @@ const SupportTicketsManagement = ({ usersList = [], hotelsList = [], bookingsLis
                       <td className="py-3.5 px-4">
                         {t.assigned_agent_name || (assignedOwner ? assignedOwner.get_full_name || assignedOwner.username : null) ? (
                           <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md">
-                            <Building2 className="w-3 h-3 text-purple-600" />
+                            <Building2 className="w-3 h-3 text-[#8B63B5]" />
                             {t.assigned_agent_name || (assignedOwner?.get_full_name || assignedOwner?.username)}
                           </span>
                         ) : (
@@ -435,7 +429,7 @@ const SupportTicketsManagement = ({ usersList = [], hotelsList = [], bookingsLis
                             e.stopPropagation();
                             handleOpenTicket(t);
                           }}
-                          className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-purple-700 text-white text-[11px] font-bold transition-all cursor-pointer inline-flex items-center gap-1"
+                          className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-[#764EA0] text-white text-[11px] font-bold transition-all cursor-pointer inline-flex items-center gap-1"
                         >
                           <Eye className="w-3 h-3" />
                           Manage
@@ -459,7 +453,7 @@ const SupportTicketsManagement = ({ usersList = [], hotelsList = [], bookingsLis
             <div className="p-5 border-b border-slate-200 bg-slate-50 flex items-start justify-between gap-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded-md bg-purple-100 text-purple-800 font-mono font-black text-xs">
+                  <span className="px-2.5 py-0.5 rounded-md bg-[#F4EFFA] text-[#764EA0] font-mono font-black text-xs">
                     Ticket #{selectedTicket.ticket_number}
                   </span>
                   {getStatusBadge(selectedTicket.status)}
@@ -492,8 +486,8 @@ const SupportTicketsManagement = ({ usersList = [], hotelsList = [], bookingsLis
                 <div className="bg-gradient-to-br from-slate-900 to-slate-800 text-white p-5 rounded-2xl shadow-md border border-slate-700 space-y-3">
                   <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
                     <div className="flex items-center gap-2">
-                      <Building2 className="w-4 h-4 text-purple-400" />
-                      <span className="text-xs font-black tracking-wide uppercase text-purple-300">
+                      <Building2 className="w-4 h-4 text-[#A47FD0]" />
+                      <span className="text-xs font-black tracking-wide uppercase text-[#E4D7F5]">
                         Linked Reservation Details
                       </span>
                     </div>
@@ -523,7 +517,7 @@ const SupportTicketsManagement = ({ usersList = [], hotelsList = [], bookingsLis
                     </div>
                     <div>
                       <div className="text-[10px] text-slate-400 uppercase font-black">Check-in / Check-out</div>
-                      <div className="font-bold text-purple-200 mt-0.5">
+                      <div className="font-bold text-[#E4D7F5] mt-0.5">
                         {linkedBooking?.check_in || 'N/A'} → {linkedBooking?.check_out || 'N/A'}
                       </div>
                     </div>
@@ -548,13 +542,13 @@ const SupportTicketsManagement = ({ usersList = [], hotelsList = [], bookingsLis
               )}
 
               {/* Initial Customer Issue Box */}
-              <div className="p-4 rounded-2xl bg-purple-50/50 border border-purple-200/80 space-y-2">
+              <div className="p-4 rounded-2xl bg-[#F4EFFA]/50 border border-[#E4D7F5]/80 space-y-2">
                 <div className="flex items-center justify-between text-xs">
-                  <div className="font-black text-purple-900 flex items-center gap-1.5">
-                    <User className="w-3.5 h-3.5 text-purple-600" />
+                  <div className="font-black text-[#764EA0] flex items-center gap-1.5">
+                    <User className="w-3.5 h-3.5 text-[#8B63B5]" />
                     <span>Customer Issue Description</span>
                   </div>
-                  <span className="text-[11px] font-semibold text-purple-700">
+                  <span className="text-[11px] font-semibold text-[#764EA0]">
                     {new Date(selectedTicket.created_at).toLocaleString('en-IN')}
                   </span>
                 </div>
@@ -587,7 +581,7 @@ const SupportTicketsManagement = ({ usersList = [], hotelsList = [], bookingsLis
                           key={m.id}
                           className={`p-3.5 rounded-2xl space-y-1.5 text-xs ${
                             isAdminMsg
-                              ? 'bg-purple-100/70 border border-purple-200 ml-6 text-purple-950'
+                              ? 'bg-[#F4EFFA]/70 border border-[#E4D7F5] ml-6 text-sky-950'
                               : isOwnerMsg
                               ? 'bg-amber-50 border border-amber-200 ml-4 mr-4 text-amber-950'
                               : 'bg-white border border-slate-200 mr-6 text-slate-900 shadow-2xs'
@@ -595,7 +589,7 @@ const SupportTicketsManagement = ({ usersList = [], hotelsList = [], bookingsLis
                         >
                           <div className="flex items-center justify-between text-[11px] font-black border-b border-black/5 pb-1">
                             <div className="flex items-center gap-1.5">
-                              {isAdminMsg && <ShieldCheck className="w-3.5 h-3.5 text-purple-600" />}
+                              {isAdminMsg && <ShieldCheck className="w-3.5 h-3.5 text-[#8B63B5]" />}
                               {isOwnerMsg && <Building2 className="w-3.5 h-3.5 text-amber-600" />}
                               {!isAdminMsg && !isOwnerMsg && <User className="w-3.5 h-3.5 text-slate-500" />}
                               <span>{m.sender_name || (isAdminMsg ? 'GoOnStay Support Admin' : 'Customer')}</span>
@@ -614,12 +608,12 @@ const SupportTicketsManagement = ({ usersList = [], hotelsList = [], bookingsLis
 
                           {m.attachment_url && (
                             <div className="pt-1.5 flex items-center gap-2">
-                              <Paperclip className="w-3.5 h-3.5 text-purple-600" />
+                              <Paperclip className="w-3.5 h-3.5 text-[#8B63B5]" />
                               <a
                                 href={m.attachment_url}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="text-[11px] font-bold text-purple-700 hover:underline flex items-center gap-1"
+                                className="text-[11px] font-bold text-[#764EA0] hover:underline flex items-center gap-1"
                               >
                                 View Attachment <ExternalLink className="w-3 h-3" />
                               </a>
@@ -635,7 +629,7 @@ const SupportTicketsManagement = ({ usersList = [], hotelsList = [], bookingsLis
               {/* Reply Form */}
               <form onSubmit={handleSendReply} className="space-y-3 bg-slate-50 p-4 rounded-2xl border border-slate-200">
                 <div className="text-xs font-black text-slate-800 flex items-center gap-1">
-                  <Send className="w-3.5 h-3.5 text-purple-600" />
+                  <Send className="w-3.5 h-3.5 text-[#8B63B5]" />
                   <span>Reply to Customer & Participants</span>
                 </div>
 
@@ -645,7 +639,7 @@ const SupportTicketsManagement = ({ usersList = [], hotelsList = [], bookingsLis
                   value={replyText}
                   onChange={(e) => setReplyText(e.target.value)}
                   placeholder="Type an official resolution, status update, or message to customer..."
-                  className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-purple-600 shadow-2xs"
+                  className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-[#8B63B5] shadow-2xs"
                 />
 
                 <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
@@ -656,14 +650,14 @@ const SupportTicketsManagement = ({ usersList = [], hotelsList = [], bookingsLis
                       value={replyAttachment}
                       onChange={(e) => setReplyAttachment(e.target.value)}
                       placeholder="Attachment URL (optional image / proof link)"
-                      className="px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs w-full sm:w-64 focus:outline-none focus:border-purple-600"
+                      className="px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs w-full sm:w-64 focus:outline-none focus:border-[#8B63B5]"
                     />
                   </div>
 
                   <button
                     type="submit"
                     disabled={sendingReply || !replyText.trim()}
-                    className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-purple-700 hover:bg-purple-800 disabled:opacity-50 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer"
+                    className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-[#764EA0] hover:bg-[#764EA0] disabled:opacity-50 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer"
                   >
                     <Send className="w-3.5 h-3.5" />
                     {sendingReply ? 'Sending Reply...' : 'Send Official Reply'}
@@ -687,7 +681,7 @@ const SupportTicketsManagement = ({ usersList = [], hotelsList = [], bookingsLis
                     <select
                       value={selectedOwnerId}
                       onChange={(e) => setSelectedOwnerId(e.target.value)}
-                      className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold focus:outline-none focus:border-purple-600 cursor-pointer"
+                      className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold focus:outline-none focus:border-[#8B63B5] cursor-pointer"
                     >
                       <option value="">-- Choose Hotel Owner --</option>
                       {hotelOwners.map(owner => (
@@ -700,7 +694,7 @@ const SupportTicketsManagement = ({ usersList = [], hotelsList = [], bookingsLis
                       type="button"
                       onClick={handleAssignOwner}
                       disabled={updatingTicket || !selectedOwnerId || String(selectedOwnerId) === String(selectedTicket.assigned_agent)}
-                      className="w-full py-1.5 px-3 rounded-lg bg-slate-900 hover:bg-purple-700 disabled:opacity-40 text-white text-[11px] font-bold transition-all cursor-pointer flex items-center justify-center gap-1"
+                      className="w-full py-1.5 px-3 rounded-lg bg-slate-900 hover:bg-[#764EA0] disabled:opacity-40 text-white text-[11px] font-bold transition-all cursor-pointer flex items-center justify-center gap-1"
                     >
                       <UserCheck className="w-3 h-3" />
                       Assign Ticket
@@ -716,7 +710,7 @@ const SupportTicketsManagement = ({ usersList = [], hotelsList = [], bookingsLis
                       value={selectedTicket.priority}
                       onChange={(e) => handleUpdateTicketField({ priority: e.target.value }, `Priority set to ${e.target.value}`)}
                       disabled={updatingTicket}
-                      className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold focus:outline-none focus:border-purple-600 cursor-pointer"
+                      className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold focus:outline-none focus:border-[#8B63B5] cursor-pointer"
                     >
                       <option value="LOW">Low</option>
                       <option value="MEDIUM">Medium</option>
@@ -737,7 +731,7 @@ const SupportTicketsManagement = ({ usersList = [], hotelsList = [], bookingsLis
                       value={selectedTicket.status}
                       onChange={(e) => handleUpdateTicketField({ status: e.target.value }, `Status updated to ${e.target.value}`)}
                       disabled={updatingTicket}
-                      className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold focus:outline-none focus:border-purple-600 cursor-pointer"
+                      className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold focus:outline-none focus:border-[#8B63B5] cursor-pointer"
                     >
                       <option value="OPEN">Open</option>
                       <option value="IN_PROGRESS">In Progress</option>
@@ -749,7 +743,7 @@ const SupportTicketsManagement = ({ usersList = [], hotelsList = [], bookingsLis
                       type="button"
                       onClick={() => setShowResolveConfirm(true)}
                       disabled={updatingTicket || selectedTicket.status === 'RESOLVED'}
-                      className="w-full py-1.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-[11px] font-black transition-all cursor-pointer flex items-center justify-center gap-1"
+                      className="w-full py-1.5 px-3 rounded-lg bg-[#8B63B5] hover:bg-[#764EA0] disabled:opacity-40 text-white text-[11px] font-black transition-all cursor-pointer flex items-center justify-center gap-1"
                     >
                       <CheckCircle2 className="w-3 h-3" />
                       Mark as Resolved
@@ -802,7 +796,7 @@ const SupportTicketsManagement = ({ usersList = [], hotelsList = [], bookingsLis
               <button
                 type="button"
                 onClick={handleResolveTicket}
-                className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-sm cursor-pointer"
+                className="flex-1 py-2.5 rounded-xl bg-[#8B63B5] hover:bg-[#764EA0] text-white text-xs font-black shadow-sm cursor-pointer"
               >
                 Confirm Resolve
               </button>

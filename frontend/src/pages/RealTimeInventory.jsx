@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Calendar, Layers, CheckCircle2, RefreshCw, Zap, ShieldCheck,
@@ -60,7 +60,7 @@ const RealTimeInventory = () => {
 
           <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-tight mb-6 text-slate-900">
             Real-Time Room Inventory & <br />
-            <span className="bg-gradient-to-r from-[#8E65B8] via-[#8B63B5] to-[#A47FD0] bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-[#8B63B5] via-[#8B63B5] to-[#A47FD0] bg-clip-text text-transparent">
               Zero Double-Booking Guarantee
             </span>
           </h1>
@@ -72,7 +72,7 @@ const RealTimeInventory = () => {
           <div className="flex flex-wrap items-center justify-center gap-4">
             <Link
               to="/login"
-              className="px-8 py-3.5 rounded-2xl bg-gradient-to-r from-[#8E65B8] to-[#A47FD0] hover:brightness-105 text-white font-extrabold text-sm shadow-lg shadow-[#8E65B8]/25 hover:scale-105 transition-all flex items-center gap-2 group cursor-pointer"
+              className="px-8 py-3.5 rounded-2xl bg-gradient-to-r from-[#8B63B5] to-[#A47FD0] hover:brightness-105 text-white font-extrabold text-sm shadow-lg shadow-[#8B63B5]/25 hover:scale-105 transition-all flex items-center gap-2 group cursor-pointer"
             >
               <span>Access Inventory Dashboard</span>
               <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
@@ -91,7 +91,7 @@ const RealTimeInventory = () => {
       {/* REAL INVENTORY LIVE MONITOR */}
       <section className="py-16 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-3xl mx-auto mb-12">
-          <span className="text-xs font-extrabold text-teal-600 uppercase tracking-widest block mb-2">
+          <span className="text-xs font-extrabold text-[#8B63B5] uppercase tracking-widest block mb-2">
             Live Database Inventory
           </span>
           <h2 className="text-2xl sm:text-4xl font-black text-slate-900">
@@ -106,7 +106,7 @@ const RealTimeInventory = () => {
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between pb-6 mb-6 border-b border-slate-100 gap-4">
             <div>
               <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
-                <Building2 className="w-4 h-4 text-teal-600" />
+                <Building2 className="w-4 h-4 text-[#8B63B5]" />
                 Live Property Room Categories & Availability
               </h3>
               <p className="text-xs text-slate-400 font-bold mt-0.5">
@@ -121,7 +121,7 @@ const RealTimeInventory = () => {
 
           {loading ? (
             <div className="py-16 text-center space-y-3">
-              <div className="w-8 h-8 border-4 border-teal-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
+              <div className="w-8 h-8 border-4 border-[#8B63B5] border-t-transparent rounded-full animate-spin mx-auto"></div>
               <p className="text-xs font-bold text-slate-500">Loading live inventory...</p>
             </div>
           ) : liveRooms.length === 0 ? (
@@ -147,7 +147,7 @@ const RealTimeInventory = () => {
                 return (
                   <div
                     key={room.id}
-                    className="rounded-2xl border border-slate-200 bg-white hover:border-teal-400 transition-all shadow-xs hover:shadow-lg overflow-hidden group flex flex-col justify-between"
+                    className="rounded-2xl border border-slate-200 bg-white hover:border-[#A47FD0] transition-all shadow-xs hover:shadow-lg overflow-hidden group flex flex-col justify-between"
                   >
                     <div>
                       {imgUrl && (
@@ -166,7 +166,7 @@ const RealTimeInventory = () => {
                       <div className="p-5 space-y-2">
                         {!imgUrl && (
                           <div className="flex justify-between items-start mb-2">
-                            <span className="text-[10px] font-bold text-teal-700 bg-teal-50 border border-teal-200 px-1.5 py-0.5 rounded">
+                            <span className="text-[10px] font-bold text-[#764EA0] bg-[#F4EFFA] border border-[#E4D7F5] px-1.5 py-0.5 rounded">
                               {room.room_type}
                             </span>
                             {getStatusBadge(isAvail, remaining)}
@@ -177,11 +177,11 @@ const RealTimeInventory = () => {
                           <span className="text-[11px] font-bold text-slate-500 block uppercase tracking-wider truncate">
                             {room.hotel_name || 'Verified Property'} • {room.hotel_city || 'India'}
                           </span>
-                          <h4 className="text-sm font-black text-slate-900 group-hover:text-teal-700 transition-colors truncate">
+                          <h4 className="text-sm font-black text-slate-900 group-hover:text-[#764EA0] transition-colors truncate">
                             {room.title}
                           </h4>
                           {imgUrl && (
-                            <span className="text-[10px] font-bold text-teal-700 bg-teal-50 border border-teal-200 px-1.5 py-0.5 rounded mt-1 inline-block">
+                            <span className="text-[10px] font-bold text-[#764EA0] bg-[#F4EFFA] border border-[#E4D7F5] px-1.5 py-0.5 rounded mt-1 inline-block">
                               {room.room_type}
                             </span>
                           )}
@@ -190,14 +190,14 @@ const RealTimeInventory = () => {
                     </div>
 
                     <div className="px-5 pb-5 pt-2 border-t border-slate-100 flex justify-between items-center text-xs">
-                      <span className="font-bold text-teal-600">
+                      <span className="font-bold text-[#8B63B5]">
                         ₹{parseFloat(room.price_per_night || 0).toLocaleString('en-IN')}{' '}
                         <span className="text-slate-400 text-[10px]">/ night</span>
                       </span>
                       {room.hotel && (
                         <Link
                           to={`/hotels/${room.hotel}`}
-                          className="text-[11px] font-extrabold text-teal-600 hover:text-teal-800 flex items-center gap-1 group-hover:translate-x-0.5 transition-transform"
+                          className="text-[11px] font-extrabold text-[#8B63B5] hover:text-[#764EA0] flex items-center gap-1 group-hover:translate-x-0.5 transition-transform"
                         >
                           <span>View Hotel</span>
                           <ArrowRight className="w-3 h-3" />
@@ -210,14 +210,14 @@ const RealTimeInventory = () => {
             </div>
           )}
 
-          <div className="mt-6 p-4 rounded-2xl bg-teal-50 border border-teal-200 text-teal-900 text-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div className="mt-6 p-4 rounded-2xl bg-[#F4EFFA] border border-[#E4D7F5] text-[#764EA0] text-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <span className="font-bold flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-teal-600 shrink-0" />
+              <Sparkles className="w-4 h-4 text-[#8B63B5] shrink-0" />
               Full inventory controls with room photos, amenity tags & pricing tiers are managed live in your Owner Portal.
             </span>
             <Link
               to="/login"
-              className="text-teal-700 hover:text-teal-900 font-black flex items-center gap-1 text-xs shrink-0 underline"
+              className="text-[#764EA0] hover:text-[#764EA0] font-black flex items-center gap-1 text-xs shrink-0 underline"
             >
               Sign In to Owner Portal →
             </Link>
@@ -228,7 +228,7 @@ const RealTimeInventory = () => {
       {/* CORE FEATURES GRID */}
       <section className="py-16 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-2xl mx-auto mb-14 space-y-2">
-          <span className="text-xs font-extrabold text-teal-600 uppercase tracking-widest block">
+          <span className="text-xs font-extrabold text-[#8B63B5] uppercase tracking-widest block">
             Enterprise Architecture
           </span>
           <h2 className="text-2xl sm:text-4xl font-black text-slate-900">
@@ -242,7 +242,7 @@ const RealTimeInventory = () => {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
           
           <div className="bg-white p-7 rounded-3xl border border-slate-200/90 shadow-sm space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-teal-50 border border-teal-200 flex items-center justify-center text-teal-600">
+            <div className="w-12 h-12 rounded-2xl bg-[#F4EFFA] border border-[#E4D7F5] flex items-center justify-center text-[#8B63B5]">
               <Calendar className="w-6 h-6" />
             </div>
             <h3 className="text-lg font-black text-slate-900">Date-Overlap Reservation Engine</h3>
@@ -252,7 +252,7 @@ const RealTimeInventory = () => {
           </div>
 
           <div className="bg-white p-7 rounded-3xl border border-slate-200/90 shadow-sm space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-cyan-50 border border-cyan-200 flex items-center justify-center text-cyan-600">
+            <div className="w-12 h-12 rounded-2xl bg-[#F4EFFA] border border-[#E4D7F5] flex items-center justify-center text-[#8B63B5]">
               <Sliders className="w-6 h-6" />
             </div>
             <h3 className="text-lg font-black text-slate-900">Dynamic Pricing & Surge Rules</h3>
@@ -262,7 +262,7 @@ const RealTimeInventory = () => {
           </div>
 
           <div className="bg-white p-7 rounded-3xl border border-slate-200/90 shadow-sm space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-purple-50 border border-purple-200 flex items-center justify-center text-purple-600">
+            <div className="w-12 h-12 rounded-2xl bg-[#F4EFFA] border border-[#E4D7F5] flex items-center justify-center text-[#8B63B5]">
               <Bell className="w-6 h-6" />
             </div>
             <h3 className="text-lg font-black text-slate-900">Instant SMS & Email Alerts</h3>
@@ -276,7 +276,7 @@ const RealTimeInventory = () => {
 
       {/* BOTTOM CTA */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
-        <div className="bg-gradient-to-r from-teal-700 via-teal-800 to-slate-900 rounded-3xl p-8 sm:p-12 text-white shadow-2xl relative overflow-hidden flex flex-col md:flex-row items-center justify-between gap-8">
+        <div className="bg-gradient-to-r from-[#764EA0] via-[#764EA0] to-slate-900 rounded-3xl p-8 sm:p-12 text-white shadow-2xl relative overflow-hidden flex flex-col md:flex-row items-center justify-between gap-8">
           <div className="space-y-3 text-center md:text-left max-w-xl">
             <span className="px-3.5 py-1 rounded-full bg-white/20 text-white text-[11px] font-black uppercase tracking-wider inline-block">
               Hotelier Cloud Console
@@ -284,7 +284,7 @@ const RealTimeInventory = () => {
             <h3 className="text-2xl sm:text-4xl font-black tracking-tight leading-tight">
               Manage Your Rooms In Real Time
             </h3>
-            <p className="text-xs sm:text-sm text-teal-100 font-medium">
+            <p className="text-xs sm:text-sm text-[#F4EFFA] font-medium">
               Log in to your Owner Portal or list your hotel property to access full inventory management tools today.
             </p>
           </div>
@@ -292,7 +292,7 @@ const RealTimeInventory = () => {
           <div className="flex flex-col sm:flex-row items-center gap-3 shrink-0">
             <Link
               to="/login"
-              className="px-8 py-3.5 rounded-2xl bg-white text-teal-800 hover:bg-slate-50 font-extrabold text-sm shadow-xl hover:scale-105 transition-all text-center cursor-pointer"
+              className="px-8 py-3.5 rounded-2xl bg-white text-[#764EA0] hover:bg-slate-50 font-extrabold text-sm shadow-xl hover:scale-105 transition-all text-center cursor-pointer"
             >
               Sign In to Owner Portal →
             </Link>

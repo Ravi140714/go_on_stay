@@ -83,7 +83,7 @@ const getCityIconSvg = (cityName) => {
   // Modern Metro & Tech
   if (lower.includes('bengaluru') || lower.includes('bangalore') || lower.includes('pune') || lower.includes('surat') || lower.includes('delhi') || lower.includes('hyderabad')) {
     return `
-      <svg class="w-4 h-4 text-sky-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <svg class="w-4 h-4 text-[#8B63B5]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/>
         <path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/>
         <path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/>
@@ -97,7 +97,7 @@ const getCityIconSvg = (cityName) => {
 
   // Default Travel / Mountain
   return `
-    <svg class="w-4 h-4 text-indigo-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <svg class="w-4 h-4 text-[#8B63B5]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
       <path d="m8 3 4 8 5-5 5 15H2L8 3z"/>
     </svg>
   `;
@@ -401,7 +401,7 @@ const TripMapView = ({
           font-weight: 900;
           padding: 1px 5px;
           border-radius: 9999px;
-          box-shadow: 0 2px 5px rgba(2, 132, 199, 0.4);
+          box-shadow: 0 2px 5px rgba(139, 99, 181, 0.4);
           border: 1.5px solid #ffffff;
         }
         .trip-pin-pointer {
@@ -435,14 +435,14 @@ const TripMapView = ({
           color: #8B63B5;
           font-weight: 900;
           background: #ffffff;
-          box-shadow: 0 4px 10px rgba(2, 132, 199, 0.2);
+          box-shadow: 0 4px 10px rgba(139, 99, 181, 0.2);
         }
         .trip-pin-label.label-selected {
           background: #8B63B5 !important;
           color: #ffffff !important;
           font-weight: 900 !important;
           border-color: #8B63B5 !important;
-          box-shadow: 0 4px 12px rgba(2, 132, 199, 0.35) !important;
+          box-shadow: 0 4px 12px rgba(139, 99, 181, 0.35) !important;
         }
       `}</style>
     </div>

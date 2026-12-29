@@ -23,8 +23,6 @@ export const staffAuthService = {
     const loginIdentifier = identifier || username;
     const payload = {
       identifier: loginIdentifier,
-      username: loginIdentifier,
-      login_id: loginIdentifier,
       password,
     };
     const response = await apiClient.post(ENDPOINTS.STAFF.LOGIN, payload);

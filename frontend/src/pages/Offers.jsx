@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Tag, Sparkles, Percent, Gift, CheckCircle2, Copy,
@@ -60,7 +60,7 @@ const Offers = () => {
 
           <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-tight mb-6 text-slate-900">
             Exclusive Hotel Offers & <br />
-            <span className="bg-gradient-to-r from-[#8E65B8] via-[#8B63B5] to-[#A47FD0] bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-[#8B63B5] via-[#8B63B5] to-[#A47FD0] bg-clip-text text-transparent">
               Direct Booking Savings
             </span>
           </h1>

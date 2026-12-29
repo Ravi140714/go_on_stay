@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+﻿import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import {
   Building2, User, Mail, Phone, Lock, CheckCircle2, ShieldCheck,
@@ -963,7 +963,7 @@ const BecomeHost = () => {
               {/* Connecting line aligned with bottom indicator circles */}
               <div className="absolute bottom-3 left-8 right-8 h-1 bg-blue-200/80 rounded-full z-0"></div>
               <div
-                className="absolute bottom-3 left-8 h-1 bg-teal-400 rounded-full z-0 transition-all duration-500"
+                className="absolute bottom-3 left-8 h-1 bg-[#A47FD0] rounded-full z-0 transition-all duration-500"
                 style={{ width: `calc((100% - 4rem) * ${(step - 1) / 8})` }}
               ></div>
 

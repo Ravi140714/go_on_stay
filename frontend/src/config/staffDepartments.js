@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Centralized Staff Departments & Navigation Configuration
  * 
  * Defines the 5 strict staff departments, their authoritative codes,
@@ -49,7 +49,7 @@ export const DEPARTMENT_CONFIGS = {
     portalName: 'Reservation Portal',
     portalPath: '/staff/reservation',
     badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',
-    accentColor: '#0284c7', // Sky-600
+    accentColor: '#8B63B5', // Sky-600
     icon: CalendarCheck,
     description: 'Guest bookings, stay reservations, check-in & check-out coordination.',
     allowedRoles: ['STAFF', 'HOTEL_STAFF', 'ADMIN', 'SUPER_ADMIN'],

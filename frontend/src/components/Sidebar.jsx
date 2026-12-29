@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import {
   ChevronDown, ChevronRight, Search, LogOut,
@@ -139,7 +139,7 @@ const Sidebar = ({
                 className={`text-[14px] font-black tracking-tight truncate transition-colors leading-snug ${
                   isLuxury
                     ? 'text-white group-hover:text-[#F3E5AB]'
-                    : 'text-slate-900 group-hover:text-sky-700'
+                    : 'text-slate-900 group-hover:text-[#764EA0]'
                 }`}
               >
                 {t(title)}
@@ -150,7 +150,7 @@ const Sidebar = ({
                     className={`px-1.5 py-0.5 rounded-md text-[8.5px] font-black uppercase tracking-wider whitespace-nowrap inline-flex items-center leading-none ${
                       isLuxury
                         ? 'bg-[#D4AF37]/15 text-[#F3E5AB] border border-[#D4AF37]/40 shadow-xs'
-                        : 'bg-[#eaf3f9] text-sky-800 border border-sky-200 shadow-2xs'
+                        : 'bg-[#eaf3f9] text-[#764EA0] border border-[#E4D7F5] shadow-2xs'
                     }`}
                   >
                     {badgeText}
@@ -167,7 +167,7 @@ const Sidebar = ({
             className={`p-1.5 rounded-lg transition-colors cursor-pointer shrink-0 ml-1 outline-none focus:outline-none ${
               isLuxury
                 ? 'text-slate-400 hover:text-white hover:bg-[#1E2028]'
-                : 'text-slate-500 hover:text-sky-700 hover:bg-sky-50'
+                : 'text-slate-500 hover:text-[#764EA0] hover:bg-[#F4EFFA]'
             }`}
             title="Collapse sidebar"
             aria-label="Collapse sidebar"
@@ -213,7 +213,7 @@ const Sidebar = ({
                         isActive
                           ? isLuxury
                             ? 'bg-gradient-to-r from-[#BF8E36] via-[#D8A74B] to-[#BF8E36] text-white shadow-md shadow-amber-950/40'
-                            : 'bg-[#0284C7] text-white shadow-[0_4px_12px_rgba(2,132,199,0.25)]'
+                            : 'bg-[#8B63B5] text-white shadow-[0_4px_12px_rgba(139, 99, 181,0.25)]'
                           : isLuxury
                           ? 'text-slate-400 hover:text-[#F3E5AB] hover:bg-[#1A1C22]'
                           : 'text-[#475569] hover:text-[#0F172A] hover:bg-slate-100/80'
@@ -237,12 +237,12 @@ const Sidebar = ({
                   className={`sidebar-group-header w-full flex items-center justify-between px-2.5 pt-1.5 pb-1 text-[10.5px] font-black uppercase tracking-wider text-left transition-colors cursor-pointer outline-none focus:outline-none focus:ring-0 active:outline-none focus-visible:outline-none border-0 ring-0 ${
                     isLuxury
                       ? 'text-[#D4AF37] hover:text-[#F3E5AB]'
-                      : 'text-sky-700/80 hover:text-sky-900'
+                      : 'text-[#764EA0]/80 hover:text-[#764EA0]'
                   }`}
                 >
                   <span className="sidebar-group-title flex items-center gap-1.5 font-bold">
                     {group.icon && (
-                      <group.icon className={`w-3.5 h-3.5 ${isLuxury ? 'text-[#D4AF37]' : 'text-sky-600'}`} />
+                      <group.icon className={`w-3.5 h-3.5 ${isLuxury ? 'text-[#D4AF37]' : 'text-[#8B63B5]'}`} />
                     )}
                     {t(group.title)}
                   </span>
@@ -269,7 +269,7 @@ const Sidebar = ({
                             isActive
                               ? isLuxury
                                 ? 'bg-gradient-to-r from-[#BF8E36] via-[#D8A74B] to-[#BF8E36] text-white shadow-md shadow-amber-950/40 font-bold'
-                                : 'bg-[#0284C7] text-white font-black shadow-[0_4px_12px_rgba(2,132,199,0.25)]'
+                                : 'bg-[#8B63B5] text-white font-black shadow-[0_4px_12px_rgba(139, 99, 181,0.25)]'
                               : isLuxury
                               ? 'text-slate-400 hover:text-[#F3E5AB] hover:bg-[#1A1C22] font-medium'
                               : 'text-[#475569] hover:text-[#0F172A] hover:bg-slate-100/80 font-bold'
@@ -287,7 +287,7 @@ const Sidebar = ({
 
                         {/* Nested Sub-Menu List */}
                         {item.subItems && item.subItems.length > 0 && (
-                          <div className={`ml-5 pl-2 border-l space-y-0.5 py-0.5 ${isLuxury ? 'border-slate-800' : 'border-sky-100'}`}>
+                          <div className={`ml-5 pl-2 border-l space-y-0.5 py-0.5 ${isLuxury ? 'border-slate-800' : 'border-[#F4EFFA]'}`}>
                             {item.subItems.map((sub) => {
                               const isSubActive = activeTab === sub.id && (!sub.filter || sub.filterActive);
                               const SubIcon = sub.icon || ChevronRight;
@@ -303,7 +303,7 @@ const Sidebar = ({
                                     isSubActive
                                       ? isLuxury
                                         ? 'bg-[#BF8E36] text-white font-bold shadow-sm'
-                                        : 'bg-[#0284C7] text-white font-black shadow-[0_2px_8px_rgba(2,132,199,0.25)]'
+                                        : 'bg-[#8B63B5] text-white font-black shadow-[0_2px_8px_rgba(139, 99, 181,0.25)]'
                                       : isLuxury
                                       ? 'text-slate-400 hover:text-white hover:bg-slate-800/60'
                                       : 'text-[#475569] hover:text-[#0F172A] hover:bg-slate-100'
@@ -346,7 +346,7 @@ const Sidebar = ({
               className={`w-8 h-8 rounded-lg flex items-center justify-center font-black text-xs shrink-0 cursor-pointer transition-transform hover:scale-105 ${
                 isLuxury
                   ? 'bg-gradient-to-br from-[#D4AF37] to-[#C5A880] text-slate-950 shadow-xs'
-                  : 'bg-[#eaf3f9] border border-sky-200 text-sky-700'
+                  : 'bg-[#eaf3f9] border border-[#E4D7F5] text-[#764EA0]'
               }`}
               title="Open Sidebar"
             >
@@ -364,7 +364,7 @@ const Sidebar = ({
                 className={`w-7.5 h-7.5 rounded-lg flex items-center justify-center font-black text-xs shrink-0 ${
                   isLuxury
                     ? 'bg-gradient-to-br from-[#D4AF37] to-[#C5A880] text-slate-950 shadow-xs'
-                    : 'bg-[#eaf3f9] border border-sky-200 text-sky-700'
+                    : 'bg-[#eaf3f9] border border-[#E4D7F5] text-[#764EA0]'
                 }`}
               >
                 {user?.username?.charAt(0).toUpperCase() || 'A'}
@@ -373,7 +373,7 @@ const Sidebar = ({
                 <div className={`text-xs font-bold truncate leading-tight ${isLuxury ? 'text-white' : 'text-slate-900'}`}>
                   @{user?.username || 'admin'}
                 </div>
-                <div className={`text-[10px] font-medium uppercase truncate leading-tight ${isLuxury ? 'text-[#D4AF37]' : 'text-sky-700 font-bold'}`}>
+                <div className={`text-[10px] font-medium uppercase truncate leading-tight ${isLuxury ? 'text-[#D4AF37]' : 'text-[#764EA0] font-bold'}`}>
                   {user?.role || 'HOTEL_OWNER'}
                 </div>
               </div>
@@ -385,7 +385,7 @@ const Sidebar = ({
               className={`p-1.5 rounded-lg transition-colors shrink-0 cursor-pointer outline-none focus:outline-none focus:ring-0 active:outline-none focus-visible:outline-none border-0 ring-0 ${
                 isLuxury
                   ? 'text-slate-400 hover:text-rose-400 hover:bg-rose-950/40'
-                  : 'text-slate-400 hover:text-sky-700 hover:bg-sky-50'
+                  : 'text-slate-400 hover:text-[#764EA0] hover:bg-[#F4EFFA]'
               }`}
               title={t('logout')}
               aria-label={t('logout')}

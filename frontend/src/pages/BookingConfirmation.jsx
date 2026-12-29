@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import { cleanTemporaryUrlParams } from '../utils/urlManager';
 import {
@@ -163,7 +163,7 @@ const BookingConfirmation = () => {
             </div>
             <div className="flex items-center justify-between">
               <span className="text-slate-400 font-bold uppercase text-[10px]">Amount Payable</span>
-              <span className="font-black text-teal-700">₹{booking.total_amount}</span>
+              <span className="font-black text-[#764EA0]">₹{booking.total_amount}</span>
             </div>
           </div>
           <div className="space-y-2 pt-2">
@@ -224,9 +224,9 @@ const BookingConfirmation = () => {
         <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
           <button
             onClick={() => navigate('/my-bookings')}
-            className="text-xs font-extrabold text-slate-600 hover:text-[#0284C7] flex items-center gap-1.5 transition-colors"
+            className="text-xs font-extrabold text-slate-600 hover:text-[#8B63B5] flex items-center gap-1.5 transition-colors"
           >
-            <ArrowLeft className="w-4 h-4 text-[#0284C7]" /> Back to My Bookings
+            <ArrowLeft className="w-4 h-4 text-[#8B63B5]" /> Back to My Bookings
           </button>
 
 
@@ -235,7 +235,7 @@ const BookingConfirmation = () => {
         {/* Success or Cancellation/Refund Banner (Hidden when printing) */}
         {booking.booking_status === 'REFUNDED' || booking.payment_status === 'REFUNDED' || booking.booking_status === 'CANCELLED' ? (
           <div className="card-white p-8 border-2 border-emerald-500/30 text-center space-y-3 bg-gradient-to-b from-emerald-50/60 via-white to-white shadow-lg print:hidden">
-            <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-emerald-600 to-teal-600 flex items-center justify-center text-white mx-auto shadow-lg shadow-emerald-600/30">
+            <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-emerald-600 to-[#8B63B5] flex items-center justify-center text-white mx-auto shadow-lg shadow-emerald-600/30">
               <RotateCcw className="w-10 h-10 stroke-[2.5]" />
             </div>
             <h1 className="text-3xl font-black text-slate-900">
@@ -256,8 +256,8 @@ const BookingConfirmation = () => {
             </div>
           </div>
         ) : (
-          <div className="card-white p-8 border-2 border-sky-500/30 text-center space-y-3 bg-gradient-to-b from-sky-50/60 via-white to-white shadow-lg print:hidden">
-            <div className="w-16 h-16 rounded-full bg-[#0284C7] flex items-center justify-center text-white mx-auto shadow-lg shadow-sky-600/30">
+          <div className="card-white p-8 border-2 border-[#8B63B5]/30 text-center space-y-3 bg-gradient-to-b from-[#F4EFFA]/60 via-white to-white shadow-lg print:hidden">
+            <div className="w-16 h-16 rounded-full bg-[#8B63B5] flex items-center justify-center text-white mx-auto shadow-lg shadow-[#8B63B5]/30">
               <CheckCircle2 className="w-10 h-10 stroke-[2.5]" />
             </div>
             <h1 className="text-3xl font-black text-slate-900">Payment Verified & Booking Confirmed!</h1>
@@ -279,7 +279,7 @@ const BookingConfirmation = () => {
         <div className="receipt-sheet bg-white rounded-xl md:rounded-2xl p-3 md:p-10 border border-slate-200 shadow-xl space-y-3 md:space-y-6 text-slate-900">
           
           {/* 1. HEADER DESIGN */}
-          <div className="receipt-avoid-break flex flex-col sm:flex-row print:flex-row items-start sm:items-center print:items-center justify-between border-b-2 border-[#0284C7] pb-5 gap-4">
+          <div className="receipt-avoid-break flex flex-col sm:flex-row print:flex-row items-start sm:items-center print:items-center justify-between border-b-2 border-[#8B63B5] pb-5 gap-4">
             <div className="flex items-center gap-3.5 min-w-0">
               <img
                 src="/home-logo.png"
@@ -291,7 +291,7 @@ const BookingConfirmation = () => {
                   <h2 className="text-2xl font-black text-slate-900 tracking-tight leading-none">
                     GoOnStay
                   </h2>
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-[#0284C7]">
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-[#8B63B5]">
                     PREMIUM VACATION &amp; HOTEL STAYS
                   </span>
                 </div>
@@ -305,7 +305,7 @@ const BookingConfirmation = () => {
               <span className={`inline-block px-3 py-1 rounded-md font-black text-[11px] uppercase tracking-wider border ${
                 booking.booking_status === 'CANCELLED' || booking.booking_status === 'REFUNDED'
                   ? 'bg-amber-50 text-amber-800 border-amber-200'
-                  : 'bg-sky-50 text-[#0284C7] border-sky-200'
+                  : 'bg-[#F4EFFA] text-[#8B63B5] border-[#E4D7F5]'
               }`}>
                 STATUS: {booking.booking_status}
               </span>
@@ -372,7 +372,7 @@ const BookingConfirmation = () => {
             {/* LEFT: Property Details */}
             <div className="space-y-1.5 min-w-0">
               <span className="text-slate-900 uppercase tracking-wider font-black text-[10px] flex items-center gap-1.5">
-                <Building2 className="w-3.5 h-3.5 text-[#0284C7] shrink-0" /> Property Information
+                <Building2 className="w-3.5 h-3.5 text-[#8B63B5] shrink-0" /> Property Information
               </span>
               <h3 className="text-sm sm:text-base font-black text-slate-900 break-words leading-snug">
                 {t(booking.hotel_details?.name)}
@@ -392,7 +392,7 @@ const BookingConfirmation = () => {
             {/* RIGHT: Primary Guest Details */}
             <div className="space-y-1.5 min-w-0 sm:border-l print:border-l sm:pl-6 print:pl-6 border-slate-200">
               <span className="text-slate-900 uppercase tracking-wider font-black text-[10px] flex items-center gap-1.5">
-                <User className="w-3.5 h-3.5 text-[#0284C7] shrink-0" /> Guest Information
+                <User className="w-3.5 h-3.5 text-[#8B63B5] shrink-0" /> Guest Information
               </span>
               <h3 className="text-sm sm:text-base font-black text-slate-900 break-words leading-snug">
                 {booking.guest_name}
@@ -418,7 +418,7 @@ const BookingConfirmation = () => {
           {/* 4. RESERVATION DETAILS */}
           <div className="receipt-avoid-break space-y-2.5">
             <span className="text-slate-900 uppercase tracking-wider font-black text-[10px] flex items-center gap-1.5">
-              <Calendar className="w-3.5 h-3.5 text-[#0284C7]" /> Reservation Details
+              <Calendar className="w-3.5 h-3.5 text-[#8B63B5]" /> Reservation Details
             </span>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 print:grid-cols-3 gap-4 p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs">
@@ -499,7 +499,7 @@ const BookingConfirmation = () => {
                   </tr>
 
                   {mealUpgrade > 0 && (
-                    <tr className="bg-sky-50/40">
+                    <tr className="bg-[#F4EFFA]/40">
                       <td className="py-3 px-4 font-bold text-slate-900 align-top break-words">
                         Meal Plan Upgrade ({booking.meal_plan.replace(/_/g, ' ')})
                       </td>
@@ -567,11 +567,11 @@ const BookingConfirmation = () => {
                   )}
                 </tbody>
                 <tfoot>
-                  <tr className="bg-sky-50 border-t-2 border-[#0284C7] font-black text-sm">
+                  <tr className="bg-[#F4EFFA] border-t-2 border-[#8B63B5] font-black text-sm">
                     <td colSpan="2" className="py-3.5 px-4 uppercase tracking-wider text-slate-900">
                       Total Amount Paid
                     </td>
-                    <td className="py-3.5 px-4 text-right text-[#0284C7] text-base tabular-nums whitespace-nowrap">
+                    <td className="py-3.5 px-4 text-right text-[#8B63B5] text-base tabular-nums whitespace-nowrap">
                       ₹{totalPaid.toFixed(2)}
                     </td>
                   </tr>
@@ -616,7 +616,7 @@ const BookingConfirmation = () => {
               )}
               <div className="flex items-center justify-between pt-1.5 border-t border-slate-200 text-sm">
                 <span className="font-black text-slate-900">Final Amount Paid:</span>
-                <span className="font-black text-[#0284C7] tabular-nums">₹{totalPaid.toFixed(2)}</span>
+                <span className="font-black text-[#8B63B5] tabular-nums">₹{totalPaid.toFixed(2)}</span>
               </div>
             </div>
           </div>
@@ -624,7 +624,7 @@ const BookingConfirmation = () => {
           {/* 7. FOOTER */}
           <div className="receipt-avoid-break pt-4 border-t border-slate-200 flex flex-col sm:flex-row print:flex-row items-start sm:items-center print:items-center justify-between text-[11px] text-slate-500 font-semibold gap-2">
             <div className="flex items-center gap-1.5 text-slate-700 font-bold">
-              <ShieldCheck className="w-4 h-4 text-[#0284C7] shrink-0" />
+              <ShieldCheck className="w-4 h-4 text-[#8B63B5] shrink-0" />
               <span>GoOnStay Official Tax Invoice • Verified 256-Bit Encrypted Payment</span>
             </div>
             <div className="shrink-0">
@@ -645,7 +645,7 @@ const BookingConfirmation = () => {
 
           <Link
             to="/my-bookings"
-            className="py-3.5 px-8 rounded-xl bg-[#0284C7] hover:bg-sky-700 text-white text-xs font-black uppercase tracking-wider shadow-lg shadow-sky-600/25 text-center w-full sm:w-auto transition-colors"
+            className="py-3.5 px-8 rounded-xl bg-[#8B63B5] hover:bg-[#764EA0] text-white text-xs font-black uppercase tracking-wider shadow-lg shadow-[#8B63B5]/25 text-center w-full sm:w-auto transition-colors"
           >
             View All My Bookings
           </Link>

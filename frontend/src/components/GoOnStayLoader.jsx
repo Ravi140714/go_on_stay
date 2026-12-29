@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 
 /**
  * GoOnStayLoader – Premium Branded Loading Animation
@@ -12,7 +12,7 @@ import React from 'react';
  * - Dot 1, Dot 2, Dot 3 bounce sequentially with smooth CSS keyframes
  * - GoOnStay brand text positioned directly BELOW the three dots
  * - Both dots and brand text are perfectly center-aligned horizontally
- * - GoOnStay brand blue (#0284C7)
+ * - GoOnStay brand blue (#8B63B5)
  * - Supports fullscreen, page transition fallback, section, and inline modes
  * - Accessible with prefers-reduced-motion
  */

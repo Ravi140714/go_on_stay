@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import {
   ChevronDown, ChevronRight, PanelLeftClose, LogOut, X, LayoutDashboard
 } from 'lucide-react';
@@ -162,7 +162,7 @@ const OwnerSidebar = ({
                         title={item.label}
                         className={`w-9 h-9 flex items-center justify-center rounded-xl cursor-pointer transition-all duration-150 ${
                           isActive
-                            ? 'bg-gradient-to-r from-[#8E65B8] to-[#A47FD0] text-white shadow-md shadow-[#8E65B8]/25'
+                            ? 'bg-gradient-to-r from-[#8B63B5] to-[#A47FD0] text-white shadow-md shadow-[#8B63B5]/25'
                             : 'text-slate-600 hover:text-[#8B63B5] hover:bg-[#F4EFFA]'
                         }`}
                       >
@@ -203,7 +203,7 @@ const OwnerSidebar = ({
                             onClick={() => handleItemSelect(item.id, item.filter)}
                             className={`w-full flex items-center justify-between px-3 py-1.5 rounded-xl text-xs font-normal text-left cursor-pointer transition-all duration-150 ${
                               isActive
-                                ? 'bg-gradient-to-r from-[#8E65B8] to-[#A47FD0] text-white shadow-md shadow-[#8E65B8]/25'
+                                ? 'bg-gradient-to-r from-[#8B63B5] to-[#A47FD0] text-white shadow-md shadow-[#8B63B5]/25'
                                 : 'text-black hover:bg-[#F4EFFA] hover:text-[#8B63B5]'
                             }`}
                           >
@@ -261,7 +261,7 @@ const OwnerSidebar = ({
               <button
                 type="button"
                 onClick={() => setIsCollapsed(false)}
-                className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#8E65B8] to-[#A47FD0] text-white font-bold text-xs flex items-center justify-center cursor-pointer shadow-xs"
+                className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#8B63B5] to-[#A47FD0] text-white font-bold text-xs flex items-center justify-center cursor-pointer shadow-xs"
                 title="Open Sidebar"
               >
                 {user?.username?.charAt(0).toUpperCase() || 'H'}
@@ -278,7 +278,7 @@ const OwnerSidebar = ({
           ) : (
             <div className="p-2.5 rounded-xl bg-white border border-slate-200/80 flex items-center justify-between gap-2 shadow-2xs">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#8E65B8] to-[#A47FD0] text-white font-bold text-xs flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#8B63B5] to-[#A47FD0] text-white font-bold text-xs flex items-center justify-center shrink-0">
                   {user?.username?.charAt(0).toUpperCase() || 'H'}
                 </div>
                 <div className="min-w-0">

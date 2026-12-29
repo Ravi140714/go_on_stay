@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import { Bell, CheckCheck, Clock, ArrowLeft } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { notificationService } from '../services';
@@ -49,6 +49,73 @@ const Notifications = () => {
     }
   };
 
+  const getNotificationTargetUrl = (n) => {
+    if (!n) return user?.role === 'HOTEL_OWNER' ? '/owner/dashboard' : '/my-bookings';
+    const text = `${n.title || ''} ${n.message || n.body || ''}`;
+
+    const bookingMatch = text.match(/#?([A-Za-z]{2,4}-\d{4}-[A-Za-z0-9]+)/i) || text.match(/#([A-Za-z0-9_-]+)/);
+    const rawBookingId =
+      n.booking_id ||
+      n.booking?.booking_id ||
+      n.booking?.id ||
+      n.data?.booking_id ||
+      (bookingMatch ? bookingMatch[1] : null);
+    const bookingId = rawBookingId ? String(rawBookingId).replace(/^#/, '').trim() : null;
+
+    const isPayoutType =
+      n.notification_type === 'PAYOUT_DUE' ||
+      n.notification_type === 'PAYOUT_DISBURSED' ||
+      n.notification_type === 'PAYOUT_HOLD' ||
+      n.notification_type === 'PAYOUT_RELEASED' ||
+      /payout|escrow|settlement|holding period|matured/i.test(text);
+
+    const isOwner = user?.role === 'HOTEL_OWNER' || user?.is_owner;
+    const isAdmin = user?.role === 'ADMIN' || user?.is_superuser;
+
+    const isOwnerBookingType =
+      n.notification_type === 'NEW_BOOKING_OWNER' ||
+      n.notification_type === 'BOOKING_CANCELLED_OWNER' ||
+      (/booking/i.test(text) && /hotel|room|guest|reserved/i.test(text) && isOwner);
+
+    const isHotelApprovalType =
+      n.notification_type === 'HOTEL_APPROVED' ||
+      n.notification_type === 'HOTEL_REJECTED' ||
+      /hotel approved|hotel rejected/i.test(text);
+
+    if (isAdmin && (n.notification_type === 'PAYOUT_DUE' || isPayoutType)) {
+      return bookingId
+        ? `/admin/dashboard?tab=SETTLEMENTS&search=${encodeURIComponent(bookingId)}&highlight=${encodeURIComponent(bookingId)}`
+        : '/admin/dashboard?tab=SETTLEMENTS&filter=ELIGIBLE';
+    }
+
+    if (isOwner && isPayoutType) {
+      return bookingId
+        ? `/owner/dashboard/settlements?search=${encodeURIComponent(bookingId)}&highlight=${encodeURIComponent(bookingId)}`
+        : '/owner/dashboard/settlements';
+    }
+
+    if (isOwner && isOwnerBookingType) {
+      return bookingId
+        ? `/owner/dashboard/reservations?search=${encodeURIComponent(bookingId)}&bookingId=${encodeURIComponent(bookingId)}`
+        : '/owner/dashboard/reservations';
+    }
+
+    if (isOwner && isHotelApprovalType) {
+      return '/owner/dashboard/properties';
+    }
+
+    if (bookingId) {
+      return `/my-bookings?search=${encodeURIComponent(bookingId)}&bookingId=${encodeURIComponent(bookingId)}&highlight=${encodeURIComponent(bookingId)}`;
+    }
+
+    return isOwner ? '/owner/dashboard/properties' : '/my-bookings';
+  };
+
+  const handleOpenNotification = (n) => {
+    if (!n.is_read) handleMarkAsRead(n.id);
+    navigate(getNotificationTargetUrl(n));
+  };
+
   const unreadCount = notifications.filter((n) => !n.is_read).length;
 
   return (
@@ -74,7 +141,7 @@ const Notifications = () => {
           <button
             type="button"
             onClick={handleMarkAllAsRead}
-            className="text-xs font-bold text-[#0284C7] hover:underline flex items-center gap-1 cursor-pointer"
+            className="text-xs font-bold text-[#8B63B5] hover:underline flex items-center gap-1 cursor-pointer"
           >
             <CheckCheck className="w-4 h-4" /> Mark all read
           </button>
@@ -96,22 +163,50 @@ const Notifications = () => {
           {notifications.map((n) => (
             <div
               key={n.id}
-              onClick={() => !n.is_read && handleMarkAsRead(n.id)}
+              onClick={() => handleOpenNotification(n)}
               className={`bg-white rounded-2xl border p-3.5 transition-colors cursor-pointer ${
-                n.is_read ? 'border-slate-200/80' : 'border-[#0284C7]/40 bg-sky-50/30'
+                n.is_read ? 'border-slate-200/80' : 'border-[#8B63B5]/40 bg-[#F4EFFA]/30'
               }`}
             >
               <div className="flex items-start justify-between gap-2">
                 <h3 className="text-sm font-bold text-slate-900">{n.title || 'Notification'}</h3>
-                {!n.is_read && <span className="w-2 h-2 rounded-full bg-[#0284C7] shrink-0 mt-1.5" />}
+                {!n.is_read && <span className="w-2 h-2 rounded-full bg-[#8B63B5] shrink-0 mt-1.5" />}
               </div>
               <p className="text-xs text-slate-600 mt-1 leading-relaxed">{n.message || n.body || ''}</p>
-              {n.created_at && (
-                <p className="text-[10px] text-slate-400 mt-2 flex items-center gap-1">
-                  <Clock className="w-3 h-3" />
-                  {new Date(n.created_at).toLocaleString('en-IN')}
-                </p>
-              )}
+              <div className="flex items-center justify-between gap-2 mt-2.5 pt-2 border-t border-slate-100">
+                {n.created_at ? (
+                  <p className="text-[10px] text-slate-400 flex items-center gap-1">
+                    <Clock className="w-3 h-3" />
+                    {new Date(n.created_at).toLocaleString('en-IN')}
+                  </p>
+                ) : (
+                  <span />
+                )}
+                <div className="flex items-center gap-3 text-[11px] font-bold">
+                  {!n.is_read && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleMarkAsRead(n.id);
+                      }}
+                      className="text-slate-500 hover:text-slate-800 cursor-pointer"
+                    >
+                      Mark read
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleOpenNotification(n);
+                    }}
+                    className="text-[#8B63B5] hover:underline cursor-pointer"
+                  >
+                    View Details →
+                  </button>
+                </div>
+              </div>
             </div>
           ))}
         </div>

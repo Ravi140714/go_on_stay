@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ShieldCheck, TrendingUp, DollarSign, Percent, Award, CheckCircle2,
@@ -121,7 +121,7 @@ const PartnerBenefits = () => {
 
           <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-tight mb-6 text-slate-900">
             Keep More of What You Earn With <br />
-            <span className="bg-gradient-to-r from-[#8E65B8] via-[#8B63B5] to-[#A47FD0] bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-[#8B63B5] via-[#8B63B5] to-[#A47FD0] bg-clip-text text-transparent">
               Transparent 90%+ Revenue Share
             </span>
           </h1>
@@ -133,7 +133,7 @@ const PartnerBenefits = () => {
           <div className="flex flex-wrap items-center justify-center gap-4">
             <Link
               to="/become-host"
-              className="px-8 py-3.5 rounded-2xl bg-gradient-to-r from-[#8E65B8] to-[#A47FD0] hover:brightness-105 text-white font-extrabold text-sm shadow-lg shadow-[#8E65B8]/25 hover:scale-105 transition-all flex items-center gap-2 group cursor-pointer"
+              className="px-8 py-3.5 rounded-2xl bg-gradient-to-r from-[#8B63B5] to-[#A47FD0] hover:brightness-105 text-white font-extrabold text-sm shadow-lg shadow-[#8B63B5]/25 hover:scale-105 transition-all flex items-center gap-2 group cursor-pointer"
             >
               <span>List Your Hotel Property</span>
               <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
@@ -160,13 +160,13 @@ const PartnerBenefits = () => {
               <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mt-1">Partner Properties</p>
             </div>
             <div className="pt-3 md:pt-0">
-              <div className="text-2xl sm:text-3xl font-black text-teal-600">
+              <div className="text-2xl sm:text-3xl font-black text-[#8B63B5]">
                 {partnerStats.loading ? '...' : `${partnerStats.cities}+ Cities`}
               </div>
               <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mt-1">Pan-India Presence</p>
             </div>
             <div className="pt-3 md:pt-0">
-              <div className="text-2xl sm:text-3xl font-black text-purple-600">90% - 92%</div>
+              <div className="text-2xl sm:text-3xl font-black text-[#8B63B5]">90% - 92%</div>
               <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mt-1">Host Retained Revenue</p>
             </div>
             <div className="pt-3 md:pt-0">
@@ -227,9 +227,9 @@ const PartnerBenefits = () => {
               <div className="space-y-2">
                 <div className="flex justify-between items-center text-xs font-bold text-slate-700">
                   <span className="flex items-center gap-2">
-                    <DollarSign className="w-4 h-4 text-teal-500" /> Average Daily Room Rate (ADR)
+                    <DollarSign className="w-4 h-4 text-[#8B63B5]" /> Average Daily Room Rate (ADR)
                   </span>
-                  <span className="text-sm font-black text-teal-600 bg-teal-50 px-3 py-1 rounded-full border border-teal-200">
+                  <span className="text-sm font-black text-[#8B63B5] bg-[#F4EFFA] px-3 py-1 rounded-full border border-[#E4D7F5]">
                     ₹{adr.toLocaleString('en-IN')} / night
                   </span>
                 </div>
@@ -253,9 +253,9 @@ const PartnerBenefits = () => {
               <div className="space-y-2">
                 <div className="flex justify-between items-center text-xs font-bold text-slate-700">
                   <span className="flex items-center gap-2">
-                    <Percent className="w-4 h-4 text-purple-500" /> Estimated Monthly Occupancy
+                    <Percent className="w-4 h-4 text-[#8B63B5]" /> Estimated Monthly Occupancy
                   </span>
-                  <span className="text-sm font-black text-purple-600 bg-purple-50 px-3 py-1 rounded-full border border-purple-200">
+                  <span className="text-sm font-black text-[#8B63B5] bg-[#F4EFFA] px-3 py-1 rounded-full border border-[#E4D7F5]">
                     {occupancy}% Occupancy
                   </span>
                 </div>
@@ -322,7 +322,7 @@ const PartnerBenefits = () => {
                     ₹{Math.round(traditionalNetEarnings).toLocaleString('en-IN')}
                   </span>
                 </div>
-                <div className="flex justify-between items-center text-teal-300 font-bold pt-1 border-t border-white/5">
+                <div className="flex justify-between items-center text-[#E4D7F5] font-bold pt-1 border-t border-white/5">
                   <span>Monthly Added Profit:</span>
                   <span className="text-emerald-400 font-black">
                     + ₹{Math.round(monthlySavings).toLocaleString('en-IN')} / month
@@ -345,7 +345,7 @@ const PartnerBenefits = () => {
       {/* CORE PARTNER BENEFITS CARDS GRID */}
       <section className="py-16 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-2xl mx-auto mb-14 space-y-2">
-          <span className="text-xs font-extrabold text-teal-600 uppercase tracking-widest block">
+          <span className="text-xs font-extrabold text-[#8B63B5] uppercase tracking-widest block">
             Why Top Hoteliers Partner With Us
           </span>
           <h2 className="text-2xl sm:text-4xl font-black text-slate-900">
@@ -371,7 +371,7 @@ const PartnerBenefits = () => {
 
           {/* Benefit 2 */}
           <div className="bg-white p-7 rounded-3xl border border-slate-200/90 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-teal-50 border border-teal-200 flex items-center justify-center text-teal-600">
+            <div className="w-12 h-12 rounded-2xl bg-[#F4EFFA] border border-[#E4D7F5] flex items-center justify-center text-[#8B63B5]">
               <Percent className="w-6 h-6" />
             </div>
             <h3 className="text-lg font-black text-slate-900">Lowest Commission in India</h3>
@@ -382,7 +382,7 @@ const PartnerBenefits = () => {
 
           {/* Benefit 3 */}
           <div className="bg-white p-7 rounded-3xl border border-slate-200/90 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-purple-50 border border-purple-200 flex items-center justify-center text-purple-600">
+            <div className="w-12 h-12 rounded-2xl bg-[#F4EFFA] border border-[#E4D7F5] flex items-center justify-center text-[#8B63B5]">
               <BarChart3 className="w-6 h-6" />
             </div>
             <h3 className="text-lg font-black text-slate-900">Real-Time Inventory & Dynamic Rates</h3>
@@ -404,7 +404,7 @@ const PartnerBenefits = () => {
 
           {/* Benefit 5 */}
           <div className="bg-white p-7 rounded-3xl border border-slate-200/90 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-cyan-50 border border-cyan-200 flex items-center justify-center text-cyan-600">
+            <div className="w-12 h-12 rounded-2xl bg-[#F4EFFA] border border-[#E4D7F5] flex items-center justify-center text-[#8B63B5]">
               <Sparkles className="w-6 h-6" />
             </div>
             <h3 className="text-lg font-black text-slate-900">Direct Guest Relationship</h3>
@@ -535,7 +535,7 @@ const PartnerBenefits = () => {
                       ₹{parseFloat(h.price_per_night || 2000).toLocaleString('en-IN')}{' '}
                       <span className="text-[10px] text-slate-400 font-normal">/ night</span>
                     </span>
-                    <span className="text-[10px] text-teal-700 bg-teal-50 px-1.5 py-0.5 rounded border border-teal-200">
+                    <span className="text-[10px] text-[#764EA0] bg-[#F4EFFA] px-1.5 py-0.5 rounded border border-[#E4D7F5]">
                       Verified Host
                     </span>
                   </div>

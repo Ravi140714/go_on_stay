@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+﻿import React, { useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { cleanTemporaryUrlParams } from '../utils/urlManager';
 import {
@@ -305,7 +305,7 @@ const Profile = () => {
               onClick={() => setActiveTab('profile')}
               className={`px-4 py-2 rounded-full text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'profile'
-                  ? 'bg-[#8B63B5] text-white shadow-[0_4px_12px_rgba(2,132,199,0.25)]'
+                  ? 'bg-[#8B63B5] text-white shadow-[0_4px_12px_rgba(139, 99, 181,0.25)]'
                   : 'text-[#475569] hover:text-[#0F172A]'
               }`}
             >
@@ -315,7 +315,7 @@ const Profile = () => {
               onClick={() => setActiveTab('settings')}
               className={`px-4 py-2 rounded-full text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'settings'
-                  ? 'bg-[#8B63B5] text-white shadow-[0_4px_12px_rgba(2,132,199,0.25)]'
+                  ? 'bg-[#8B63B5] text-white shadow-[0_4px_12px_rgba(139, 99, 181,0.25)]'
                   : 'text-[#475569] hover:text-[#0F172A]'
               }`}
             >
@@ -325,7 +325,7 @@ const Profile = () => {
               onClick={() => setActiveTab('security')}
               className={`px-4 py-2 rounded-full text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'security'
-                  ? 'bg-[#8B63B5] text-white shadow-[0_4px_12px_rgba(2,132,199,0.25)]'
+                  ? 'bg-[#8B63B5] text-white shadow-[0_4px_12px_rgba(139, 99, 181,0.25)]'
                   : 'text-[#475569] hover:text-[#0F172A]'
               }`}
             >

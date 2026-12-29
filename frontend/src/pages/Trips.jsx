@@ -251,7 +251,7 @@ const Trips = () => {
                   placeholder="Filter hotel or city..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-8 pr-7 py-2 bg-slate-50 hover:bg-slate-100/80 focus:bg-white text-xs font-bold rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-sky-500/30 transition-all text-slate-800 placeholder-slate-400"
+                  className="w-full pl-8 pr-7 py-2 bg-slate-50 hover:bg-slate-100/80 focus:bg-white text-xs font-bold rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-[#8B63B5]/30 transition-all text-slate-800 placeholder-slate-400"
                 />
                 {searchQuery && (
                   <button
@@ -277,7 +277,7 @@ const Trips = () => {
                     className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all shrink-0 cursor-pointer flex items-center gap-1.5 ${
                       isSelected
                         ? 'bg-[#8B63B5] text-white shadow-sm ring-2 ring-[#8B63B5]/20'
-                        : 'bg-slate-50 text-slate-700 hover:bg-[#F4EFFA] hover:text-[#8B63B5] hover:border-sky-300 border border-slate-200'
+                        : 'bg-slate-50 text-slate-700 hover:bg-[#F4EFFA] hover:text-[#8B63B5] hover:border-[#E4D7F5] border border-slate-200'
                     }`}
                   >
                     <MapPin className={`w-3 h-3 ${isSelected ? 'text-white' : 'text-[#8B63B5]'}`} />
@@ -384,7 +384,7 @@ const Trips = () => {
                 {/* Bottom City Name & Tagline */}
                 <div className="relative z-10 space-y-0.5">
                   <div className="flex items-center gap-2">
-                    <MapPin className="w-5 h-5 text-sky-400 shrink-0" />
+                    <MapPin className="w-5 h-5 text-[#A47FD0] shrink-0" />
                     <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">
                       {selectedCity}
                     </h2>
@@ -478,7 +478,7 @@ const Trips = () => {
 
                           <div className="absolute bottom-2.5 left-2.5 text-white text-xs">
                             <span className="px-2 py-0.5 rounded-lg bg-black/60 backdrop-blur-md font-bold flex items-center gap-1">
-                              <MapPin className="w-3 h-3 text-sky-400 shrink-0" />
+                              <MapPin className="w-3 h-3 text-[#A47FD0] shrink-0" />
                               <span className="truncate max-w-[150px]">{hotel.city || 'India'}</span>
                             </span>
                           </div>
@@ -571,7 +571,7 @@ const Trips = () => {
         >
           {mobileViewMode === 'list' ? (
             <>
-              <MapIcon className="w-4 h-4 text-sky-400" />
+              <MapIcon className="w-4 h-4 text-[#A47FD0]" />
               <span>Show Destination Map</span>
             </>
           ) : (

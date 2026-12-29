@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+﻿import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import {
   CreditCard, ShieldCheck, Lock, ArrowLeft, RefreshCw, AlertOctagon, X,
@@ -324,7 +324,7 @@ const PaymentPage = () => {
         booking_id: paymentOrder.booking_id,
       },
       theme: {
-        color: '#0d9488',
+        color: '#8B63B5',
       },
       modal: {
         ondismiss: function () {
@@ -437,7 +437,7 @@ const PaymentPage = () => {
   if (holdExpired) {
     const hotelId = bookingDetails?.hotel || bookingDetails?.hotel_details?.id;
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-[#eaf3f9] via-[#f1f7fb] to-[#f8fafc] text-slate-900 p-6">
+      <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] text-slate-900 p-6">
         <div className="card-white p-8 max-w-lg w-full text-center space-y-5 border border-rose-200 shadow-2xl">
           <div className="w-16 h-16 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center mx-auto">
             <AlertTriangle className="w-9 h-9" />
@@ -455,7 +455,7 @@ const PaymentPage = () => {
             <button
               type="button"
               onClick={() => navigate(hotelId ? `/hotels/${hotelId}` : '/search')}
-              className="w-full py-3.5 px-6 rounded-xl bg-[#0284C7] hover:bg-sky-700 text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-sky-600/25 cursor-pointer transition-colors"
+              className="w-full py-3.5 px-6 rounded-xl bg-[#8B63B5] hover:bg-[#764EA0] text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-[#8B63B5]/25 cursor-pointer transition-colors"
             >
               <Search className="w-4 h-4" /> Search & Book Available Rooms
             </button>
@@ -488,21 +488,21 @@ const PaymentPage = () => {
   }
 
   return (
-    <div className="min-h-screen pb-16 relative bg-gradient-to-b from-[#eaf3f9] via-[#f1f7fb] to-[#f8fafc] text-slate-900">
+    <div className="min-h-screen pb-24 md:pb-16 relative bg-[#F8FAFC] text-slate-900">
       
       {/* SSL Encryption Security Header */}
-      <div className="bg-[#d5e7f5]/80 backdrop-blur-md border-b border-sky-200/60 py-4 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-4xl mx-auto flex items-center justify-between">
+      <div className="bg-white/90 backdrop-blur-md border-b border-slate-200/80 py-3 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-4xl mx-auto flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => navigate(-1)}
             aria-label="Go back to previous page"
-            className="text-xs font-extrabold text-slate-600 hover:text-teal-600 flex items-center gap-1.5 transition-colors"
+            className="text-xs font-extrabold text-slate-700 hover:text-[#8B63B5] flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
           >
-            <ArrowLeft className="w-4 h-4 text-teal-600" aria-hidden="true" /> Back
+            <ArrowLeft className="w-4 h-4 text-[#8B63B5]" aria-hidden="true" /> Back
           </button>
-          <div className="flex items-center gap-2 text-xs font-bold text-teal-800 bg-teal-50 px-3 py-1 rounded-full border border-teal-200">
-            <Lock className="w-3.5 h-3.5 text-teal-600" aria-hidden="true" /> Razorpay 256-Bit SSL Encrypted Verification
+          <div className="flex items-center gap-1.5 text-[11px] sm:text-xs font-bold text-[#764EA0] bg-[#F4EFFA] px-2.5 sm:px-3 py-1 rounded-full border border-[#E4D7F5] truncate">
+            <Lock className="w-3.5 h-3.5 text-[#8B63B5] shrink-0" aria-hidden="true" /> <span className="truncate">Razorpay 256-Bit SSL Encrypted Verification</span>
           </div>
         </div>
       </div>
@@ -520,13 +520,13 @@ const PaymentPage = () => {
         <div className={`p-4 sm:p-5 rounded-2xl border flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm ${
           secondsRemaining !== null && secondsRemaining <= 60
             ? 'bg-rose-50 border-rose-200 text-rose-950'
-            : 'bg-sky-50 border-sky-200 text-slate-900'
+            : 'bg-[#F4EFFA] border-[#E4D7F5] text-slate-900'
         }`}>
           <div className="flex items-start gap-3 text-left">
             <div className={`p-2.5 rounded-xl shrink-0 ${
               secondsRemaining !== null && secondsRemaining <= 60
                 ? 'bg-rose-100 text-rose-600'
-                : 'bg-[#0284C7]/10 text-[#0284C7]'
+                : 'bg-[#8B63B5]/10 text-[#8B63B5]'
             }`}>
               <Clock className="w-5 h-5" />
             </div>
@@ -545,7 +545,7 @@ const PaymentPage = () => {
             <div className={`px-4 py-2 rounded-xl border font-mono text-2xl font-black tracking-wider shrink-0 ${
               secondsRemaining !== null && secondsRemaining <= 60
                 ? 'bg-white border-rose-300 text-rose-600'
-                : 'bg-white border-sky-200 text-[#0284C7]'
+                : 'bg-white border-[#E4D7F5] text-[#8B63B5]'
             }`}>
               {formatCountdown(secondsRemaining)}
             </div>
@@ -560,7 +560,7 @@ const PaymentPage = () => {
                 <span className="text-xs font-extrabold uppercase text-slate-500 block mb-1">Stay Reservation</span>
                 <span className="text-sm font-black text-slate-900 block">{t(paymentOrder?.hotel_name)}</span>
                 {paymentOrder?.room_title && (
-                  <span className="text-xs font-semibold text-teal-700 block">{t(paymentOrder?.room_title)}</span>
+                  <span className="text-xs font-semibold text-[#764EA0] block">{t(paymentOrder?.room_title)}</span>
                 )}
               </div>
             )}
@@ -579,9 +579,9 @@ const PaymentPage = () => {
                 </div>
 
                 {paymentOrder.meal_subtotal > 0 && (
-                  <div className="flex items-center justify-between text-teal-700 font-semibold bg-teal-50/60 p-2 rounded-lg border border-teal-200/50">
+                  <div className="flex items-center justify-between text-[#764EA0] font-semibold bg-[#F4EFFA]/60 p-2 rounded-lg border border-[#E4D7F5]/50">
                     <span>Meal Plan ({paymentOrder.meal_plan?.replace('_', ' ')})</span>
-                    <span className="font-black text-teal-800">+₹{parseFloat(paymentOrder.meal_subtotal).toFixed(2)}</span>
+                    <span className="font-black text-[#764EA0]">+₹{parseFloat(paymentOrder.meal_subtotal).toFixed(2)}</span>
                   </div>
                 )}
 
@@ -603,7 +603,7 @@ const PaymentPage = () => {
 
             <div className="flex items-center justify-between pt-1">
               <span className="text-sm font-black uppercase text-slate-900">Total Amount Payable</span>
-              <span className="text-2xl font-black text-teal-600">
+              <span className="text-2xl font-black text-[#8B63B5]">
                 ₹{(paymentOrder?.amount / 100).toFixed(2)}
               </span>
             </div>
@@ -616,7 +616,7 @@ const PaymentPage = () => {
               onClick={handleOpenRazorpayCheckout}
               disabled={verifying}
               aria-label={verifying ? "Verifying HMAC Signature Server-Side" : `Pay ₹${((paymentOrder?.amount || 0) / 100).toFixed(2)} via Razorpay`}
-              className="btn-teal w-full py-4 text-sm font-black uppercase tracking-wider shadow-lg shadow-teal-600/30 flex items-center justify-center gap-2 cursor-pointer transition-transform active:scale-[0.99]"
+              className="btn-teal w-full py-4 text-sm font-black uppercase tracking-wider shadow-lg shadow-[#8B63B5]/30 flex items-center justify-center gap-2 cursor-pointer transition-transform active:scale-[0.99]"
             >
               {verifying ? (
                 <>
@@ -633,7 +633,7 @@ const PaymentPage = () => {
 
             <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 text-center space-y-1.5">
               <p className="text-xs font-bold text-slate-800 flex items-center justify-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-teal-600" />
+                <ShieldCheck className="w-4 h-4 text-[#8B63B5]" />
                 Razorpay Standard 256-Bit SSL Checkout
               </p>
               <p className="text-[11px] text-slate-500 leading-relaxed max-w-md mx-auto">
@@ -724,7 +724,7 @@ const PaymentPage = () => {
                 <button
                   onClick={handleRetryPayment}
                   disabled={retrying}
-                  className="w-full btn-teal py-3.5 px-6 text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-teal-600/30"
+                  className="w-full btn-teal py-3.5 px-6 text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-[#8B63B5]/30"
                 >
                   {retrying ? (
                     <>

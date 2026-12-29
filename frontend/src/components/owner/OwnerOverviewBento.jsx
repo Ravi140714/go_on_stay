@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+﻿import React, { useState, useMemo } from 'react';
 import {
   ArrowUpRight, BedDouble, Calendar, ChevronRight,
   MoreHorizontal, Sparkles, Star, Users
@@ -29,13 +29,15 @@ const OwnerOverviewBento = ({
 
   // 1. Booking Trends (last 14 days: Booked vs Cancelled)
   const trendSeries = useMemo(() => {
+    const toLocalKey = (d) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const days = [];
     const now = new Date();
     now.setHours(0, 0, 0, 0);
     for (let i = 13; i >= 0; i--) {
       const d = new Date(now);
       d.setDate(now.getDate() - i);
-      const key = d.toISOString().slice(0, 10);
+      const key = toLocalKey(d);
       days.push({
         key,
         label: d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }),
@@ -45,8 +47,16 @@ const OwnerOverviewBento = ({
     }
     const map = new Map(days.map((item) => [item.key, item]));
     bookings.forEach((b) => {
-      const raw = (b.created_at || b.check_in || '').slice(0, 10);
-      const bucket = map.get(raw);
+      const rawStr = b.created_at || b.check_in || '';
+      if (!rawStr) return;
+      let key = '';
+      if (/^\d{4}-\d{2}-\d{2}$/.test(String(rawStr).trim())) {
+        key = String(rawStr).trim();
+      } else {
+        const dt = new Date(rawStr);
+        key = !isNaN(dt.getTime()) ? toLocalKey(dt) : String(rawStr).slice(0, 10);
+      }
+      const bucket = map.get(key);
       if (!bucket) return;
       const st = (b.booking_status || b.status || '').toUpperCase();
       if (st === 'CANCELLED' || st === 'REFUNDED') {
@@ -108,15 +118,36 @@ const OwnerOverviewBento = ({
 
   // 4. Occupancy & Forecast
   const occupancyStats = useMemo(() => {
-    const activeCount = bookings.filter((b) => {
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const nowMs = now.getTime();
+    const activeStatuses = ['CONFIRMED', 'CHECKED_IN', 'PENDING_PAYMENT', 'PAID'];
+    const excludedStatuses = ['CANCELLED', 'REJECTED', 'EXPIRED', 'CHECKED_OUT', 'COMPLETED', 'NO_SHOW', 'REFUNDED'];
+
+    const activeTodayBookings = bookings.filter((b) => {
       const st = (b.booking_status || b.status || '').toUpperCase();
-      return ['CONFIRMED', 'CHECKED_IN', 'PENDING_PAYMENT'].includes(st);
-    }).length;
+      if (!activeStatuses.includes(st) || excludedStatuses.includes(st)) return false;
+      if (st === 'PENDING_PAYMENT' && b.hold_expires_at) {
+        const expMs = new Date(b.hold_expires_at).getTime();
+        if (!isNaN(expMs) && expMs <= nowMs) return false;
+      }
+      const cIn = String(b.check_in || '').slice(0, 10);
+      const cOut = String(b.check_out || '').slice(0, 10);
+      if (cIn && cOut) {
+        if (cIn === cOut) return todayStr === cIn;
+        return cIn <= todayStr && todayStr < cOut;
+      }
+      if (cIn) return todayStr === cIn;
+      return false;
+    });
+
+    const rawOccupied = activeTodayBookings.reduce((acc, b) => acc + (Number(b.number_of_rooms) || 1), 0);
     const capacity = Math.max(1, totalRooms);
-    const pct = Math.min(100, Math.round((activeCount / capacity) * 100));
+    const activeCount = Math.min(totalRooms, rawOccupied);
+    const pct = totalRooms > 0 ? Math.min(100, Math.round((activeCount / capacity) * 100)) : 0;
     const nightsBooked = bookings.reduce((acc, b) => {
       const st = (b.booking_status || b.status || '').toUpperCase();
-      if (st === 'CANCELLED' || st === 'REFUNDED') return acc;
+      if (excludedStatuses.includes(st)) return acc;
       return acc + (Number(b.number_of_nights) || 1);
     }, 0);
     return { activeCount, capacity: totalRooms, pct, nightsBooked };
@@ -197,7 +228,7 @@ const OwnerOverviewBento = ({
             <h3 className="text-sm font-bold text-slate-800">Booking Trends</h3>
             <div className="flex items-center gap-3 text-[11px] font-semibold text-slate-500">
               <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-sky-500" /> Booked
+                <span className="w-2 h-2 rounded-full bg-[#8B63B5]" /> Booked
               </span>
               <span className="inline-flex items-center gap-1">
                 <span className="w-2 h-2 rounded-full bg-slate-400" /> Cancelled
@@ -217,14 +248,14 @@ const OwnerOverviewBento = ({
             <svg viewBox={`0 0 ${chartW} ${chartH}`} className="w-full h-36 overflow-visible">
               <defs>
                 <linearGradient id="ownerTrendFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#0284C7" stopOpacity="0.25" />
-                  <stop offset="100%" stopColor="#0284C7" stopOpacity="0.02" />
+                  <stop offset="0%" stopColor="#8B63B5" stopOpacity="0.25" />
+                  <stop offset="100%" stopColor="#8B63B5" stopOpacity="0.02" />
                 </linearGradient>
               </defs>
               <polygon points={bookedArea} fill="url(#ownerTrendFill)" />
               <polyline
                 fill="none"
-                stroke="#0284C7"
+                stroke="#8B63B5"
                 strokeWidth="2.5"
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -250,7 +281,7 @@ const OwnerOverviewBento = ({
                   >
                     <rect x={x - 12} y={0} width={24} height={chartH} fill="transparent" />
                     {hoveredTrendIdx === i && (
-                      <circle cx={x} cy={y} r="4.5" fill="#0284C7" stroke="#fff" strokeWidth="2" />
+                      <circle cx={x} cy={y} r="4.5" fill="#8B63B5" stroke="#fff" strokeWidth="2" />
                     )}
                   </g>
                 );
@@ -260,7 +291,7 @@ const OwnerOverviewBento = ({
             {hoveredTrendIdx !== null && trendSeries[hoveredTrendIdx] && (
               <div className="absolute top-1 right-2 bg-white/95 backdrop-blur border border-slate-200 rounded-xl px-3 py-2 shadow-md text-[11px] pointer-events-none">
                 <p className="font-bold text-slate-800 mb-1">{trendSeries[hoveredTrendIdx].label}</p>
-                <p className="text-sky-700 font-semibold">Booked: {trendSeries[hoveredTrendIdx].booked}</p>
+                <p className="text-[#764EA0] font-semibold">Booked: {trendSeries[hoveredTrendIdx].booked}</p>
                 <p className="text-slate-500 font-semibold">Cancelled: {trendSeries[hoveredTrendIdx].cancelled}</p>
               </div>
             )}
@@ -351,7 +382,7 @@ const OwnerOverviewBento = ({
               return (
                 <div key={w.label} className="flex flex-col items-center gap-1 h-full justify-end">
                   <div
-                    className="w-full rounded-t-lg bg-gradient-to-t from-sky-500 to-sky-300 transition-all"
+                    className="w-full rounded-t-lg bg-gradient-to-t from-[#8B63B5] to-[#E4D7F5] transition-all"
                     style={{ height: `${hPct}%` }}
                     title={`${w.label}: ₹${w.amount.toLocaleString('en-IN')}`}
                   />
@@ -391,7 +422,7 @@ const OwnerOverviewBento = ({
                   cy="18"
                   r="14"
                   fill="none"
-                  stroke="#0284C7"
+                  stroke="#8B63B5"
                   strokeWidth="4"
                   strokeDasharray={donutDash}
                   strokeLinecap="round"
@@ -404,7 +435,7 @@ const OwnerOverviewBento = ({
             </div>
           </div>
 
-          <div className="rounded-xl bg-gradient-to-r from-sky-500 to-indigo-500 p-3 text-white flex items-center justify-between gap-2">
+          <div className="rounded-xl bg-gradient-to-r from-[#8B63B5] to-indigo-500 p-3 text-white flex items-center justify-between gap-2">
             <div className="text-[11px] leading-snug">
               <p className="font-bold flex items-center gap-1">
                 <Sparkles className="w-3.5 h-3.5" /> Room Status
@@ -416,7 +447,7 @@ const OwnerOverviewBento = ({
             <button
               type="button"
               onClick={() => onSelectTab?.('ROOM_OCCUPANCY')}
-              className="px-2.5 py-1.5 rounded-lg bg-white text-sky-700 text-[10px] font-extrabold shrink-0 cursor-pointer hover:bg-sky-50"
+              className="px-2.5 py-1.5 rounded-lg bg-white text-[#764EA0] text-[10px] font-extrabold shrink-0 cursor-pointer hover:bg-[#F4EFFA]"
             >
               View Rooms
             </button>
@@ -436,7 +467,7 @@ const OwnerOverviewBento = ({
             <button
               type="button"
               onClick={() => onSelectTab?.('ROOM_OCCUPANCY')}
-              className="text-xs font-bold text-sky-600 hover:text-sky-800 cursor-pointer"
+              className="text-xs font-bold text-[#8B63B5] hover:text-[#764EA0] cursor-pointer"
             >
               View all
             </button>
@@ -452,7 +483,7 @@ const OwnerOverviewBento = ({
                 <div
                   key={room.id}
                   onClick={() => onSelectTab?.('ROOM_OCCUPANCY')}
-                  className="rounded-xl border border-slate-200/80 p-2.5 hover:border-sky-300 transition-all cursor-pointer bg-slate-50/40 flex flex-col justify-between"
+                  className="rounded-xl border border-slate-200/80 p-2.5 hover:border-[#E4D7F5] transition-all cursor-pointer bg-slate-50/40 flex flex-col justify-between"
                 >
                   <div>
                     <div className="h-24 rounded-lg bg-slate-200 overflow-hidden mb-2 relative">
@@ -494,7 +525,7 @@ const OwnerOverviewBento = ({
             <button
               type="button"
               onClick={() => onSelectTab?.('BOOKED_ROOMS')}
-              className="text-xs font-bold text-sky-600 hover:text-sky-800 cursor-pointer"
+              className="text-xs font-bold text-[#8B63B5] hover:text-[#764EA0] cursor-pointer"
             >
               View all
             </button>
@@ -515,7 +546,7 @@ const OwnerOverviewBento = ({
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-slate-800 truncate">
                       <span className="font-extrabold text-slate-900">{b.guest_name || 'Guest'}</span> booked{' '}
-                      <span className="font-bold text-sky-700">{b.room_details?.title || b.room_type || 'Room'}</span>
+                      <span className="font-bold text-[#764EA0]">{b.room_details?.title || b.room_type || 'Room'}</span>
                     </p>
                     <p className="text-[11px] text-slate-400 mt-0.5 flex items-center gap-1.5">
                       <Calendar className="w-3 h-3" />

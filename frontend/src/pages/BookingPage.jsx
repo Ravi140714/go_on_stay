@@ -453,7 +453,7 @@ const BookingPage = () => {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-900 p-6">
         <div className="card-white p-8 max-w-md text-center space-y-4 border border-slate-200 shadow-xl">
-          <Building2 className="w-14 h-14 text-teal-600 mx-auto" />
+          <Building2 className="w-14 h-14 text-[#8B63B5] mx-auto" />
           <h2 className="text-xl font-black text-slate-900">No Room Selected</h2>
           <p className="text-xs text-slate-500">Please select a hotel room reservation before proceeding to checkout.</p>
           <button onClick={() => navigate('/search')} className="btn-teal text-xs py-3 px-6 w-full font-bold">
@@ -475,7 +475,7 @@ const BookingPage = () => {
             {/* Stay Summary Banner */}
             <div className="card-white p-6 border border-slate-200 shadow-xs space-y-4">
               <h2 className="text-lg font-black text-slate-900 border-b border-slate-100 pb-3 flex items-center gap-2">
-                <Building2 className="w-5 h-5 text-teal-600" /> {t('stay_summary')}
+                <Building2 className="w-5 h-5 text-[#8B63B5]" /> {t('stay_summary')}
               </h2>
 
               <div className="flex flex-col sm:flex-row items-start gap-4">
@@ -514,7 +514,7 @@ const BookingPage = () => {
 
                   {/* Room Category */}
                   {room?.title && (
-                    <p className="text-xs font-bold text-teal-700 mt-1">
+                    <p className="text-xs font-bold text-[#764EA0] mt-1">
                       {room.title} {room?.bed_type ? `(${room.bed_type})` : ''}
                     </p>
                   )}
@@ -546,7 +546,7 @@ const BookingPage = () => {
                     <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                     {t('auto_allocated_unit')}
                   </span>
-                  <span className="font-mono font-black text-teal-800 bg-teal-50 border border-teal-200 px-3 py-1 rounded-xl text-xs shadow-2xs">
+                  <span className="font-mono font-black text-[#764EA0] bg-[#F4EFFA] border border-[#E4D7F5] px-3 py-1 rounded-xl text-xs shadow-2xs">
                     {selectedRoomNumbers.join(', ')}
                   </span>
                 </div>
@@ -556,7 +556,7 @@ const BookingPage = () => {
             {/* 🍽️ MEAL PLAN SELECTION CARD */}
             <div className="card-white p-6 border border-slate-200 shadow-xs space-y-4">
               <h2 className="text-lg font-black text-slate-900 border-b border-slate-100 pb-3 flex items-center gap-2">
-                <Utensils className="w-5 h-5 text-teal-600" /> {t('select_meal_plan')}
+                <Utensils className="w-5 h-5 text-[#8B63B5]" /> {t('select_meal_plan')}
               </h2>
 
               <div role="radiogroup" aria-label={t('select_meal_plan') || 'Meal Plan Options'} className="grid grid-cols-2 gap-2.5 sm:gap-3">
@@ -575,7 +575,7 @@ const BookingPage = () => {
                   }}
                   className={`p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border-2 cursor-pointer transition-all overflow-hidden ${
                     selectedMealPlan === 'ROOM_ONLY'
-                      ? 'border-teal-600 bg-teal-50/50 ring-2 ring-teal-600/20'
+                      ? 'border-[#8B63B5] bg-[#F4EFFA]/50 ring-2 ring-[#8B63B5]/20'
                       : 'border-slate-200 bg-white hover:border-slate-300'
                   }`}
                 >
@@ -584,7 +584,7 @@ const BookingPage = () => {
                     <span className="hidden sm:inline text-xs font-bold text-slate-500 shrink-0">{t('standard_tariff')}</span>
                   </div>
                   <p className="text-[11px] sm:text-xs text-slate-500 mt-1 line-clamp-2">{t('room_only_desc')}</p>
-                  <div className="mt-2 text-xs font-black text-teal-600">₹0 / {t('night')}</div>
+                  <div className="mt-2 text-xs font-black text-[#8B63B5]">₹0 / {t('night')}</div>
                 </div>
 
                 {/* Breakfast Included */}
@@ -601,7 +601,7 @@ const BookingPage = () => {
                   }}
                   className={`p-4 rounded-2xl border-2 cursor-pointer transition-all ${
                     selectedMealPlan === 'BREAKFAST'
-                      ? 'border-teal-600 bg-teal-50/50 ring-2 ring-teal-600/20'
+                      ? 'border-[#8B63B5] bg-[#F4EFFA]/50 ring-2 ring-[#8B63B5]/20'
                       : 'border-slate-200 bg-white hover:border-slate-300'
                   }`}
                 >
@@ -612,7 +612,7 @@ const BookingPage = () => {
                     </span>
                   </div>
                   <p className="text-xs text-slate-500 mt-1">{t('daily_breakfast_desc')}</p>
-                  <div className="mt-2 text-xs font-black text-teal-600">+₹350 / {t('night')} / {t('room')}</div>
+                  <div className="mt-2 text-xs font-black text-[#8B63B5]">+₹350 / {t('night')} / {t('room')}</div>
                 </div>
 
                 {/* Half Board */}
@@ -629,7 +629,7 @@ const BookingPage = () => {
                   }}
                   className={`p-4 rounded-2xl border-2 cursor-pointer transition-all ${
                     selectedMealPlan === 'HALF_BOARD'
-                      ? 'border-teal-600 bg-teal-50/50 ring-2 ring-teal-600/20'
+                      ? 'border-[#8B63B5] bg-[#F4EFFA]/50 ring-2 ring-[#8B63B5]/20'
                       : 'border-slate-200 bg-white hover:border-slate-300'
                   }`}
                 >
@@ -638,7 +638,7 @@ const BookingPage = () => {
                     <span className="text-xs font-bold text-slate-500">{t('breakfast_dinner')}</span>
                   </div>
                   <p className="text-xs text-slate-500 mt-1">{t('half_board_desc')}</p>
-                  <div className="mt-2 text-xs font-black text-teal-600">+₹850 / {t('night')} / {t('room')}</div>
+                  <div className="mt-2 text-xs font-black text-[#8B63B5]">+₹850 / {t('night')} / {t('room')}</div>
                 </div>
 
                 {/* Full Board */}
@@ -655,7 +655,7 @@ const BookingPage = () => {
                   }}
                   className={`p-4 rounded-2xl border-2 cursor-pointer transition-all ${
                     selectedMealPlan === 'FULL_BOARD'
-                      ? 'border-teal-600 bg-teal-50/50 ring-2 ring-teal-600/20'
+                      ? 'border-[#8B63B5] bg-[#F4EFFA]/50 ring-2 ring-[#8B63B5]/20'
                       : 'border-slate-200 bg-white hover:border-slate-300'
                   }`}
                 >
@@ -664,7 +664,7 @@ const BookingPage = () => {
                     <span className="text-xs font-bold text-slate-500">{t('all_meals_included')}</span>
                   </div>
                   <p className="text-xs text-slate-500 mt-1">{t('full_board_desc')}</p>
-                  <div className="mt-2 text-xs font-black text-teal-600">+₹1,400 / {t('night')} / {t('room')}</div>
+                  <div className="mt-2 text-xs font-black text-[#8B63B5]">+₹1,400 / {t('night')} / {t('room')}</div>
                 </div>
 
               </div>
@@ -675,7 +675,7 @@ const BookingPage = () => {
             {/* Guest Details Form */}
             <div className="card-white p-6 border border-slate-200 shadow-xs space-y-4">
               <h2 className="text-lg font-black text-slate-900 border-b border-slate-100 pb-3 flex items-center gap-2">
-                <User className="w-5 h-5 text-teal-600" /> {t('guest_contact_info')}
+                <User className="w-5 h-5 text-[#8B63B5]" /> {t('guest_contact_info')}
               </h2>
 
               <div className="space-y-4">
@@ -699,7 +699,7 @@ const BookingPage = () => {
                     className={`w-full px-4 py-2.5 bg-slate-50 border rounded-xl text-sm font-semibold focus:bg-white outline-none ${
                       fieldErrors.guest_name
                         ? 'border-[#8B63B5] ring-2 ring-[#8B63B5]/20 bg-[#F4EFFA]/10 focus:border-rose-600'
-                        : 'border-slate-300 focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20'
+                        : 'border-slate-300 focus:border-[#8B63B5] focus:ring-2 focus:ring-[#8B63B5]/20'
                     }`}
                   />
                   {fieldErrors.guest_name && (
@@ -730,7 +730,7 @@ const BookingPage = () => {
                       className={`w-full px-4 py-2.5 bg-slate-50 border rounded-xl text-sm font-semibold focus:bg-white outline-none ${
                         fieldErrors.guest_email
                           ? 'border-[#8B63B5] ring-2 ring-[#8B63B5]/20 bg-[#F4EFFA]/10 focus:border-rose-600'
-                          : 'border-slate-300 focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20'
+                          : 'border-slate-300 focus:border-[#8B63B5] focus:ring-2 focus:ring-[#8B63B5]/20'
                       }`}
                     />
                     {fieldErrors.guest_email && (
@@ -760,7 +760,7 @@ const BookingPage = () => {
                       className={`w-full px-4 py-2.5 bg-slate-50 border rounded-xl text-sm font-semibold focus:bg-white outline-none ${
                         fieldErrors.guest_phone
                           ? 'border-[#8B63B5] ring-2 ring-[#8B63B5]/20 bg-[#F4EFFA]/10 focus:border-rose-600'
-                          : 'border-slate-300 focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20'
+                          : 'border-slate-300 focus:border-[#8B63B5] focus:ring-2 focus:ring-[#8B63B5]/20'
                       }`}
                     />
                     {fieldErrors.guest_phone && (
@@ -787,7 +787,7 @@ const BookingPage = () => {
                     value={specialRequests}
                     onChange={(e) => setSpecialRequests(e.target.value)}
                     placeholder="e.g. Late check-in required, quiet rooms, extra pillows"
-                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold focus:border-teal-600 focus:bg-white outline-none focus:ring-2 focus:ring-teal-500/20"
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold focus:border-[#8B63B5] focus:bg-white outline-none focus:ring-2 focus:ring-[#8B63B5]/20"
                   />
                 </div>
               </div>
@@ -845,7 +845,7 @@ const BookingPage = () => {
                     <Sparkles className="w-4 h-4 text-emerald-600 shrink-0" />
                     <span>Code <strong>{appliedCoupon.code}</strong> applied ({appliedCoupon.discount_percentage}% OFF)</span>
                   </div>
-                  <span className="text-emerald-700 font-black">-₹{discount.toFixed(2)}</span>
+                  <span className="text-emerald-700 font-black">-₹{Number(discount || 0).toFixed(2)}</span>
                 </div>
               )}
 
@@ -896,38 +896,38 @@ const BookingPage = () => {
 
                 <div className="flex justify-between text-slate-600">
                   <span>{t('room_charge')} (₹{roomPrice} × {nights}n × {roomsCount}r)</span>
-                  <span>₹{roomSubtotal.toFixed(2)}</span>
+                  <span>₹{Number(roomSubtotal || 0).toFixed(2)}</span>
                 </div>
 
                 {mealPricePerNight > 0 && (
-                  <div className="flex justify-between text-teal-700 font-bold">
+                  <div className="flex justify-between text-[#764EA0] font-bold">
                     <span>{t('meal_plan')} ({selectedMealPlan})</span>
-                    <span>+₹{mealSubtotal.toFixed(2)}</span>
+                    <span>+₹{Number(mealSubtotal || 0).toFixed(2)}</span>
                   </div>
                 )}
 
                 <div className="flex justify-between text-slate-600">
                   <span>{t('estimated_taxes')}</span>
-                  <span>+₹{taxes.toFixed(2)}</span>
+                  <span>+₹{Number(taxes || 0).toFixed(2)}</span>
                 </div>
 
                 {discount > 0 && (
-                  <div className="flex justify-between text-teal-600 font-extrabold">
+                  <div className="flex justify-between text-[#8B63B5] font-extrabold">
                     <span>{t('coupon_discount')}</span>
-                    <span>-₹{discount.toFixed(2)}</span>
+                    <span>-₹{Number(discount || 0).toFixed(2)}</span>
                   </div>
                 )}
 
                 <div className="pt-2.5 border-t border-slate-200 flex justify-between text-slate-900 font-black text-base">
                   <span>{t('total_amount')}</span>
-                  <span className="text-teal-600 text-lg font-black">₹{totalAmount.toFixed(2)}</span>
+                  <span className="text-[#8B63B5] text-lg font-black">₹{Number(totalAmount || 0).toFixed(2)}</span>
                 </div>
               </div>
 
               <button
                 type="submit"
                 disabled={creatingBooking}
-                className="btn-teal w-full py-3.5 text-xs font-black uppercase tracking-wider shadow-lg shadow-teal-600/30 disabled:opacity-50 cursor-pointer"
+                className="btn-teal w-full py-3.5 text-xs font-black uppercase tracking-wider shadow-lg shadow-[#8B63B5]/30 disabled:opacity-50 cursor-pointer"
               >
                 {creatingBooking ? (
                   <div className="flex items-center justify-center gap-2">
@@ -935,7 +935,7 @@ const BookingPage = () => {
                     <span>{t('reserving')}</span>
                   </div>
                 ) : (
-                  `${t('reserve_and_pay')} ₹${totalAmount.toFixed(2)}`
+                  `${t('reserve_and_pay')} ₹${Number(totalAmount || 0).toFixed(2)}`
                 )}
               </button>
             </div>

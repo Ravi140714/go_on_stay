@@ -83,7 +83,11 @@ export const AuthProvider = ({ children }) => {
           const profileData = await profileService.getProfile();
           if (isMounted) {
             let finalUser = profileData;
-            if (profileData?.role === 'STAFF' || profileData?.is_staff) {
+            const normalizedRole = String(profileData?.role || '').toUpperCase();
+            const isGenuineStaff =
+              normalizedRole === 'STAFF' ||
+              (Boolean(profileData?.is_staff) && !['CUSTOMER', 'GUEST', 'HOTEL_OWNER', 'OWNER'].includes(normalizedRole));
+            if (isGenuineStaff) {
               try {
                 const staffMe = await staffAuthService.getMe();
                 finalUser = {

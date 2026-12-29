@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Department Portal: Payouts & Escrow
  * 
  * Strict Department-Specific Workspace for PAYOUT_AND_ESCROW staff.
@@ -157,8 +157,8 @@ export const PayoutsEscrowPortal = () => {
         </div>
 
         <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
-          <div className="text-xs font-bold text-sky-600 uppercase tracking-wider">Eligible Payouts</div>
-          <div className="text-3xl font-black text-sky-700 mt-1">{metrics?.eligible_payouts ?? 0}</div>
+          <div className="text-xs font-bold text-[#8B63B5] uppercase tracking-wider">Eligible Payouts</div>
+          <div className="text-3xl font-black text-[#764EA0] mt-1">{metrics?.eligible_payouts ?? 0}</div>
           <p className="text-[11px] text-slate-500 font-semibold mt-1">7-day escrow holding matured</p>
         </div>
 

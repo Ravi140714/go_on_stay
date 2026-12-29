@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { useParams, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { cleanTemporaryUrlParams } from '../utils/urlManager';
 import {
@@ -508,7 +508,7 @@ const HotelDetails = () => {
           </div>
           <h1 className="text-lg sm:text-2xl md:text-4xl font-black text-slate-900 leading-tight">{t(hotel.name)}</h1>
           <p className="text-xs font-bold text-slate-500 flex items-center gap-1.5">
-            <MapPin className="w-4 h-4 text-teal-600 shrink-0" />
+            <MapPin className="w-4 h-4 text-[#8B63B5] shrink-0" />
             {hotel.address ? t(hotel.address) : ''}{hotel.city ? `, ${t(hotel.city)}` : ''}{hotel.state ? `, ${t(hotel.state)}` : ''}{hotel.zip_code ? ` ${hotel.zip_code}` : ''}
           </p>
         </div>
@@ -517,7 +517,7 @@ const HotelDetails = () => {
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-2">
-              <Building2 className="w-4 h-4 text-teal-600" /> Property Overview & Exterior Photos
+              <Building2 className="w-4 h-4 text-[#8B63B5]" /> Property Overview & Exterior Photos
             </h2>
             <span className="text-xs text-slate-500 font-bold">
               {hotelImages.length} Property Photos
@@ -539,7 +539,7 @@ const HotelDetails = () => {
               {/* Photo Counter Overlay Badge */}
               {hotelImages.length > 0 && (
                 <div className="absolute bottom-4 left-4 bg-slate-900/85 backdrop-blur-md text-white px-3.5 py-1.5 rounded-xl text-xs font-black border border-white/20 shadow-md flex items-center gap-1.5">
-                  <Camera className="w-3.5 h-3.5 text-teal-400" />
+                  <Camera className="w-3.5 h-3.5 text-[#A47FD0]" />
                   <span>{t('photo')} {activeHotelImgIndex >= 0 ? activeHotelImgIndex + 1 : 1} {t('of')} {hotelImages.length}</span>
                 </div>
               )}
@@ -549,7 +549,7 @@ const HotelDetails = () => {
                 <button
                   type="button"
                   onClick={handlePrevHotelImage}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-slate-900/80 hover:bg-teal-600 text-white flex items-center justify-center transition-all shadow-xl hover:scale-110 active:scale-95 border border-white/20 cursor-pointer"
+                  className="absolute left-3 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-slate-900/80 hover:bg-[#8B63B5] text-white flex items-center justify-center transition-all shadow-xl hover:scale-110 active:scale-95 border border-white/20 cursor-pointer"
                   title="Previous Photo"
                   aria-label="Previous photo"
                 >
@@ -562,7 +562,7 @@ const HotelDetails = () => {
                 <button
                   type="button"
                   onClick={handleNextHotelImage}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-slate-900/80 hover:bg-teal-600 text-white flex items-center justify-center transition-all shadow-xl hover:scale-110 active:scale-95 border border-white/20 cursor-pointer"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-slate-900/80 hover:bg-[#8B63B5] text-white flex items-center justify-center transition-all shadow-xl hover:scale-110 active:scale-95 border border-white/20 cursor-pointer"
                   title="Next Photo"
                   aria-label="Next photo"
                 >
@@ -584,13 +584,13 @@ const HotelDetails = () => {
                     aria-label={`Select photo ${idx + 1} of ${hotelImages.length}`}
                     aria-pressed={isSelected}
                     className={`h-28 sm:h-32 rounded-2xl overflow-hidden cursor-pointer border-2 transition-all relative p-0 text-left ${isSelected
-                      ? 'border-teal-600 ring-4 ring-teal-500/30 scale-[1.02] shadow-md opacity-100'
+                      ? 'border-[#8B63B5] ring-4 ring-[#8B63B5]/30 scale-[1.02] shadow-md opacity-100'
                       : 'border-transparent opacity-75 hover:opacity-100 hover:scale-[1.01]'
                       }`}
                   >
                     <img src={imgUrl} alt={img.caption || hotel.name} className="w-full h-full object-cover" />
                     {isSelected && (
-                      <div className="absolute inset-0 border-2 border-teal-500 rounded-2xl pointer-events-none" />
+                      <div className="absolute inset-0 border-2 border-[#8B63B5] rounded-2xl pointer-events-none" />
                     )}
                   </button>
                 );
@@ -601,7 +601,7 @@ const HotelDetails = () => {
         </div>
 
         {/* Date & Guest Availability Filter Bar */}
-        <div className="card-white p-3.5 md:p-6 border border-teal-100 shadow-md">
+        <div className="card-white p-3.5 md:p-6 border border-[#F4EFFA] shadow-md">
           <form onSubmit={handleDateUpdate} className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
 
             <div
@@ -614,7 +614,7 @@ const HotelDetails = () => {
               }}
             >
               <label htmlFor="hotel_details_checkin" className="text-xs font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5 mb-1 cursor-pointer">
-                <Calendar className="w-3.5 h-3.5 text-teal-600" /> {t('check_in')}
+                <Calendar className="w-3.5 h-3.5 text-[#8B63B5]" /> {t('check_in')}
               </label>
               <input
                 id="hotel_details_checkin"
@@ -629,7 +629,7 @@ const HotelDetails = () => {
                   try { e.target.showPicker(); } catch (err) { }
                 }}
                 onChange={(e) => handleSelectedCheckInChange(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-extrabold outline-none focus:border-teal-600 cursor-pointer"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-extrabold outline-none focus:border-[#8B63B5] cursor-pointer"
               />
             </div>
 
@@ -643,7 +643,7 @@ const HotelDetails = () => {
               }}
             >
               <label htmlFor="hotel_details_checkout" className="text-xs font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5 mb-1 cursor-pointer">
-                <Calendar className="w-3.5 h-3.5 text-teal-600" /> {t('check_out')}
+                <Calendar className="w-3.5 h-3.5 text-[#8B63B5]" /> {t('check_out')}
               </label>
               <input
                 id="hotel_details_checkout"
@@ -658,19 +658,19 @@ const HotelDetails = () => {
                   try { e.target.showPicker(); } catch (err) { }
                 }}
                 onChange={(e) => handleSelectedCheckOutChange(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-extrabold outline-none focus:border-teal-600 cursor-pointer"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-extrabold outline-none focus:border-[#8B63B5] cursor-pointer"
               />
             </div>
 
             <div className="sm:col-span-4 flex flex-col sm:flex-row items-stretch sm:items-end gap-2">
               <div className="flex-1">
                 <label className="text-xs font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5 mb-1">
-                  <Users className="w-3.5 h-3.5 text-teal-600" /> {t('rooms')}
+                  <Users className="w-3.5 h-3.5 text-[#8B63B5]" /> {t('rooms')}
                 </label>
                 <select
                   value={selectedRooms}
                   onChange={(e) => setSelectedRooms(parseInt(e.target.value, 10))}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-extrabold outline-none focus:border-teal-600"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-extrabold outline-none focus:border-[#8B63B5]"
                 >
                   {Array.from({ length: maxSelectableRooms }, (_, i) => i + 1).map((n) => (
                     <option key={n} value={n}>
@@ -695,12 +695,12 @@ const HotelDetails = () => {
           <div className="lg:col-span-8 space-y-6">
             {roomsLoading ? (
               <div className="text-center py-12 card-white">
-                <div className="w-8 h-8 border-4 border-teal-600 border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
+                <div className="w-8 h-8 border-4 border-[#8B63B5] border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
                 <p className="text-xs font-bold text-slate-500">Checking room date-overlap availability...</p>
               </div>
             ) : rooms.length === 0 ? (
               <div className="card-white p-8 text-center space-y-3">
-                <BedDouble className="w-10 h-10 text-teal-600 mx-auto opacity-50" />
+                <BedDouble className="w-10 h-10 text-[#8B63B5] mx-auto opacity-50" />
                 <h3 className="text-base font-black text-slate-900">{t('no_rooms_available')}</h3>
                 <p className="text-xs text-slate-500 max-w-sm mx-auto">
                   {t('no_rooms_desc')}
@@ -747,7 +747,7 @@ const HotelDetails = () => {
                             onClick={() => openRoomModal(room)}
                             className="absolute bottom-2.5 right-2.5 bg-slate-900/90 hover:bg-slate-900 text-white text-[10px] font-extrabold px-2.5 py-1 rounded-xl flex items-center gap-1 shadow-md border border-white/20 transition-transform active:scale-95 cursor-pointer"
                           >
-                            <Camera className="w-3 h-3 text-teal-400" />
+                            <Camera className="w-3 h-3 text-[#A47FD0]" />
                             <span>{roomImgList.length > 0 ? `${roomImgList.length} Photos` : 'View Photos'}</span>
                           </button>
                         </div>
@@ -758,7 +758,7 @@ const HotelDetails = () => {
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div className="flex items-center gap-2">
                                 <h3 className="text-base font-black text-slate-900">{t(room.title)}</h3>
-                                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200">
+                                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-[#F4EFFA] text-[#764EA0] border border-[#E4D7F5]">
                                   {t(room.room_type)}
                                 </span>
                               </div>
@@ -799,13 +799,13 @@ const HotelDetails = () => {
                             </span>
 
                             {room.breakfast_included && (
-                              <span className="inline-flex items-center gap-1 text-teal-800 font-bold bg-teal-50 px-2 py-0.5 rounded-md border border-teal-200 text-[11px]">
+                              <span className="inline-flex items-center gap-1 text-[#764EA0] font-bold bg-[#F4EFFA] px-2 py-0.5 rounded-md border border-[#E4D7F5] text-[11px]">
                                 <Utensils className="w-3 h-3" /> {t('breakfast_included')}
                               </span>
                             )}
 
                             {room.free_cancellation && (
-                              <span className="inline-flex items-center gap-1 text-cyan-800 font-bold bg-cyan-50 px-2 py-0.5 rounded-md border border-cyan-200 text-[11px]">
+                              <span className="inline-flex items-center gap-1 text-[#764EA0] font-bold bg-[#F4EFFA] px-2 py-0.5 rounded-md border border-[#E4D7F5] text-[11px]">
                                 <CheckCircle2 className="w-3 h-3" /> {t('free_cancellation')}
                               </span>
                             )}
@@ -827,7 +827,7 @@ const HotelDetails = () => {
                           {/* Price & Book Button Footer */}
                           <div className="mt-auto pt-3 border-t border-slate-100 flex items-end justify-between gap-3">
                             <div>
-                              <div className="text-lg font-black text-teal-600">₹{room.price_per_night}</div>
+                              <div className="text-lg font-black text-[#8B63B5]">₹{room.price_per_night}</div>
                               <p className="text-[9px] text-slate-400 font-bold uppercase">{t('per_night_taxes')}</p>
                             </div>
 
@@ -853,7 +853,7 @@ const HotelDetails = () => {
                             ) : (
                               <button
                                 onClick={() => handleBookRoom(room)}
-                                className="btn-teal mt-1 py-2 px-5 text-xs uppercase tracking-wider font-extrabold shadow-md shadow-teal-600/20 cursor-pointer"
+                                className="btn-teal mt-1 py-2 px-5 text-xs uppercase tracking-wider font-extrabold shadow-md shadow-[#8B63B5]/20 cursor-pointer"
                               >
                                 {t('book_room')}
                               </button>
@@ -908,7 +908,7 @@ const HotelDetails = () => {
                     <div key={rev.id} className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <div className="w-7 h-7 rounded-full bg-teal-600 text-white font-extrabold text-xs flex items-center justify-center">
+                          <div className="w-7 h-7 rounded-full bg-[#8B63B5] text-white font-extrabold text-xs flex items-center justify-center">
                             {(rev.user_name || 'G')[0].toUpperCase()}
                           </div>
                           <div>
@@ -951,7 +951,7 @@ const HotelDetails = () => {
                 <div className="space-y-2.5">
                   {(hotel.amenities || []).map((a) => (
                     <div key={a.id} className="flex items-center gap-2.5 text-xs font-bold text-slate-700">
-                      <CheckCircle2 className="w-4 h-4 text-teal-600 shrink-0" />
+                      <CheckCircle2 className="w-4 h-4 text-[#8B63B5] shrink-0" />
                       <span>{t(a.name || a)}</span>
                     </div>
                   ))}
@@ -967,14 +967,14 @@ const HotelDetails = () => {
                 <div className="space-y-3 text-xs">
                   <div className="flex items-center justify-between">
                     <span className="text-slate-500 font-bold flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5 text-teal-600" /> {t('check_in_time')}
+                      <Clock className="w-3.5 h-3.5 text-[#8B63B5]" /> {t('check_in_time')}
                     </span>
                     <span className="font-black text-slate-900">{hotel.check_in_time}</span>
                   </div>
 
                   <div className="flex items-center justify-between">
                     <span className="text-slate-500 font-bold flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5 text-teal-600" /> {t('check_out_time')}
+                      <Clock className="w-3.5 h-3.5 text-[#8B63B5]" /> {t('check_out_time')}
                     </span>
                     <span className="font-black text-slate-900">{hotel.check_out_time}</span>
                   </div>
@@ -1007,7 +1007,7 @@ const HotelDetails = () => {
             <div className="flex items-center justify-between border-b border-slate-800 pb-4">
               <div>
                 <h3 id="room-modal-title" className="text-lg font-black text-white flex items-center gap-2">
-                  <BedDouble className="w-5 h-5 text-teal-400" aria-hidden="true" />
+                  <BedDouble className="w-5 h-5 text-[#A47FD0]" aria-hidden="true" />
                   {t(activeRoomModal.title)} - {t('room_photos', 'Room Photos')}
                 </h3>
                 <p className="text-xs text-slate-400 font-medium">
@@ -1049,7 +1049,7 @@ const HotelDetails = () => {
                   <button
                     type="button"
                     onClick={() => setActiveRoomImgIdx((prev) => (prev > 0 ? prev - 1 : activeRoomModal.images.length - 1))}
-                    className="absolute left-3 top-1/2 -translate-y-1/2 p-2.5 rounded-full bg-slate-900/80 text-white hover:bg-teal-600 transition-colors shadow-lg cursor-pointer"
+                    className="absolute left-3 top-1/2 -translate-y-1/2 p-2.5 rounded-full bg-slate-900/80 text-white hover:bg-[#8B63B5] transition-colors shadow-lg cursor-pointer"
                     aria-label="Previous room photo"
                   >
                     <ChevronLeft className="w-6 h-6" aria-hidden="true" />
@@ -1058,7 +1058,7 @@ const HotelDetails = () => {
                   <button
                     type="button"
                     onClick={() => setActiveRoomImgIdx((prev) => (prev < activeRoomModal.images.length - 1 ? prev + 1 : 0))}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 p-2.5 rounded-full bg-slate-900/80 text-white hover:bg-teal-600 transition-colors shadow-lg cursor-pointer"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 p-2.5 rounded-full bg-slate-900/80 text-white hover:bg-[#8B63B5] transition-colors shadow-lg cursor-pointer"
                     aria-label="Next room photo"
                   >
                     <ChevronRight className="w-6 h-6" aria-hidden="true" />
@@ -1078,7 +1078,7 @@ const HotelDetails = () => {
                     aria-label={`View room photo ${idx + 1}`}
                     aria-pressed={activeRoomImgIdx === idx}
                     className={`shrink-0 w-20 h-16 rounded-xl overflow-hidden border-2 transition-all ${activeRoomImgIdx === idx
-                      ? 'border-teal-400 ring-2 ring-teal-400/40 scale-105'
+                      ? 'border-[#A47FD0] ring-2 ring-[#A47FD0]/40 scale-105'
                       : 'border-transparent opacity-60 hover:opacity-100'
                       }`}
                   >

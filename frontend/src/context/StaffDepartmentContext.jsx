@@ -41,7 +41,10 @@ export const StaffDepartmentProvider = ({ children }) => {
 
     // STRICT CHECK: Only genuine staff members should ever call /api/staff/me/
     // Customers, Guests, and Hotel Owners must NEVER call /api/staff/me/
-    const isStaff = user?.role === 'STAFF' || user?.is_staff || user?.isStaff;
+    const normalizedRole = String(user?.role || '').toUpperCase();
+    const isStaff =
+      normalizedRole === 'STAFF' ||
+      (Boolean(user?.is_staff || user?.isStaff) && !['CUSTOMER', 'GUEST', 'HOTEL_OWNER', 'OWNER'].includes(normalizedRole));
     if (!isStaff) {
       setLoading(false);
       setDepartmentProfile(null);

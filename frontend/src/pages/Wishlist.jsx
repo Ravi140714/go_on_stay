@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+﻿import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Heart, MapPin, Star } from 'lucide-react';
 import { wishlistService } from '../services';
@@ -49,8 +49,8 @@ const Wishlist = () => {
         
         {/* Header */}
         <div className="border-b border-slate-200 pb-6">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-teal-800 text-xs font-bold uppercase tracking-wider mb-2">
-            <Heart className="w-3.5 h-3.5 fill-teal-600 text-teal-600" /> {t('saved_stays')}
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F4EFFA] border border-[#E4D7F5] text-[#764EA0] text-xs font-bold uppercase tracking-wider mb-2">
+            <Heart className="w-3.5 h-3.5 fill-[#8B63B5] text-[#8B63B5]" /> {t('saved_stays')}
           </div>
           <h1 className="text-3xl font-black text-slate-900">{t('my_wishlist_title')}</h1>
           <p className="text-xs text-slate-500 font-semibold">{t('wishlist_subtitle')}</p>
@@ -62,7 +62,7 @@ const Wishlist = () => {
           </div>
         ) : activeItems.length === 0 ? (
           <div className="card-white p-12 text-center space-y-4">
-            <Heart className="w-12 h-12 text-teal-600 mx-auto opacity-50" />
+            <Heart className="w-12 h-12 text-[#8B63B5] mx-auto opacity-50" />
             <h3 className="text-lg font-black text-slate-900">{t('wishlist_empty')}</h3>
             <p className="text-xs text-slate-500 max-w-md mx-auto">
               {t('wishlist_empty_desc')}
@@ -107,7 +107,7 @@ const Wishlist = () => {
                         </p>
                       </div>
                       <div className="flex items-center justify-between gap-2 mt-1.5">
-                        <span className="text-xs font-black text-teal-600">₹{h.starting_price}/{t('night')}</span>
+                        <span className="text-xs font-black text-[#8B63B5]">₹{h.starting_price}/{t('night')}</span>
                         <span className="text-[11px] font-bold text-slate-700 flex items-center gap-0.5">
                           <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
                           {h.reviews_count > 0 && h.guest_rating ? Number(h.guest_rating).toFixed(1) : 'New'}
@@ -146,12 +146,12 @@ const Wishlist = () => {
                   <div className="hidden md:block p-5 flex-grow space-y-3">
                     <h3 className="text-lg font-extrabold text-slate-900 line-clamp-1">{t(h.name)}</h3>
                     <p className="text-xs font-bold text-slate-500 flex items-center gap-1">
-                      <MapPin className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+                      <MapPin className="w-3.5 h-3.5 text-[#8B63B5] shrink-0" />
                       {h.address ? t(h.address) : ''}{h.city ? `, ${t(h.city)}` : ''}
                     </p>
                     <div className="pt-2 flex items-center justify-between text-xs border-t border-slate-100 font-bold">
                       <span className="text-slate-500">{t('price_from')}:</span>
-                      <span className="text-teal-600 font-black text-sm">₹{h.starting_price}/{t('night')}</span>
+                      <span className="text-[#8B63B5] font-black text-sm">₹{h.starting_price}/{t('night')}</span>
                     </div>
                   </div>
 

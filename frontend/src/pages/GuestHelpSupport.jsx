@@ -64,7 +64,7 @@ const GuestHelpSupport = () => {
     {
       title: 'How to Search for Hotels',
       icon: Search,
-      color: 'text-sky-600 bg-sky-50',
+      color: 'text-[#8B63B5] bg-[#F4EFFA]',
       items: [
         {
           id: 'src-1',
@@ -91,7 +91,7 @@ const GuestHelpSupport = () => {
     {
       title: 'How to Book a Hotel',
       icon: Calendar,
-      color: 'text-teal-600 bg-teal-50',
+      color: 'text-[#8B63B5] bg-[#F4EFFA]',
       items: [
         {
           id: 'bkg-1',
@@ -118,7 +118,7 @@ const GuestHelpSupport = () => {
     {
       title: 'General Website & Platform Questions',
       icon: ShieldCheck,
-      color: 'text-purple-600 bg-purple-50',
+      color: 'text-[#8B63B5] bg-[#F4EFFA]',
       items: [
         {
           id: 'web-1',
@@ -251,9 +251,9 @@ const GuestHelpSupport = () => {
     <div className="bg-[#f8fafc] text-slate-900 min-h-screen">
 
       {/* 1. HERO BANNER */}
-      <div className="bg-gradient-to-b from-sky-50 via-teal-50/40 to-[#f8fafc] border-b border-sky-100/80 pt-10 pb-10 px-4 sm:px-6 lg:px-8">
+      <div className="bg-gradient-to-b from-[#F4EFFA] via-[#F4EFFA]/40 to-[#f8fafc] border-b border-[#F4EFFA]/80 pt-10 pb-10 px-4 sm:px-6 lg:px-8">
         <div className="max-w-5xl mx-auto text-center space-y-4">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white shadow-2xs border border-sky-200/80 text-sky-700 text-xs font-black uppercase tracking-wider">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white shadow-2xs border border-[#E4D7F5]/80 text-[#764EA0] text-xs font-black uppercase tracking-wider">
             <Sparkles className="w-4 h-4 text-[#8B63B5]" />
             <span>GoOnStay Guest Help & Information Desk</span>
           </div>
@@ -280,13 +280,13 @@ const GuestHelpSupport = () => {
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') handleSelectSection('faq'); }}
             className={`w-full p-6 rounded-3xl border transition-all text-left flex flex-col justify-between cursor-pointer group bg-white shadow-xs hover:shadow-md ${
               activeSection === 'faq'
-                ? 'border-[#8B63B5] ring-4 ring-sky-100 shadow-lg -translate-y-1'
+                ? 'border-[#8B63B5] ring-4 ring-[#F4EFFA] shadow-lg -translate-y-1'
                 : 'hover:border-slate-300 border-slate-200'
             }`}
           >
             <div>
               <div className={`w-12 h-12 rounded-2xl flex items-center justify-center mb-4 transition-transform group-hover:scale-105 ${
-                activeSection === 'faq' ? 'bg-[#8B63B5] text-white shadow-md' : 'bg-sky-50 text-[#8B63B5]'
+                activeSection === 'faq' ? 'bg-[#8B63B5] text-white shadow-md' : 'bg-[#F4EFFA] text-[#8B63B5]'
               }`}>
                 <HelpCircle className="w-6 h-6 stroke-[2.2]" />
               </div>
@@ -311,13 +311,13 @@ const GuestHelpSupport = () => {
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') handleSelectSection('contact'); }}
             className={`w-full p-6 rounded-3xl border transition-all text-left flex flex-col justify-between cursor-pointer group bg-white shadow-xs hover:shadow-md ${
               activeSection === 'contact'
-                ? 'border-teal-600 ring-4 ring-teal-100 shadow-lg -translate-y-1'
+                ? 'border-[#8B63B5] ring-4 ring-[#F4EFFA] shadow-lg -translate-y-1'
                 : 'hover:border-slate-300 border-slate-200'
             }`}
           >
             <div>
               <div className={`w-12 h-12 rounded-2xl flex items-center justify-center mb-4 transition-transform group-hover:scale-105 ${
-                activeSection === 'contact' ? 'bg-teal-600 text-white shadow-md' : 'bg-teal-50 text-teal-600'
+                activeSection === 'contact' ? 'bg-[#8B63B5] text-white shadow-md' : 'bg-[#F4EFFA] text-[#8B63B5]'
               }`}>
                 <PhoneCall className="w-6 h-6 stroke-[2.2]" />
               </div>
@@ -328,7 +328,7 @@ const GuestHelpSupport = () => {
                 Reach customer care directly via verified 24x7 phone, official support email, or visit our operations desk.
               </p>
             </div>
-            <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs font-black text-teal-600">
+            <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs font-black text-[#8B63B5]">
               <span>View Contact Info</span>
               <ChevronRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
             </div>
@@ -342,13 +342,13 @@ const GuestHelpSupport = () => {
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') handleSelectSection('policies'); }}
             className={`w-full p-6 rounded-3xl border transition-all text-left flex flex-col justify-between cursor-pointer group bg-white shadow-xs hover:shadow-md ${
               activeSection === 'policies'
-                ? 'border-violet-600 ring-4 ring-violet-100 shadow-lg -translate-y-1'
+                ? 'border-[#8B63B5] ring-4 ring-[#F4EFFA] shadow-lg -translate-y-1'
                 : 'hover:border-slate-300 border-slate-200'
             }`}
           >
             <div>
               <div className={`w-12 h-12 rounded-2xl flex items-center justify-center mb-4 transition-transform group-hover:scale-105 ${
-                activeSection === 'policies' ? 'bg-violet-600 text-white shadow-md' : 'bg-violet-50 text-violet-600'
+                activeSection === 'policies' ? 'bg-[#8B63B5] text-white shadow-md' : 'bg-[#F4EFFA] text-[#8B63B5]'
               }`}>
                 <ShieldCheck className="w-6 h-6 stroke-[2.2]" />
               </div>
@@ -359,7 +359,7 @@ const GuestHelpSupport = () => {
                 Review website Terms & Conditions, Privacy Policy, General Booking Policy, and secure Payment Policy.
               </p>
             </div>
-            <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs font-black text-violet-600">
+            <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs font-black text-[#8B63B5]">
               <span>View Policies</span>
               <ChevronRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
             </div>
@@ -429,7 +429,7 @@ const GuestHelpSupport = () => {
               })}
 
             {/* Quick Link to Contact */}
-            <div className="p-6 rounded-3xl bg-gradient-to-r from-sky-50 to-teal-50 border border-sky-200 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="p-6 rounded-3xl bg-gradient-to-r from-[#F4EFFA] to-[#F4EFFA] border border-[#E4D7F5] flex flex-col sm:flex-row items-center justify-between gap-4">
               <div>
                 <h4 className="text-sm font-black text-slate-900">Didn't find what you were looking for?</h4>
                 <p className="text-xs text-slate-600 font-medium mt-0.5">Our 24x7 customer support team is always available to help you.</p>
@@ -450,7 +450,7 @@ const GuestHelpSupport = () => {
           <div className="space-y-6 animate-in fade-in duration-200">
             <div className="pb-4 border-b border-slate-200">
               <h2 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-                <PhoneCall className="w-6 h-6 text-teal-600" />
+                <PhoneCall className="w-6 h-6 text-[#8B63B5]" />
                 <span>Customer Support Contact Information</span>
               </h2>
               <p className="text-xs text-slate-500 font-semibold mt-1">
@@ -463,7 +463,7 @@ const GuestHelpSupport = () => {
               {/* Channel 1: Phone Support */}
               <div className="bg-white rounded-3xl border border-slate-200 shadow-2xs p-6 space-y-4 flex flex-col justify-between">
                 <div>
-                  <div className="w-12 h-12 rounded-2xl bg-teal-50 text-teal-600 flex items-center justify-center mb-4">
+                  <div className="w-12 h-12 rounded-2xl bg-[#F4EFFA] text-[#8B63B5] flex items-center justify-center mb-4">
                     <Phone className="w-6 h-6 stroke-[2.2]" />
                   </div>
                   <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-black uppercase mb-2">
@@ -481,7 +481,7 @@ const GuestHelpSupport = () => {
                 <div className="pt-4 border-t border-slate-100">
                   <a
                     href="tel:+917940008888"
-                    className="w-full inline-flex items-center justify-center gap-2 bg-teal-600 hover:bg-teal-700 text-white font-black text-xs py-3 px-4 rounded-xl shadow-xs transition-all"
+                    className="w-full inline-flex items-center justify-center gap-2 bg-[#8B63B5] hover:bg-[#764EA0] text-white font-black text-xs py-3 px-4 rounded-xl shadow-xs transition-all"
                   >
                     <Phone className="w-4 h-4" />
                     <span>Call Support Now</span>
@@ -492,10 +492,10 @@ const GuestHelpSupport = () => {
               {/* Channel 2: Email Support */}
               <div className="bg-white rounded-3xl border border-slate-200 shadow-2xs p-6 space-y-4 flex flex-col justify-between">
                 <div>
-                  <div className="w-12 h-12 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center mb-4">
+                  <div className="w-12 h-12 rounded-2xl bg-[#F4EFFA] text-[#8B63B5] flex items-center justify-center mb-4">
                     <Mail className="w-6 h-6 stroke-[2.2]" />
                   </div>
-                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky-50 text-sky-700 text-[10px] font-black uppercase mb-2">
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#F4EFFA] text-[#764EA0] text-[10px] font-black uppercase mb-2">
                     Fast Response (Within 2 Hours)
                   </div>
                   <h3 className="text-lg font-black text-slate-900">Email Assistance</h3>
@@ -509,7 +509,7 @@ const GuestHelpSupport = () => {
                 <div className="pt-4 border-t border-slate-100">
                   <a
                     href="mailto:support@goonstay.com?subject=Guest%20Inquiry%20-%20GoOnStay"
-                    className="w-full inline-flex items-center justify-center gap-2 bg-purple-600 hover:bg-purple-700 text-white font-black text-xs py-3 px-4 rounded-xl shadow-xs transition-all"
+                    className="w-full inline-flex items-center justify-center gap-2 bg-[#8B63B5] hover:bg-[#764EA0] text-white font-black text-xs py-3 px-4 rounded-xl shadow-xs transition-all"
                   >
                     <Mail className="w-4 h-4" />
                     <span>Send Email Message</span>
@@ -559,7 +559,7 @@ const GuestHelpSupport = () => {
           <div className="space-y-6 animate-in fade-in duration-200">
             <div className="pb-4 border-b border-slate-200">
               <h2 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-                <ShieldCheck className="w-6 h-6 text-violet-600" />
+                <ShieldCheck className="w-6 h-6 text-[#8B63B5]" />
                 <span>Terms & Policies</span>
               </h2>
               <p className="text-xs text-slate-500 font-semibold mt-1">
@@ -584,7 +584,7 @@ const GuestHelpSupport = () => {
                     onClick={() => setActivePolicyTab(tab.id)}
                     className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-black transition-all cursor-pointer ${
                       isSelected
-                        ? 'bg-violet-600 text-white shadow-sm ring-2 ring-violet-200'
+                        ? 'bg-[#8B63B5] text-white shadow-sm ring-2 ring-[#E4D7F5]'
                         : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'
                     }`}
                   >
@@ -599,7 +599,7 @@ const GuestHelpSupport = () => {
             {policies[activePolicyTab] && (
               <div className="bg-white rounded-3xl border border-slate-200 shadow-2xs p-6 sm:p-8 space-y-6">
                 <div className="flex items-center gap-3 pb-4 border-b border-slate-100">
-                  <div className="w-10 h-10 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-xl bg-[#F4EFFA] text-[#8B63B5] flex items-center justify-center shrink-0">
                     {React.createElement(policies[activePolicyTab].icon, { className: 'w-5 h-5 stroke-[2.2]' })}
                   </div>
                   <div>
@@ -628,7 +628,7 @@ const GuestHelpSupport = () => {
 
                 <div className="mt-6 pt-5 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-500">
                   <span className="font-semibold">Last Updated: November 2026</span>
-                  <span className="font-semibold text-violet-700 bg-violet-50 px-3 py-1 rounded-full self-start sm:self-auto">
+                  <span className="font-semibold text-[#764EA0] bg-[#F4EFFA] px-3 py-1 rounded-full self-start sm:self-auto">
                     Applies to all public guest bookings
                   </span>
                 </div>
