@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { cleanTemporaryUrlParams } from '../utils/urlManager';
 import {
@@ -98,6 +98,32 @@ const Profile = () => {
   const [loading, setLoading] = useState(false);
   const [passLoading, setPassLoading] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
+  const [emailOtp, setEmailOtp] = useState('');
+  const [emailOtpSent, setEmailOtpSent] = useState(false);
+  const [sendingEmailOtp, setSendingEmailOtp] = useState(false);
+  const [emailOtpError, setEmailOtpError] = useState('');
+
+  const isEmailChanged =
+    Boolean((formData.email || '').trim()) &&
+    (formData.email || '').trim().toLowerCase() !== (user?.email || '').trim().toLowerCase();
+
+  const handleSendEmailOtp = async () => {
+    const newEmail = (formData.email || '').trim();
+    if (!newEmail) return;
+    setSendingEmailOtp(true);
+    setEmailOtpError('');
+    try {
+      await api.post('/users/send-otp/', { email: newEmail, purpose: 'EMAIL_CHANGE' });
+      setEmailOtpSent(true);
+      showToast(`6-digit OTP sent to ${newEmail}`, 'success');
+    } catch (err) {
+      const msg = err.response?.data?.error || err.response?.data?.message || 'Failed to send OTP for this email.';
+      setEmailOtpError(msg);
+      showToast(msg, 'error');
+    } finally {
+      setSendingEmailOtp(false);
+    }
+  };
 
   const handleAvatarFileChange = async (e) => {
     const file = e.target.files?.[0];
@@ -149,14 +175,39 @@ const Profile = () => {
   const handleProfileSubmit = async (e) => {
     e.preventDefault();
     setFieldErrors({});
+    setEmailOtpError('');
+
+    const currentEmail = (user?.email || '').trim().toLowerCase();
+    const enteredEmail = (formData.email || '').trim();
+    const emailChanged = Boolean(enteredEmail) && enteredEmail.toLowerCase() !== currentEmail;
+
+    if (emailChanged && emailOtp.trim().length !== 6) {
+      const msg = emailOtpSent
+        ? 'Please enter the 6-digit OTP sent to your new email.'
+        : 'Please click Send OTP to verify your new email address.';
+      setEmailOtpError(msg);
+      showToast(msg, 'error');
+      return;
+    }
+
     setLoading(true);
-    const submitPayload = {
-      ...formData,
-      email: formData.email || user?.email || '',
-    };
+    const submitPayload = { ...formData };
+    if (!emailChanged) {
+      delete submitPayload.email;
+    } else {
+      submitPayload.email = enteredEmail;
+      submitPayload.email_otp = emailOtp.trim();
+    }
     const res = await updateProfile(submitPayload);
-    if (!res.success && res.fieldErrors) {
-      setFieldErrors(res.fieldErrors);
+    if (res.success) {
+      setEmailOtp('');
+      setEmailOtpSent(false);
+      setEmailOtpError('');
+    } else {
+      if (res.fieldErrors) setFieldErrors(res.fieldErrors);
+      if (res.error?.response?.data?.email_otp_required) {
+        setEmailOtpError(res.error.response.data.error || 'OTP verification is required to change your email.');
+      }
     }
     setLoading(false);
   };
@@ -377,9 +428,46 @@ const Profile = () => {
                   <input
                     type="email"
                     value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    onChange={(e) => {
+                      setFormData({ ...formData, email: e.target.value });
+                      setEmailOtp('');
+                      setEmailOtpSent(false);
+                      setEmailOtpError('');
+                    }}
                     className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 focus:border-rose-600 focus:bg-white outline-none focus:ring-2 focus:ring-[#8B63B5]/20"
                   />
+                  {fieldErrors.email && (
+                    <p className="mt-1 text-[11px] font-bold text-rose-600">{fieldErrors.email}</p>
+                  )}
+                  {isEmailChanged && (
+                    <div className="mt-2 space-y-2">
+                      <button
+                        type="button"
+                        onClick={handleSendEmailOtp}
+                        disabled={sendingEmailOtp}
+                        className="px-3 py-1.5 rounded-lg bg-[#8B63B5] hover:brightness-105 text-white text-[11px] font-bold cursor-pointer disabled:opacity-60"
+                      >
+                        {sendingEmailOtp ? 'Sending OTP...' : (emailOtpSent ? 'Resend OTP' : 'Send OTP')}
+                      </button>
+                      {emailOtpSent && (
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={6}
+                          value={emailOtp}
+                          onChange={(e) => {
+                            setEmailOtp(e.target.value.replace(/\D/g, '').slice(0, 6));
+                            setEmailOtpError('');
+                          }}
+                          placeholder="Enter 6-digit OTP"
+                          className="w-full px-3 py-2 bg-white border border-[#8B63B5]/50 rounded-xl text-xs font-mono font-bold tracking-widest text-slate-900 outline-none focus:border-[#8B63B5]"
+                        />
+                      )}
+                      {emailOtpError && (
+                        <p className="text-[11px] font-bold text-rose-600">{emailOtpError}</p>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div>

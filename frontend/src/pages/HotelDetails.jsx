@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { cleanTemporaryUrlParams } from '../utils/urlManager';
 import {
@@ -67,12 +67,13 @@ const HotelDetails = () => {
   const checkIn = rawParamCheckIn < todayStr ? todayStr : rawParamCheckIn;
   const rawParamCheckOut = incomingState.checkOut || incomingState.check_out || extractedUrlParams.check_out || getTomorrowStr(checkIn, 1);
   const checkOut = rawParamCheckOut <= checkIn ? getTomorrowStr(checkIn, 1) : rawParamCheckOut;
-  const numRooms = parseInt(incomingState.rooms || extractedUrlParams.rooms || '1', 10);
+  const initialRooms = parseInt(incomingState.rooms || extractedUrlParams.rooms || '1', 10);
   const numGuests = parseInt(incomingState.guests || extractedUrlParams.guests || '2', 10);
 
   const [selectedCheckIn, setSelectedCheckIn] = useState(checkIn);
   const [selectedCheckOut, setSelectedCheckOut] = useState(checkOut);
-  const [selectedRooms, setSelectedRooms] = useState(numRooms);
+  const [selectedRooms, setSelectedRooms] = useState(initialRooms);
+  const numRooms = selectedRooms;
 
   const handleSelectedCheckInChange = (newVal) => {
     const today = getTodayStr();
@@ -261,12 +262,12 @@ const HotelDetails = () => {
     }
   };
 
-  const fetchAvailableRooms = async () => {
+  const fetchAvailableRooms = async (targetIn = selectedCheckIn || checkIn, targetOut = selectedCheckOut || checkOut) => {
     setRoomsLoading(true);
     try {
-      // 1. Fetch all room categories for this hotel without premature server rooms filter
+      // 1. Fetch all room categories for this hotel using the user's selected dates
       const res = await api.get(
-        `/rooms/by-hotel/${id}/?check_in=${checkIn}&check_out=${checkOut}`
+        `/rooms/by-hotel/${id}/?check_in=${targetIn}&check_out=${targetOut}`
       );
       let rawRooms = res.data?.results || (Array.isArray(res.data) ? res.data : []);
 
@@ -290,8 +291,8 @@ const HotelDetails = () => {
           try {
             const availRes = await roomService.checkAvailability({
               room_id: room.id,
-              check_in: checkIn,
-              check_out: checkOut,
+              check_in: targetIn,
+              check_out: targetOut,
               rooms: 1,
             });
 
@@ -300,12 +301,10 @@ const HotelDetails = () => {
               ? availRoomNumbers.filter((r) => r.is_available).length
               : Math.max(room.available_count ?? 1, (room.all_room_numbers || []).length);
 
-            const totalUnits = Math.max(
-              room.total_rooms || 0,
-              (room.all_room_numbers || []).length,
-              availRoomNumbers.length,
-              1
-            );
+            const physicalUnitCount = (room.all_room_numbers || []).length || availRoomNumbers.length;
+            const totalUnits = physicalUnitCount > 0
+              ? physicalUnitCount
+              : Math.max(room.total_rooms || 0, 1);
 
             return {
               ...room,
@@ -344,6 +343,7 @@ const HotelDetails = () => {
     const validOut = selectedCheckOut && selectedCheckOut > validIn ? selectedCheckOut : getTomorrowStr(validIn, 1);
     setSelectedCheckIn(validIn);
     setSelectedCheckOut(validOut);
+    fetchAvailableRooms(validIn, validOut);
   };
 
   const handleBookRoom = (room) => {
@@ -438,16 +438,11 @@ const HotelDetails = () => {
     );
   }
 
-  const maxHotelRooms = (rooms || []).reduce((max, r) => {
-    const count = Math.max(
-      r.total_units_count || 0,
-      r.total_rooms || 0,
-      (r.all_room_numbers || []).length,
-      r.available_units_count || 0
-    );
-    return Math.max(max, count);
-  }, 10);
-  const maxSelectableRooms = Math.min(30, Math.max(10, selectedRooms, numRooms, maxHotelRooms));
+  const maxAvailableHotelRooms = (rooms || []).reduce((max, r) => {
+    const avail = r.available_units_count ?? r.total_units_count ?? (r.all_room_numbers || []).length ?? 0;
+    return Math.max(max, Number(avail) || 0);
+  }, 0);
+  const maxSelectableRooms = maxAvailableHotelRooms > 0 ? maxAvailableHotelRooms : 1;
 
   return (
     <div className="bg-[#eaf3f9] text-slate-900 min-h-screen pb-16 overflow-x-clip">
@@ -708,7 +703,7 @@ const HotelDetails = () => {
               </div>
             ) : (
               <div className="space-y-6">
-                {rooms.every((r) => !r.is_available) && (
+                {rooms.every((r) => (r.available_units_count !== undefined && r.available_units_count !== null ? r.available_units_count < numRooms : !r.is_available)) && (
                   <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 flex items-center gap-3">
                     <Clock className="w-5 h-5 text-amber-600 shrink-0" />
                     <div className="text-xs">
@@ -842,7 +837,7 @@ const HotelDetails = () => {
                               >
                                 {t('sold_out') || 'Sold Out'}
                               </button>
-                            ) : !room.is_available ? (
+                            ) : (room.available_units_count !== undefined && room.available_units_count !== null ? room.available_units_count < numRooms : !room.is_available) ? (
                               <button
                                 onClick={() => showToast(`Only ${room.available_units_count} room(s) available for selected dates (You requested ${numRooms}). Please select ${room.available_units_count} or fewer rooms.`, 'error')}
                                 className="py-2 px-4 text-xs uppercase tracking-wider font-extrabold rounded-xl bg-amber-100 text-amber-800 border border-amber-300 hover:bg-amber-200 cursor-pointer shadow-xs"

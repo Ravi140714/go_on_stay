@@ -570,19 +570,38 @@ const OwnerDashboard = () => {
 
     setLoading(true);
     try {
+      const isOverviewOrSync = activeTab === 'OVERVIEW' || force;
+      const needHotels = isOverviewOrSync || ['PROPERTIES', 'HOTELS', 'RESORTS', 'ROOMS', 'ROOM_OCCUPANCY', 'BOOKED_ROOMS', 'RESERVATIONS', 'BOOKINGS', 'ANALYTICS'].includes(activeTab);
+      const needBookings = isOverviewOrSync || ['BOOKED_ROOMS', 'RESERVATIONS', 'BOOKINGS', 'ROOM_OCCUPANCY', 'ANALYTICS'].includes(activeTab);
+      const needReviews = isOverviewOrSync;
+
+      const bookingFilterParams = {};
+      if (selectedHotelFilter && selectedHotelFilter !== 'ALL') {
+        bookingFilterParams.hotel = selectedHotelFilter;
+      }
+      if (reservationFromDate) {
+        bookingFilterParams.start_date = reservationFromDate;
+      }
+      if (reservationToDate) {
+        bookingFilterParams.end_date = reservationToDate;
+      }
+      if (reservationTabFilter && reservationTabFilter !== 'ALL') {
+        bookingFilterParams.status = reservationTabFilter;
+      }
+
       const [hotelsRes, bookingsRes, reviewsRes] = await Promise.allSettled([
-        ownerDashboardService.getOwnerHotels(),
-        ownerBookingService.getAllOwnerBookings(),
-        ownerDashboardService.getOwnerReviews({ page: 1, page_size: 100 })
+        needHotels ? ownerDashboardService.getOwnerHotels() : Promise.reject({ __skipped: true }),
+        needBookings ? ownerBookingService.getAllOwnerBookings(bookingFilterParams) : Promise.reject({ __skipped: true }),
+        needReviews ? ownerDashboardService.getOwnerReviews({ page: 1, page_size: 100 }) : Promise.reject({ __skipped: true })
       ]);
       if (hotelsRes.status === 'fulfilled') {
         const rawHotels = hotelsRes.value?.results || hotelsRes.value || [];
         setHotels(rawHotels);
         loadedTabsRef.current.add('PROPERTIES');
-        if (activeTab === 'OVERVIEW' && rawHotels.length > 0) {
+        if ((activeTab === 'OVERVIEW' || activeTab === 'ROOM_OCCUPANCY') && rawHotels.length > 0) {
           ensureRoomsLoaded(rawHotels);
         }
-      } else {
+      } else if (!hotelsRes.reason?.__skipped) {
         showToast(getApiErrorMessage(hotelsRes.reason, 'Failed to load hotels.'), 'error');
       }
       if (bookingsRes.status === 'fulfilled') {
@@ -592,7 +611,7 @@ const OwnerDashboard = () => {
         setBookingsTotalCount(payload?.count ?? rawBookings.length);
         setIsBookingsPaginated(false);
         loadedTabsRef.current.add('BOOKED_ROOMS');
-      } else {
+      } else if (!bookingsRes.reason?.__skipped) {
         showToast(getApiErrorMessage(bookingsRes.reason, 'Failed to load bookings.'), 'error');
       }
       if (reviewsRes.status === 'fulfilled') {
@@ -611,6 +630,32 @@ const OwnerDashboard = () => {
     }
   };
 
+  useEffect(() => {
+    if (!['BOOKED_ROOMS', 'RESERVATIONS', 'BOOKINGS'].includes(activeTab)) return;
+    const isCompleteDate = (d) => !d || (/^\d{4}-\d{2}-\d{2}$/.test(d) && Number(d.slice(0, 4)) >= 2000);
+    if (!isCompleteDate(reservationFromDate) || !isCompleteDate(reservationToDate)) return;
+    // Wait until BOTH start_date and end_date are selected (or both cleared) before calling API
+    const hasOneDateOnly = Boolean(reservationFromDate) !== Boolean(reservationToDate);
+    if (hasOneDateOnly) return;
+
+    const timer = setTimeout(() => {
+      const params = {};
+      if (selectedHotelFilter && selectedHotelFilter !== 'ALL') params.hotel = selectedHotelFilter;
+      if (reservationFromDate) params.start_date = reservationFromDate;
+      if (reservationToDate) params.end_date = reservationToDate;
+      if (reservationTabFilter && reservationTabFilter !== 'ALL') params.status = reservationTabFilter;
+      ownerBookingService.getAllOwnerBookings(params)
+        .then((payload) => {
+          const rawBookings = payload?.results || (Array.isArray(payload) ? payload : []);
+          setBookings(mergeBookingCancellationOverrides(rawBookings));
+          setBookingsTotalCount(payload?.count ?? rawBookings.length);
+        })
+        .catch((err) => console.warn('Failed to filter bookings:', err));
+    }, 400);
+
+    return () => clearTimeout(timer);
+  }, [selectedHotelFilter, reservationFromDate, reservationToDate, reservationTabFilter, activeTab]);
+
   const fetchTickets = async () => {
     try {
       const res = await supportService.getTickets();
@@ -622,7 +667,7 @@ const OwnerDashboard = () => {
     }
   };
 
-  const ensureRoomsLoaded = async (hotelsOverride = null) => {
+  const ensureRoomsLoaded = async (hotelsOverride = null, dateOverride = null) => {
     try {
       let targetHotels = hotelsOverride || hotels;
       if (!targetHotels || targetHotels.length === 0) {
@@ -630,9 +675,11 @@ const OwnerDashboard = () => {
         targetHotels = hotelsRes?.results || (Array.isArray(hotelsRes) ? hotelsRes : []);
       }
       if (!targetHotels || targetHotels.length === 0) return;
+      const selectedDate = dateOverride || occupancyDate || '';
+      const requestConfig = selectedDate ? { params: { date: selectedDate } } : {};
       const updated = await Promise.all(targetHotels.map(async (h) => {
         try {
-          const rData = await ownerRoomService.getRoomsByHotel(h.id);
+          const rData = await ownerRoomService.getRoomsByHotel(h.id, requestConfig);
           const rList = rData?.results || rData || [];
           roomsCacheRef.current[h.id] = rList;
           return { ...h, rooms: rList };
@@ -718,9 +765,16 @@ const OwnerDashboard = () => {
     }
   };
 
-  const fetchSettlements = async () => {
+  const fetchSettlements = async (overrides = {}) => {
     try {
-      const data = await ownerEarningService.getSettlements();
+      const params = {};
+      const st = overrides.status !== undefined ? overrides.status : settlementFilter;
+      const fromD = overrides.start_date !== undefined ? overrides.start_date : settlementFromDate;
+      const toD = overrides.end_date !== undefined ? overrides.end_date : settlementToDate;
+      if (st && st !== 'ALL') params.status = st;
+      if (fromD) params.start_date = fromD;
+      if (toD) params.end_date = toD;
+      const data = await ownerEarningService.getSettlements({ params });
       setSettlementData(data || { summary: {}, results: [] });
     } catch (err) {
       console.error('Failed to load settlements:', err);
@@ -728,9 +782,28 @@ const OwnerDashboard = () => {
     }
   };
 
+  useEffect(() => {
+    if (activeTab !== 'SETTLEMENTS') return;
+    const isCompleteDate = (d) => !d || (/^\d{4}-\d{2}-\d{2}$/.test(d) && Number(d.slice(0, 4)) >= 2000);
+    if (!isCompleteDate(settlementFromDate) || !isCompleteDate(settlementToDate)) return;
+    if (Boolean(settlementFromDate) !== Boolean(settlementToDate)) return;
+
+    const timer = setTimeout(() => {
+      fetchSettlements();
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [settlementFilter, settlementFromDate, settlementToDate, activeTab]);
+
   const fetchOwnerReviews = async (page = reviewPage) => {
     try {
-      const data = await ownerDashboardService.getOwnerReviews({ page: page || 1, page_size: 10 });
+      const params = { page: page || 1, page_size: 10 };
+      if (selectedReviewHotelFilter && selectedReviewHotelFilter !== 'ALL') {
+        params.hotel = selectedReviewHotelFilter;
+      }
+      if (selectedStarFilter && selectedStarFilter !== 'ALL') {
+        params.rating = selectedStarFilter;
+      }
+      const data = await ownerDashboardService.getOwnerReviews(params);
       const list = data?.results || (Array.isArray(data) ? data : []);
       setReviews(list);
       setReviewsTotalCount(data?.count ?? list.length);
@@ -739,6 +812,11 @@ const OwnerDashboard = () => {
       showToast(getApiErrorMessage(err, 'Failed to load reviews.'), 'error');
     }
   };
+
+  useEffect(() => {
+    if (activeTab !== 'REVIEWS') return;
+    fetchOwnerReviews(1);
+  }, [selectedStarFilter, selectedReviewHotelFilter, activeTab]);
 
   const fetchHotelsAndRooms = async (page = hotelPage) => {
     try {
@@ -1329,6 +1407,17 @@ const OwnerDashboard = () => {
 
   // Analytics Calculations
   const [analyticsTimeframe, setAnalyticsTimeframe] = useState('6M');
+
+  useEffect(() => {
+    if (activeTab !== 'ANALYTICS') return;
+    ownerBookingService.getAllOwnerBookings({ timeframe: analyticsTimeframe })
+      .then((payload) => {
+        const rawBookings = payload?.results || (Array.isArray(payload) ? payload : []);
+        setBookings(mergeBookingCancellationOverrides(rawBookings));
+        setBookingsTotalCount(payload?.count ?? rawBookings.length);
+      })
+      .catch((err) => console.warn('Failed to load analytics bookings:', err));
+  }, [analyticsTimeframe, activeTab]);
   const [hoveredBarIndex, setHoveredBarIndex] = useState(null);
 
   // Generate chart data dynamically: Daily for 30D, Monthly for 6M / 1Y
@@ -3617,7 +3706,13 @@ const OwnerDashboard = () => {
                 <input
                   type="date"
                   value={occupancyDate}
-                  onChange={(e) => setOccupancyDate(e.target.value)}
+                  onChange={(e) => {
+                    const nextDate = e.target.value;
+                    setOccupancyDate(nextDate);
+                    if (activeTab === 'ROOM_OCCUPANCY') {
+                      ensureRoomsLoaded(null, nextDate);
+                    }
+                  }}
                   className="text-xs font-bold text-slate-800 bg-transparent focus:outline-none cursor-pointer"
                 />
               </div>

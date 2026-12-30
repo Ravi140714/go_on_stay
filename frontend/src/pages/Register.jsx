@@ -246,9 +246,17 @@ const Register = () => {
     }
     setEmailError('');
 
+    const normalizedEmail = formData.email.trim().toLowerCase();
     try {
-      const emailCheck = await api.get(`/users/check-email/?email=${encodeURIComponent(formData.email.trim())}`);
-      if (emailCheck.data && emailCheck.data.exists) {
+      let emailExists = false;
+      if (window.__lastCheckedEmail?.email === normalizedEmail) {
+        emailExists = window.__lastCheckedEmail.exists;
+      } else {
+        const emailCheck = await api.get(`/users/check-email/?email=${encodeURIComponent(formData.email.trim())}`);
+        emailExists = Boolean(emailCheck.data && emailCheck.data.exists);
+        window.__lastCheckedEmail = { email: normalizedEmail, exists: emailExists };
+      }
+      if (emailExists) {
         setEmailError('An account with this email address already exists. Please sign in or use another email.');
         setHasDuplicateAccount(true);
       }
@@ -269,9 +277,17 @@ const Register = () => {
     setEmailError('');
     setSendingOtp(true);
     try {
-      // 1. Verify email uniqueness before sending OTP
-      const emailCheck = await api.get(`/users/check-email/?email=${encodeURIComponent(formData.email.trim())}`);
-      if (emailCheck.data && emailCheck.data.exists) {
+      // 1. Verify email uniqueness before sending OTP (reuse cached result for unchanged email)
+      const normalizedEmail = formData.email.trim().toLowerCase();
+      let emailExists = false;
+      if (window.__lastCheckedEmail?.email === normalizedEmail) {
+        emailExists = window.__lastCheckedEmail.exists;
+      } else {
+        const emailCheck = await api.get(`/users/check-email/?email=${encodeURIComponent(formData.email.trim())}`);
+        emailExists = Boolean(emailCheck.data && emailCheck.data.exists);
+        window.__lastCheckedEmail = { email: normalizedEmail, exists: emailExists };
+      }
+      if (emailExists) {
         const msg = 'An account with this email address already exists. Please sign in or use another email.';
         setEmailError(msg);
         setHasDuplicateAccount(true);

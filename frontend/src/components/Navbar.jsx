@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
@@ -147,8 +147,12 @@ const Navbar = () => {
   const location = useLocation();
 
   useEffect(() => {
+    const p = location.pathname || '';
+    if (p.startsWith('/owner') || p.startsWith('/admin') || p.startsWith('/staff')) {
+      return;
+    }
     fetchActiveCities();
-  }, []);
+  }, [location.pathname]);
 
   const handleNavNearMe = async (e) => {
     if (e) {

@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { BedDouble, Plus, ArrowLeft, Trash2, Edit, Users, Utensils, CheckCircle, IndianRupee, DoorClosed, CalendarCheck } from 'lucide-react';
 import api from '../../services/api';
@@ -107,8 +107,7 @@ const ManageRooms = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {rooms.map((room) => {
                 const activeStatuses = ['CONFIRMED', 'CHECKED_IN', 'PENDING_PAYMENT'];
-                const today = new Date();
-                today.setHours(0, 0, 0, 0);
+                const targetDate = new Date().toISOString().slice(0, 10);
 
                 const activeRoomBookings = bookings.filter((b) => {
                   if (b.room !== room.id && b.room_details?.id !== room.id) return false;
@@ -116,12 +115,18 @@ const ManageRooms = () => {
                   if (!activeStatuses.includes(bStatus)) return false;
                   if (['CANCELLED', 'CHECKED_OUT', 'COMPLETED', 'NO_SHOW', 'REFUNDED'].includes(bStatus)) return false;
 
-                  // If checkout date is before today, the stay has concluded and the room is free
-                  if (b.check_out) {
-                    const checkOut = new Date(b.check_out);
-                    checkOut.setHours(0, 0, 0, 0);
-                    if (checkOut < today) return false;
+                  // Keep operationally occupied rooms marked booked while CHECKED_IN
+                  if (bStatus === 'CHECKED_IN') return true;
+
+                  // Match Room Unit Reserved Status Matrix date-overlap logic:
+                  // check_in <= targetDate < check_out (same-day booking matches targetDate === check_in)
+                  const cIn = String(b.check_in || '').slice(0, 10);
+                  const cOut = String(b.check_out || '').slice(0, 10);
+                  if (cIn && cOut) {
+                    if (cIn === cOut) return targetDate === cIn;
+                    return cIn <= targetDate && targetDate < cOut;
                   }
+                  if (cIn) return targetDate === cIn;
                   return true;
                 });
 

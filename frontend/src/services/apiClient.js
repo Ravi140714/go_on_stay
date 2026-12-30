@@ -70,8 +70,8 @@ const CACHEABLE_ENDPOINTS = [
   '/notifications/unread-count/',
   '/platform-settings/',
   '/hotels/categories/',
-  '/api/staff/departments/',
-  '/api/staff/dashboard/'
+  '/staff/departments/',
+  '/staff/dashboard/'
 ];
 const DEFAULT_TTL_MS = 30000; // 30 seconds
 

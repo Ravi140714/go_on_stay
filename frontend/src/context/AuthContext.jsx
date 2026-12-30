@@ -79,6 +79,15 @@ export const AuthProvider = ({ children }) => {
     let isMounted = true;
     const fetchProfile = async () => {
       if (accessToken) {
+        const storedUser = getStoredUser();
+        const isProfilePage = typeof window !== 'undefined' && window.location.pathname.startsWith('/profile');
+        if (storedUser && !isProfilePage) {
+          if (isMounted) {
+            setUser(storedUser);
+            setLoading(false);
+          }
+          return;
+        }
         try {
           const profileData = await profileService.getProfile();
           if (isMounted) {
@@ -338,13 +347,7 @@ export const AuthProvider = ({ children }) => {
       const storedUser = user || JSON.parse(localStorage.getItem('user') || '{}');
       const currentUserEmail = storedUser?.email;
 
-      let payload = data;
-      // Only attach fallback email for JSON object submissions if missing
-      if (payload && !(payload instanceof FormData) && typeof payload === 'object') {
-        if (!payload.email && currentUserEmail) {
-          payload = { ...payload, email: currentUserEmail };
-        }
-      }
+      const payload = data;
 
       const updatedUser = await profileService.updateProfile(payload);
       const updatedProfile = updatedUser?.user || updatedUser;

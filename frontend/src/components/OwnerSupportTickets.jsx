@@ -142,15 +142,26 @@ const OwnerSupportTickets = ({ hotels = [], bookings = [] }) => {
         attachment_url: replyAttachment.trim() || null,
       };
 
-      await api.post(`/payments/support-tickets/${selectedTicket.id}/messages/`, payload);
+      const postRes = await api.post(`/payments/support-tickets/${selectedTicket.id}/messages/`, payload);
       showToast?.('Response sent to Admin & Customer!', 'success');
       setReplyMessage('');
       setReplyAttachment('');
 
-      // Refresh ticket thread
-      const res = await api.get(`/payments/support-tickets/${selectedTicket.id}/`);
-      setSelectedTicket(res.data);
-      setTickets(prev => prev.map(t => (t.id === res.data.id ? res.data : t)));
+      const createdMsg = postRes?.data;
+      if (createdMsg && createdMsg.id !== undefined && createdMsg.message !== undefined) {
+        const mergeMessage = (ticket) => {
+          const existing = Array.isArray(ticket.messages) ? ticket.messages : [];
+          if (existing.some((m) => String(m.id) === String(createdMsg.id))) return ticket;
+          return { ...ticket, messages: [...existing, createdMsg] };
+        };
+        setSelectedTicket((prev) => (prev && prev.id === selectedTicket.id ? mergeMessage(prev) : prev));
+        setTickets((prev) => prev.map((t) => (t.id === selectedTicket.id ? mergeMessage(t) : t)));
+      } else {
+        // Fallback: refresh full ticket thread if POST response is incomplete
+        const res = await api.get(`/payments/support-tickets/${selectedTicket.id}/`);
+        setSelectedTicket(res.data);
+        setTickets(prev => prev.map(t => (t.id === res.data.id ? res.data : t)));
+      }
     } catch (err) {
       console.error('Failed to send reply:', err);
       const parsed = parseApiError(err, 'Failed to submit response.');

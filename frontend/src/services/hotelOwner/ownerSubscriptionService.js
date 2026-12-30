@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Owner Subscription & Plan Management Service
  * 
  * Provides:
@@ -135,17 +135,9 @@ export const ownerSubscriptionService = {
     let remoteData = null;
     let backendSupported = false;
 
-    // 1. Attempt live backend subscription API if supported
-    try {
-      const res = await api.get('/payments/host-subscriptions/');
-      if (res.data) {
-        remoteData = res.data;
-        backendSupported = true;
-      }
-    } catch (err) {
-      // Backend does not expose GET /payments/host-subscriptions/ yet (reported per Rule 6)
-      backendSupported = false;
-    }
+    // 1. Backend does not currently expose GET /payments/host-subscriptions/ (returns 404).
+    // Skip network call to avoid unnecessary 404 errors and fall back directly to verified profile data.
+    backendSupported = false;
 
     if (remoteData) {
       let saved = null;
