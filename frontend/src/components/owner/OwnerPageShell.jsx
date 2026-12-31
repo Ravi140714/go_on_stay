@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Building2, BedDouble, CalendarCheck, Wallet, Star, MessageSquare,
@@ -32,7 +32,6 @@ const OWNER_MENU_GROUPS = [
     title: 'Finance & Performance',
     items: [
       { id: 'SETTLEMENTS', label: 'Settlements & Escrow', icon: Wallet },
-      { id: 'ANALYTICS', label: 'Revenue & Analytics', icon: TrendingUp },
       { id: 'SUBSCRIPTION', label: 'Subscription', icon: Crown },
     ],
   },

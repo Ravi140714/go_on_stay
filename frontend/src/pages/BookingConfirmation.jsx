@@ -67,13 +67,14 @@ const BookingConfirmation = () => {
   };
 
   const handleResendEmail = async () => {
-    if (!booking) return;
+    if (!booking || sendingEmail) return;
     setSendingEmail(true);
     try {
       const data = await bookingService.resendConfirmationEmail(booking.booking_id);
-      showToast(data.message || 'Confirmation email with PDF invoice dispatched!', 'success');
+      if (data?.success === false) throw new Error(data.message || 'Email could not be sent.');
+      showToast(data?.message || 'Confirmation email with PDF invoice dispatched!', 'success');
     } catch (err) {
-      showToast(err.response?.data?.error || 'Failed to dispatch confirmation email.', 'error');
+      showToast(err.response?.data?.message || err.message || 'Failed to dispatch confirmation email.', 'error');
     } finally {
       setSendingEmail(false);
     }
@@ -636,6 +637,10 @@ const BookingConfirmation = () => {
 
         {/* Bottom Actions (Hidden on print) */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 print:hidden pb-12">
+          <button type="button" disabled={sendingEmail || !booking.booking_id} onClick={handleResendEmail}
+            className="btn-dark py-3.5 px-6 text-xs font-bold w-full sm:w-auto disabled:opacity-50">
+            {sendingEmail ? 'Sending...' : 'Resend confirmation email'}
+          </button>
           <button
             onClick={handlePrint}
             className="btn-dark py-3.5 px-8 text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 w-full sm:w-auto"

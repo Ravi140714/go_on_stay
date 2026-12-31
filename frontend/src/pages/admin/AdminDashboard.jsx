@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { cleanTemporaryUrlParams } from '../../utils/urlManager';
 import {
@@ -71,27 +71,18 @@ const AdminDashboard = () => {
   const [extractedUrlParams] = useState(() => cleanTemporaryUrlParams());
 
   // Instant SWR cache reader to eliminate loading delays
-  const getCachedAdminData = (key, fallback) => {
-    try {
-      const saved = sessionStorage.getItem(`bmr_admin_${key}`);
-      return saved ? JSON.parse(saved) : fallback;
-    } catch {
-      return fallback;
-    }
-  };
-
-  const [usersList, setUsersList] = useState(() => getCachedAdminData('users', []));
-  const [hotelsList, setHotelsList] = useState(() => getCachedAdminData('hotels', []));
-  const [bookingsList, setBookingsList] = useState(() => getCachedAdminData('bookings', []));
-  const [paymentsList, setPaymentsList] = useState(() => getCachedAdminData('payments', []));
-  const [couponsList, setCouponsList] = useState(() => getCachedAdminData('coupons', []));
-  const [loading, setLoading] = useState(() => !sessionStorage.getItem('bmr_admin_bookings'));
+  const [usersList, setUsersList] = useState([]);
+  const [hotelsList, setHotelsList] = useState([]);
+  const [bookingsList, setBookingsList] = useState([]);
+  const [paymentsList, setPaymentsList] = useState([]);
+  const [couponsList, setCouponsList] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   // Settlements & Platform Escrow State
-  const [settlementsList, setSettlementsList] = useState(() => getCachedAdminData('settlements', []));
-  const [settlementSummary, setSettlementSummary] = useState(() => getCachedAdminData('settlement_summary', {}));
-  const [providerStatus, setProviderStatus] = useState(() => getCachedAdminData('provider_status', null));
-  const [platformSettings, setPlatformSettings] = useState(() => getCachedAdminData('platform_settings', { payout_hold_days: 7 }));
+  const [settlementsList, setSettlementsList] = useState([]);
+  const [settlementSummary, setSettlementSummary] = useState({});
+  const [providerStatus, setProviderStatus] = useState(null);
+  const [platformSettings, setPlatformSettings] = useState({ payout_hold_days: 7 });
   const [settlementFilter, setSettlementFilter] = useState('ALL');
   const [showInitiatePayoutModal, setShowInitiatePayoutModal] = useState(false);
   const [selectedEarningForPayout, setSelectedEarningForPayout] = useState(null);
@@ -149,7 +140,7 @@ const AdminDashboard = () => {
   const [refundFilterStatus, setRefundFilterStatus] = useState('ALL'); // 'ALL' | 'PENDING' | 'AWAITING_OWNER' | 'REFUNDED' | 'FAILED'
   const [refundModeFilter, setRefundModeFilter] = useState('ALL'); // 'ALL' | 'ORIGINAL_SOURCE' | 'BANK_TRANSFER' | 'UPI'
   const [adminRefundsApiList, setAdminRefundsApiList] = useState([]);
-  const [refundBookingsSource, setRefundBookingsSource] = useState(() => getCachedAdminData('bookings', []));
+  const [refundBookingsSource, setRefundBookingsSource] = useState([]);
   const [syncingGatewayBookingId, setSyncingGatewayBookingId] = useState(null);
   const [retryingRefundBookingId, setRetryingRefundBookingId] = useState(null);
   const [fetchingBackendRefundDetails, setFetchingBackendRefundDetails] = useState(false);
@@ -515,8 +506,13 @@ const AdminDashboard = () => {
     });
   };
 
+  const inFlightSettlementHotelRef = useRef(new Set());
+
   const loadMissingSettlementsForHotel = (hotelId) => {
     if (!hotelId || hotelId === 'ALL') return;
+    const key = String(hotelId);
+    if (inFlightSettlementHotelRef.current.has(key)) return;
+    inFlightSettlementHotelRef.current.add(key);
     Promise.allSettled([
       fetchFullSettlementsData({ hotel_id: hotelId }),
       fetchFullSettlementsData({ hotel_id: hotelId, status: 'ON_HOLD' }),
@@ -531,7 +527,10 @@ const AdminDashboard = () => {
         });
         mergeSettlementRows(combined);
       })
-      .catch((err) => console.warn('Hotel-scoped settlement fetch notice:', err));
+      .catch((err) => console.warn('Hotel-scoped settlement fetch notice:', err))
+      .finally(() => {
+        inFlightSettlementHotelRef.current.delete(key);
+      });
   };
 
   const handleSelectSettlementHotel = (hotelIdValue, initialFilter = 'ALL') => {
@@ -539,9 +538,6 @@ const AdminDashboard = () => {
     setSelectedHotelId(val);
     setSettlementViewMode('HOTEL_WISE');
     setSettlementFilter(initialFilter);
-    if (val !== 'ALL') {
-      loadMissingSettlementsForHotel(val);
-    }
   };
 
   useEffect(() => {
@@ -573,7 +569,7 @@ const AdminDashboard = () => {
         setRefundsTotalCount(refundsRes.value.length);
       }
       if (bookingsRes.status === 'fulfilled') {
-        setRefundBookingsSource(mergePendingCancellations(bookingsRes.value));
+        setRefundBookingsSource(bookingsRes.value);
       }
     } catch (err) {
       if (err.name !== 'CanceledError' && err.code !== 'ERR_CANCELED' && err.message !== 'canceled') {
@@ -675,43 +671,6 @@ const AdminDashboard = () => {
     fetchAdminData();
   }, []);
 
-  const mergePendingCancellations = (list = []) => {
-    try {
-      const pendingMap = JSON.parse(localStorage.getItem('pending_cancellations') || '{}');
-      return list.map((b) => {
-        const p = pendingMap[String(b.id)] || pendingMap[String(b.booking_id)] || pendingMap[String(b.booking_id || '').replace(/^#/, '')];
-        if (!p) return b;
-        const bStatus = (b.booking_status || b.status || '').toUpperCase();
-        const pStatus = (b.payment_status || '').toUpperCase();
-        const rStatus = (b.refund_status || '').toUpperCase();
-        const isRefunded = bStatus === 'REFUNDED' || pStatus === 'REFUNDED' || rStatus === 'REFUNDED' || p.booking_status === 'REFUNDED';
-
-        return {
-          ...b,
-          status: isRefunded ? 'REFUNDED' : (p.booking_status || (p.owner_approval_status === 'APPROVED' ? 'OWNER_APPROVED' : (p.owner_approval_status === 'REJECTED' ? 'OWNER_REJECTED' : 'CANCEL_REQUESTED'))),
-          booking_status: isRefunded ? 'REFUNDED' : (p.booking_status || (p.owner_approval_status === 'APPROVED' ? 'OWNER_APPROVED' : (p.owner_approval_status === 'REJECTED' ? 'OWNER_REJECTED' : 'CANCEL_REQUESTED'))),
-          cancellation_status: isRefunded ? 'REFUNDED' : (p.cancellation_status || (p.owner_approval_status === 'APPROVED' ? 'OWNER_APPROVED' : (p.owner_approval_status === 'REJECTED' ? 'OWNER_REJECTED' : 'CANCEL_REQUESTED'))),
-          payment_status: isRefunded ? 'REFUNDED' : (p.payment_status || b.payment_status || 'REFUND_PENDING'),
-          owner_approval_status: p.owner_approval_status || (p.booking_status === 'OWNER_APPROVED' ? 'APPROVED' : (p.booking_status === 'OWNER_REJECTED' ? 'REJECTED' : 'PENDING')),
-          refund_amount: p.refundable_amount || b.refund_amount,
-          refundable_amount: p.refundable_amount || b.refundable_amount,
-          cancellation_reason: p.cancellation_reason || b.cancellation_reason,
-          rejection_reason: p.rejection_reason || b.rejection_reason,
-          cancellation_breakdown: {
-            ...(b.cancellation_breakdown || {}),
-            owner_approval: {
-              status: p.owner_approval_status || (p.booking_status === 'OWNER_APPROVED' ? 'APPROVED' : (p.booking_status === 'OWNER_REJECTED' ? 'REJECTED' : 'PENDING')),
-              reason: p.rejection_reason || ''
-            }
-          }
-        };
-      });
-    } catch (e) {
-      console.warn('LocalStorage admin merge notice:', e);
-      return list;
-    }
-  };
-
   const fetchAdminData = async (force = false) => {
     const now = Date.now();
     // Guard against duplicate execution: drop call if already in-flight or if triggered within 4s without manual force
@@ -750,19 +709,17 @@ const AdminDashboard = () => {
         setUsersList(uData);
         setUsersTotalCount(usersRes.value?.count ?? uData.length);
         setIsBackendUsersPaginated(!Array.isArray(usersRes.value) && Array.isArray(usersRes.value?.results));
-        try { sessionStorage.setItem('bmr_admin_users', JSON.stringify(uData)); } catch { }
       }
       if (hotelsRes.status === 'fulfilled') {
         const hData = hotelsRes.value?.results || (Array.isArray(hotelsRes.value) ? hotelsRes.value : []);
         setHotelsList(hData);
         if (hotelsRes.value?.count !== undefined) setHotelsTotalCount(hotelsRes.value.count);
-        try { sessionStorage.setItem('bmr_admin_hotels', JSON.stringify(hData)); } catch { }
       }
 
       let rawBookings = bookingsRes.status === 'fulfilled' ? (bookingsRes.value?.results || bookingsRes.value || []) : [];
       let rawSettlements = settlementsRes.status === 'fulfilled' ? (settlementsRes.value?.results || []) : [];
 
-      rawBookings = mergePendingCancellations(rawBookings);
+
 
       setBookingsList(rawBookings);
       setRefundBookingsSource((prev) => (prev && prev.length > rawBookings.length ? prev : rawBookings));
@@ -771,7 +728,6 @@ const AdminDashboard = () => {
       bookingsLoadedPageRef.current = 1;
       couponsLoadedPageRef.current = 1;
       if (bookingsRes.value?.count !== undefined) setBookingsTotalCount(bookingsRes.value.count);
-      try { sessionStorage.setItem('bmr_admin_bookings', JSON.stringify(rawBookings)); } catch { }
 
       if (paymentsRes.status === 'fulfilled') {
         const pData = paymentsRes.value?.results || paymentsRes.value || [];
@@ -779,13 +735,11 @@ const AdminDashboard = () => {
         if (paymentsRes.value?.count !== undefined && !paymentsLoadedAllRef.current) {
           setPaymentsTotalCount(paymentsRes.value.count);
         }
-        try { sessionStorage.setItem('bmr_admin_payments', JSON.stringify(pData)); } catch { }
       }
       if (couponsRes.status === 'fulfilled') {
         const cData = couponsRes.value?.results || couponsRes.value || [];
         setCouponsList(cData);
         if (couponsRes.value?.count !== undefined) setCouponsTotalCount(couponsRes.value.count);
-        try { sessionStorage.setItem('bmr_admin_coupons', JSON.stringify(cData)); } catch { }
       }
 
       if (settlementsRes.status === 'fulfilled') {
@@ -793,8 +747,6 @@ const AdminDashboard = () => {
         setSettlementsList(rawSettlements);
         setSettlementSummary(sData.summary || {});
         try {
-          sessionStorage.setItem('bmr_admin_settlements', JSON.stringify(rawSettlements));
-          sessionStorage.setItem('bmr_admin_settlement_summary', JSON.stringify(sData.summary || {}));
         } catch { }
         const hSumm = sData.hotels_summary || [];
         setHotelsSummary(hSumm);
@@ -808,11 +760,9 @@ const AdminDashboard = () => {
       }
       if (providerRes.status === 'fulfilled') {
         setProviderStatus(providerRes.value);
-        try { sessionStorage.setItem('bmr_admin_provider_status', JSON.stringify(providerRes.value)); } catch { }
       }
       if (settingsRes.status === 'fulfilled') {
         setPlatformSettings(settingsRes.value);
-        try { sessionStorage.setItem('bmr_admin_platform_settings', JSON.stringify(settingsRes.value)); } catch { }
         if (settingsRes.value?.payout_hold_days) {
           setEditingHoldDays(settingsRes.value.payout_hold_days.toString());
         }
@@ -821,7 +771,6 @@ const AdminDashboard = () => {
       if (refundsRes.status === 'fulfilled') {
         const rData = refundsRes.value?.results || (Array.isArray(refundsRes.value) ? refundsRes.value : []);
         setAdminRefundsApiList((prev) => (prev && prev.length > rData.length ? prev : rData));
-        try { sessionStorage.setItem('bmr_admin_refunds', JSON.stringify(rData)); } catch { }
       }
 
     } catch (err) {
@@ -1002,7 +951,7 @@ const AdminDashboard = () => {
     try {
       const bookingsRes = await adminBookingService.getAllBookings({ page: adminBookingsPage || 1, page_size: 10 });
       const rawBookings = bookingsRes?.results || bookingsRes || [];
-      setBookingsList(mergePendingCancellations(rawBookings));
+      setBookingsList(rawBookings);
       paymentsLoadedAllRef.current = false;
       await Promise.allSettled([
         fetchAdminRefunds(),
@@ -1564,13 +1513,13 @@ const AdminDashboard = () => {
     const curPaymentStatus = (selectedRefundBooking.payment_status || '').toUpperCase();
     const curRefundStatus = (selectedRefundBooking.refund_status || '').toUpperCase();
 
-    if (curStatus === 'REFUNDED' || curPaymentStatus === 'REFUNDED' || curRefundStatus === 'REFUNDED') {
+    if (curStatus === 'REFUNDED' || curPaymentStatus === 'REFUNDED' || ['REFUNDED', 'PROCESSED'].includes(curRefundStatus)) {
       showToast('This booking has already been refunded. Duplicate refund is blocked.', 'info');
       setShowProcessRefundModal(false);
       return;
     }
 
-    if (curRefundStatus === 'PROCESSING' || curRefundStatus === 'REFUND_PROCESSING') {
+    if (curPaymentStatus === 'REFUND_PROCESSING' || ['PROCESSING', 'REFUND_PROCESSING', 'QUEUED'].includes(curRefundStatus)) {
       showToast('A refund for this booking is already in progress with the payment gateway. Duplicate request prevented.', 'warning');
       return;
     }
@@ -1598,43 +1547,27 @@ const AdminDashboard = () => {
 
       const postData = await adminRefundService.processRefund(payload);
 
-      const actualPayoutId = postData.refund_id || postData.id || postData.razorpay_refund_id || null;
-      const actualStatus = (postData.status || (postData.success ? 'REFUNDED' : 'PENDING')).toUpperCase();
-
+      if (postData?.success === false) throw new Error(postData.message || 'Refund request failed.');
+      const refund = postData?.refund || postData?.data || postData || {};
+      const actualPayoutId = refund.refund_id || refund.razorpay_refund_id || refund.id || null;
+      const actualStatus = String(refund.refund_status || refund.status || 'PENDING').toUpperCase();
+      if (refund.success === false) throw new Error(refund.message || 'Refund request failed.');
+      const completed = ['REFUNDED', 'PROCESSED', 'SUCCESS'].includes(actualStatus);
+      const failed = ['FAILED', 'REFUND_FAILED', 'REJECTED'].includes(actualStatus);
       const resultObj = {
         payout_id: actualPayoutId,
         status: actualStatus,
         mode: 'ORIGINAL_SOURCE',
         amount: refundAmount,
-        message: postData.message || `Refund of ₹${refundAmount} successfully processed back to customer original payment source via Razorpay.`,
+        message: postData?.message || 'Refund status: ' + actualStatus,
         timestamp: new Date().toISOString()
       };
       setLastPayoutResult(resultObj);
-
-      // Update local storage pending cancellations so customer & owner portals reflect refund immediately
-      try {
-        const pendingMap = JSON.parse(localStorage.getItem('pending_cancellations') || '{}');
-        const bIdStr = String(bookingId);
-        const cleanBId = bIdStr.replace(/^#/, '');
-        const updatedEntry = {
-          ...(pendingMap[bIdStr] || pendingMap[cleanBId] || {}),
-          status: 'REFUNDED',
-          booking_status: 'REFUNDED',
-          cancellation_status: 'REFUNDED',
-          payment_status: 'REFUNDED',
-          refund_status: 'REFUNDED',
-          refund_arn: actualPayoutId
-        };
-        pendingMap[bIdStr] = updatedEntry;
-        pendingMap[cleanBId] = updatedEntry;
-        if (selectedRefundBooking.id) pendingMap[String(selectedRefundBooking.id)] = updatedEntry;
-        if (selectedRefundBooking.booking_id) pendingMap[String(selectedRefundBooking.booking_id)] = updatedEntry;
-        localStorage.setItem('pending_cancellations', JSON.stringify(pendingMap));
-      } catch (e) {
-        console.warn('LocalStorage refund update notice:', e);
+      if (!completed) {
+        showToast(resultObj.message, failed ? 'error' : 'info');
+        return;
       }
-
-      showToast(`✅ Refund Successful! Refund ID: ${actualPayoutId} (Amount: ₹${refundAmount})`, 'success');
+      showToast(actualPayoutId ? 'Refund confirmed. ID: ' + actualPayoutId : 'Refund confirmed.', 'success');
 
       // Dispatch real-time events for instant updates across customer bookings and owner dashboards
       try {
@@ -1653,7 +1586,7 @@ const AdminDashboard = () => {
       }));
 
       setSettlementsList(prev => prev.map(s => {
-        if (String(s.booking_id) === String(bookingId) || String(s.booking) === String(bookingId) || String(s.id) === String(bookingId)) {
+        if (String(s.booking_id) === String(bookingId) || String(s.booking) === String(bookingId)) {
           return { ...s, status: 'REFUNDED', refund_status: 'REFUNDED', refund_arn: actualPayoutId };
         }
         return s;
@@ -1680,6 +1613,23 @@ const AdminDashboard = () => {
   };
 
   // Section 5: GET /api/payments/payouts/customer/{booking_id}/?sync=true
+  const handleSyncRefundGatewayStatus = async booking => {
+    const id = String(booking.booking_id || booking.id);
+    setSyncingGatewayBookingId(id);
+    try {
+      const response = await adminRefundService.lookupRefund(encodeURIComponent(id.replace(/^#/, '')));
+      if (response?.success === false) throw new Error(response.message || 'Refund lookup failed.');
+      const data = response?.refund || response?.data || response;
+      const status = data?.refund_status || data?.status;
+      await refreshRefundsAndBookings();
+      showToast(status ? 'Refund status: ' + status : 'Refund records refreshed.', 'info');
+    } catch (err) {
+      showToast(err.response?.data?.message || err.message || 'Unable to refresh refund status.', 'error');
+    } finally {
+      setSyncingGatewayBookingId(null);
+    }
+  };
+
   const handleCheckCustomerPayoutStatus = async (booking) => {
     if (!booking) return;
     const actualDbId = booking.id || booking.booking_id;
@@ -6134,7 +6084,7 @@ const AdminDashboard = () => {
                             </button>
                             <button
                               type="button"
-                              disabled={processingAdminRefund}
+                              disabled={processingAdminRefund || ['PENDING', 'PROCESSING', 'QUEUED', 'REFUNDED', 'PROCESSED', 'SUCCESS'].includes(lastPayoutResult?.status)}
                               onClick={handleAdminExecuteRefund}
                               className="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold shadow-md flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                             >

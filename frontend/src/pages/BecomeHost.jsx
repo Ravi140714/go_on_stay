@@ -7,6 +7,7 @@ import {
   Upload, Camera, X, MapPin
 } from 'lucide-react';
 import api from '../services/api';
+import { AVAILABLE_SUBSCRIPTION_PLANS, ownerSubscriptionService } from '../services/hotelOwner/ownerSubscriptionService';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { uploadImageToCloudinary } from '../utils/cloudinaryUpload';
@@ -51,11 +52,12 @@ const formatPhoneWithSpace = (rawVal, maxDigits = 10) => {
   return clean;
 };
 
+const planPrices = Object.fromEntries(AVAILABLE_SUBSCRIPTION_PLANS.map(plan => [plan.id, plan.price]));
 const SUBSCRIPTION_PLANS = [
   {
     id: 'silver',
     name: 'Silver Starter Plan',
-    price: 15000,
+    price: planPrices.silver,
     period: 'year',
     badge: 'Starter',
     badgeColor: 'bg-slate-100 text-slate-800 border-slate-300',
@@ -72,7 +74,7 @@ const SUBSCRIPTION_PLANS = [
   {
     id: 'gold',
     name: 'Gold Business Plan',
-    price: 25000,
+    price: planPrices.gold,
     period: 'year',
     badge: 'Most Popular',
     badgeColor: 'bg-[#8B63B5] text-white shadow-md shadow-rose-600/30',
@@ -91,7 +93,7 @@ const SUBSCRIPTION_PLANS = [
   {
     id: 'platinum',
     name: 'Platinum VIP Enterprise',
-    price: 40000,
+    price: planPrices.platinum,
     period: 'year',
     badge: 'VIP Enterprise',
     badgeColor: 'bg-gradient-to-r from-amber-500 to-amber-600 text-white shadow-md',
@@ -333,7 +335,6 @@ const BecomeHost = () => {
   const [paymentPaid, setPaymentPaid] = useState(false);
   const [paymentProcessing, setPaymentProcessing] = useState(false);
   const [transactionId, setTransactionId] = useState('');
-  const [showPaymentModal, setShowPaymentModal] = useState(false);
 
   // Step 3: Registration Submission & Hotel Photos
   const [submitting, setSubmitting] = useState(false);
@@ -553,8 +554,11 @@ const BecomeHost = () => {
         amount: targetPlan.price
       });
 
-      const { order_id, amount, currency, key_id } = orderRes.data;
+      const { order_id, currency, key_id } = orderRes.data;
+      if (!order_id || !key_id || orderRes.data.success === false) throw new Error('Checkout unavailable.');
 
+      const amount = ownerSubscriptionService.getCheckoutAmount(orderRes.data, targetPlan);
+      if (amount !== targetPlan.price * 100) throw new Error('The order price has changed. Please review your plan.');
       const options = {
         key: key_id,
         amount: amount,
@@ -605,16 +609,21 @@ const BecomeHost = () => {
               razorpay_signature: response.razorpay_signature,
             });
 
+            const verified = verifyRes.data;
+            if (!verified || verified.success === false || verified.verified === false ||
+                ['PENDING', 'FAILED', 'REJECTED'].includes(String(verified.status).toUpperCase()) ||
+                !(verified.success === true || verified.verified === true || verified.transaction_id || ['PAID','SUCCESS','VERIFIED','CAPTURED'].includes(String(verified.status).toUpperCase()))) {
+              throw new Error('Payment has not been confirmed. Check your payment status before retrying.');
+            }
             const txnId = verifyRes.data.transaction_id || response.razorpay_payment_id;
             setTransactionId(txnId);
             setPaymentPaid(true);
-            setShowPaymentModal(false);
             showToast(`🎉 Payment of ₹${targetPlan.price.toLocaleString()} Successful! Ref: ${txnId}`, 'success');
             setStep(9);
             window.scrollTo({ top: 0, behavior: 'smooth' });
           } catch (verifyErr) {
             console.error('Host payment verification error:', verifyErr);
-            const errDetail = verifyErr.response?.data?.error || 'Payment signature verification failed. Please contact support.';
+            const errDetail = verifyErr.response?.data?.message || verifyErr.message || 'Payment verification failed. Please contact support.';
             showToast(errDetail, 'error');
           } finally {
             setPaymentProcessing(false);
@@ -3447,69 +3456,6 @@ const BecomeHost = () => {
 
       </div>
 
-      {/* SIMULATED PAYMENT MODAL */}
-      {showPaymentModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="card-white max-w-md w-full p-6 space-y-6 rounded-3xl shadow-2xl border border-slate-200 animate-scale-up">
-            
-            <div className="text-center space-y-2">
-              <div className="w-12 h-12 rounded-full bg-[#F4EFFA] text-[#8B63B5] flex items-center justify-center mx-auto">
-                <CreditCard className="w-6 h-6" />
-              </div>
-              <h3 className="text-lg font-black text-slate-900">Secure Payment Checkout</h3>
-              <p className="text-xs text-slate-500 font-semibold">
-                Simulating Gateway Payment for {selectedPlan.name}
-              </p>
-            </div>
-
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
-              <div className="flex justify-between font-bold">
-                <span className="text-slate-500">Selected Plan:</span>
-                <span className="text-slate-900">{selectedPlan.name}</span>
-              </div>
-              <div className="flex justify-between font-bold">
-                <span className="text-slate-500">Method:</span>
-                <span className="text-slate-900">{paymentMethod}</span>
-              </div>
-              <div className="flex justify-between font-black text-sm pt-2 border-t border-slate-200 text-[#8B63B5]">
-                <span>Amount:</span>
-                <span>₹{selectedPlan.price.toLocaleString('en-IN')} / year (12 Months Validity)</span>
-              </div>
-            </div>
-
-            <div className="space-y-3">
-              <button
-                type="button"
-                disabled={paymentProcessing}
-                onClick={handleSimulatePayment}
-                className="btn-rose w-full py-3 text-xs uppercase tracking-wider font-extrabold rounded-xl shadow-md justify-center flex items-center gap-2 cursor-pointer"
-              >
-                {paymentProcessing ? (
-                  <>
-                    <RefreshCw className="w-4 h-4 animate-spin" />
-                    <span>Processing Payment...</span>
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 className="w-4 h-4" />
-                    <span>Confirm & Pay ₹{selectedPlan.price.toLocaleString('en-IN')}</span>
-                  </>
-                )}
-              </button>
-
-              <button
-                type="button"
-                disabled={paymentProcessing}
-                onClick={() => setShowPaymentModal(false)}
-                className="w-full py-2.5 text-xs font-bold text-slate-500 hover:text-slate-800"
-              >
-                Cancel Checkout
-              </button>
-            </div>
-
-          </div>
-        </div>
-      )}
 
     </div>
   );

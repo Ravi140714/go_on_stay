@@ -9,7 +9,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import api from '../services/api';
-import { authService, profileService } from '../services';
+import { authService } from '../services';
 import { parseApiError } from '../utils/errorHandler';
 import { uploadAvatarWithFallback } from '../utils/cloudinaryUpload';
 import FieldError from '../components/FieldError';
@@ -33,7 +33,7 @@ const Profile = () => {
   const [extractedUrlParams] = useState(() => cleanTemporaryUrlParams());
   const initialTab = location.state?.tab || extractedUrlParams.tab || 'profile';
 
-  const { user, updateProfile, showToast, logout } = useAuth();
+  const { user, updateProfile, saveNotificationPreferences, showToast, logout } = useAuth();
   const { currentLang, changeLanguage, currentCurrency, changeCurrency, t } = useLanguage();
 
   const fileInputRef = useRef(null);
@@ -249,32 +249,12 @@ const Profile = () => {
     setSavingNotifications(true);
 
     try {
-      const resData = await profileService.updateNotificationPreferences(updated);
-      const returnedPrefs = resData?.notification_preferences;
-      if (returnedPrefs && typeof returnedPrefs === 'object') {
-        setNotifications({
-          email: returnedPrefs.email ?? updated.email,
-          promo: returnedPrefs.promo ?? updated.promo,
-          whatsapp: returnedPrefs.whatsapp ?? updated.whatsapp,
-        });
-        if (updateProfile) {
-          updateProfile({ notification_preferences: returnedPrefs });
-        }
-        showToast('Notification preference saved to your account!', 'success');
-      } else {
-        // Backend serializer does not yet include notification_preferences field
-        console.warn('Backend profile response does not include notification_preferences.');
-        if (updateProfile) {
-          updateProfile({ notification_preferences: updated });
-        }
-        showToast('Preference updated in current session (Backend persistence pending).', 'info');
-      }
+      const saved = await saveNotificationPreferences(updated, key);
+      setNotifications(saved);
+      showToast('Notification preference saved.', 'success');
     } catch (err) {
-      console.error('Failed to sync notification preferences to backend:', err);
-      // Revert state on failure so UI does not falsely show saved state
       setNotifications(previousState);
-      const errMsg = err.response?.data?.error || err.response?.data?.detail || 'Backend support for notification preferences is pending implementation by the backend developer.';
-      showToast(errMsg, 'error');
+      showToast(err.response?.data?.message || err.message || 'Unable to save notification preferences.', 'error');
     } finally {
       setSavingNotifications(false);
     }

@@ -54,11 +54,23 @@ export const profileService = {
     return response.data;
   },
 
-  updateNotificationPreferences: async (preferences) => {
+  updateNotificationPreferences: async (preferences, changedKey) => {
     const response = await apiClient.patch(ENDPOINTS.AUTH.PROFILE, {
       notification_preferences: preferences,
     });
-    return response.data;
+    const readPreferences = body => {
+      if (body?.success === false) throw new Error(body.message || 'Preference update failed.');
+      const profile = body?.data ?? body;
+      return (profile?.user ?? profile)?.notification_preferences;
+    };
+    let saved = readPreferences(response.data);
+    if (saved?.[changedKey] == null) {
+      saved = readPreferences(await profileService.getProfile());
+    }
+    if (saved?.[changedKey] !== preferences[changedKey]) {
+      throw new Error('The server did not confirm this preference. Please refresh and try again.');
+    }
+    return saved;
   },
 };
 

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
 
 const Pagination = ({
@@ -12,7 +12,10 @@ const Pagination = ({
   theme = 'default', // 'default' | 'luxury'
   className = '',
 }) => {
-  const totalPages = Math.ceil(totalItems / itemsPerPage) || 1;
+  const [selectedSize, setSelectedSize] = useState(itemsPerPage);
+  useEffect(() => { setSelectedSize(itemsPerPage); }, [itemsPerPage]);
+  const effectiveSize = onPageSizeChange ? itemsPerPage : selectedSize;
+  const totalPages = Math.ceil(totalItems / effectiveSize) || 1;
 
   if (totalItems <= 0 || (!onPageSizeChange && (totalItems <= 10 || totalItems <= itemsPerPage))) {
     return null;
@@ -54,34 +57,22 @@ const Pagination = ({
       aria-label="Pagination Navigation"
       className={`flex flex-col sm:flex-row items-center justify-between gap-3 p-4 bg-white border-t border-slate-200 text-slate-700 ${className}`}
     >
-      <div className="flex items-center gap-3 flex-wrap justify-center sm:justify-start">
-        <div className="text-xs font-semibold text-slate-600 tracking-wide" aria-live="polite">
-          Showing{' '}
-          <span className="text-slate-900 font-black">
-            {startItem}
-          </span>{' '}
-          to{' '}
-          <span className="text-slate-900 font-black">
-            {endItem}
-          </span>{' '}
-          of{' '}
-          <span className="text-slate-900 font-black">
-            {totalItems}
-          </span>{' '}
-          results
-        </div>
-        {onPageSizeChange && (
-          <select
-            aria-label="Items per page"
-            value={itemsPerPage}
-            onChange={(e) => onPageSizeChange(Number(e.target.value))}
-            className="px-2 py-1 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-700 outline-none cursor-pointer"
-          >
-            {pageSizeOptions.map((size) => (
-              <option key={size} value={size}>{size} / page</option>
-            ))}
-          </select>
-        )}
+      <div className="flex items-center gap-2 flex-wrap justify-center sm:justify-start">
+        <span className="text-xs font-semibold text-slate-600">Rows per page:</span>
+        <select
+          aria-label="Rows per page"
+          value={effectiveSize}
+          onChange={(e) => {
+            const next = Number(e.target.value);
+            setSelectedSize(next);
+            onPageSizeChange?.(next);
+          }}
+          className="px-2 py-1 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-700 outline-none cursor-pointer"
+        >
+          {pageSizeOptions.map((size) => (
+            <option key={size} value={size}>{size}</option>
+          ))}
+        </select>
       </div>
 
       <div className="flex items-center gap-1.5 flex-wrap justify-center" role="navigation" aria-label="Page selection">

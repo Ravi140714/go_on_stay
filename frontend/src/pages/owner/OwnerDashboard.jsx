@@ -4,7 +4,7 @@ import { cleanTemporaryUrlParams } from '../../utils/urlManager';
 import {
   Building2, BedDouble, CalendarCheck, IndianRupee, Plus,
   MapPin, Star, Edit, Trash2, Image, Layers, Sparkles, ChevronRight, Wallet, CheckCircle2,
-  Clock, User, Check, X, ShieldAlert, DoorClosed, Menu, CreditCard, Settings, Save, Landmark, Bell, Lock, ShieldCheck,
+  Clock, User, Check, X, XCircle, ShieldAlert, DoorClosed, Menu, CreditCard, Settings, Save, Landmark, Bell, Lock, ShieldCheck,
   TrendingUp, BarChart3, PieChart, ArrowUpRight, ArrowDownRight, Percent, Award, Calendar as CalendarIcon,
   Eye, Phone, Mail, FileText, Search, ExternalLink, RotateCcw, MessageSquare, CornerDownRight,
   UserX, Download, Globe, Languages, Crown, Filter,
@@ -19,14 +19,11 @@ import {
   ownerEarningService,
   ownerPayoutService,
   ownerSubscriptionService,
-  AVAILABLE_SUBSCRIPTION_PLANS,
-  calculateScheduledActivationDate,
   notificationService,
   profileService,
   supportService
 } from '../../services';
 import { useAuth } from '../../context/AuthContext';
-import { loadRazorpay } from '../../utils/loadRazorpay';
 import { useLanguage } from '../../context/LanguageContext';
 import { formatDisplayDate, formatSubscriptionDateTime, formatSubscriptionDate } from '../../utils/dateUtils';
 import {
@@ -111,6 +108,7 @@ const OwnerDashboard = () => {
 
   // Subscription & Plan Management State
   const [subscriptionData, setSubscriptionData] = useState(null);
+  const [subscriptionError, setSubscriptionError] = useState(false);
   const [loadingSubscription, setLoadingSubscription] = useState(false);
   const [purchasingPlanId, setPurchasingPlanId] = useState(null);
 
@@ -156,6 +154,7 @@ const OwnerDashboard = () => {
   const [reviewPage, setReviewPage] = useState(1);
   const [hotelPage, setHotelPage] = useState(1);
   const [modalBookingPage, setModalBookingPage] = useState(1);
+  const [ownerPageSize, setOwnerPageSize] = useState(10);
   const [bookingsTotalCount, setBookingsTotalCount] = useState(0);
   const [isBookingsPaginated, setIsBookingsPaginated] = useState(false);
   const [hotelsTotalCount, setHotelsTotalCount] = useState(0);
@@ -197,29 +196,25 @@ const OwnerDashboard = () => {
     isFetchingSubscriptionRef.current = true;
     lastSubscriptionFetchRef.current = now;
 
+    setSubscriptionError(false);
     setLoadingSubscription(true);
     try {
-      const data = await ownerSubscriptionService.getSubscriptionData(user);
+      const data = await ownerSubscriptionService.getSubscriptionData();
       setSubscriptionData(data);
     } catch (err) {
-      console.error('Failed to load subscription data:', err);
+      setSubscriptionData(null);
+      setSubscriptionError(true);
     } finally {
       isFetchingSubscriptionRef.current = false;
       setLoadingSubscription(false);
     }
   };
 
-  useEffect(() => {
-    if (user?.id) {
-      loadSubscriptionData();
-    }
-  }, [user?.id]);
-
   // Requirement 8: Refresh subscription details when user revisits page after backgrounding
   useEffect(() => {
     const handleRevisit = () => {
       const now = Date.now();
-      if (document.visibilityState === 'visible' && user?.id && (now - lastSubscriptionFetchRef.current > 15000)) {
+      if (activeTab === 'SUBSCRIPTION' && document.visibilityState === 'visible' && user?.id && (now - lastSubscriptionFetchRef.current > 15000)) {
         loadSubscriptionData();
       }
     };
@@ -227,7 +222,7 @@ const OwnerDashboard = () => {
     return () => {
       window.removeEventListener('visibilitychange', handleRevisit);
     };
-  }, [user?.id]);
+  }, [user?.id, activeTab]);
 
   // Requirement 8: Auto-refresh subscription details immediately after current plan expires
   useEffect(() => {
@@ -243,30 +238,85 @@ const OwnerDashboard = () => {
     }
   }, [subscriptionData?.currentPlan?.expiry_date]);
 
+  const subscriptionPlans = ownerSubscriptionService.getAvailablePlans(subscriptionData);
+  const currentRate = subscriptionPlans.find(plan => plan.id === subscriptionData?.currentPlan?.id)?.price
+    ?? subscriptionData?.currentPlan?.annualPrice;
+  const [checkoutError, setCheckoutError] = useState(null);
+  const [paymentsByPlan, setPaymentsByPlan] = useState({});
+  useEffect(() => { setPaymentsByPlan({}); }, [user?.id]);
+
+  const isSubscriptionQueueFull = Boolean(
+    subscriptionData?.hasScheduledSubscription ||
+    Number(subscriptionData?.scheduledCount || 0) >= 1 ||
+    (Array.isArray(subscriptionData?.queuedPlans) && subscriptionData.queuedPlans.length >= 1) ||
+    subscriptionData?.upcomingPlan
+  );
+
   const handlePurchasePlan = async (plan) => {
+    if (loadingSubscription) {
+      showToast('Checking subscription status. Please wait...', 'info');
+      return;
+    }
+    if (!subscriptionData) {
+      showToast('Unable to verify subscription status. Please refresh and try again.', 'error');
+      return;
+    }
+    if (purchasingPlanId || paymentsByPlan[plan.id]) return;
+    if (isSubscriptionQueueFull) {
+      showToast('You can have only one active subscription and one upcoming subscription at a time.', 'warning');
+      return;
+    }
+    if (ownerSubscriptionService.getPlanState(subscriptionData, plan.id) !== 'available') return;
     try {
+      setCheckoutError(null);
       setPurchasingPlanId(plan.id);
       showToast(`Initializing Razorpay checkout for ${plan.name}...`, 'info');
 
       const scriptLoaded = await ownerSubscriptionService.loadRazorpayScript();
-      if (!scriptLoaded) {
-        showToast('Failed to load Razorpay payment gateway SDK. Please check your internet connection.', 'error');
-        setPurchasingPlanId(null);
-        return;
+      if (!scriptLoaded) throw new Error('Razorpay could not load. Check your connection and try again.');
+
+      const latest = await ownerSubscriptionService.getSubscriptionData();
+      setSubscriptionData(latest);
+      if (ownerSubscriptionService.getPlanState(latest, plan.id) !== 'available') {
+        throw new Error('This plan is already current or scheduled.');
+      }
+      const latestPlan = ownerSubscriptionService.getAvailablePlans(latest).find(item => item.id === plan.id);
+      if (latestPlan?.price !== plan.price) throw new Error('The plan price changed. Review the new price before continuing.');
+      const orderRes = await ownerSubscriptionService.createSubscriptionOrder(plan.id, plan.price);
+      const body = orderRes.data || orderRes;
+      const payload = body.data ?? body;
+      const orderData = payload.order ?? payload;
+      const orderId = orderData.order_id || orderData.razorpay_order_id || orderData.id;
+      const key = payload.key_id || payload.razorpay_key_id || body.key_id || orderData.key_id || import.meta.env.VITE_RAZORPAY_KEY_ID;
+      if (body.success === false || payload.success === false || orderData.success === false || !orderId || !key) {
+        throw new Error(payload.error?.message || payload.message || body.message || 'Subscription checkout is unavailable.');
+      }
+      const amount = ownerSubscriptionService.getCheckoutAmount(payload, plan);
+      if (amount !== plan.price * 100) {
+        const format = value => value.toLocaleString('en-IN', { style: 'currency', currency: 'INR' });
+        const confirmed = window.confirm([
+          plan.name,
+          'Annual list price: ' + format(plan.price),
+          'Amount due now: ' + format(amount / 100),
+          '',
+          'Continue to Razorpay for ' + format(amount / 100) + '?'
+        ].join('\n'));
+        if (!confirmed) {
+          setPurchasingPlanId(null);
+          return;
+        }
       }
 
-      const orderRes = await ownerSubscriptionService.createSubscriptionOrder(plan.id, plan.price);
-      const orderData = orderRes.data || orderRes;
-
       const options = {
-        key: orderData.key_id || import.meta.env.VITE_RAZORPAY_KEY_ID || 'rzp_test_default',
-        amount: orderData.amount,
-        currency: orderData.currency || 'INR',
+        key,
+        amount,
+        currency: 'INR',
         name: 'GoOnStay Host Subscription',
         description: `${plan.name} Subscription`,
-        order_id: orderData.id || orderData.order_id,
+        order_id: orderId,
         handler: async (response) => {
           try {
+            setPaymentsByPlan(previous => ({ ...previous, [plan.id]: { amount: amount / 100 } }));
             showToast('Payment received! Verifying subscription...', 'info');
             const verifyRes = await ownerSubscriptionService.verifySubscriptionPayment({
               razorpay_order_id: response.razorpay_order_id,
@@ -274,20 +324,31 @@ const OwnerDashboard = () => {
               razorpay_signature: response.razorpay_signature
             });
 
-            const updated = ownerSubscriptionService.recordPurchasedPlan(
-              user,
-              plan,
-              response,
-              verifyRes,
-              subscriptionData?.currentPlan
+            const result = verifyRes?.data || verifyRes;
+            const verification = result?.data ? { ...result, ...result.data } : result;
+            const isSuccess = Boolean(
+              verification?.success === true ||
+              String(verification?.status || '').toLowerCase() === 'success'
             );
-
-            setSubscriptionData(updated);
-            showToast(`Success! Your purchase of ${plan.name} has been verified and scheduled for activation.`, 'success');
+            if (result?.success === false || verification?.success === false || !isSuccess || verification.verified === false ||
+                ['FAILED', 'REJECTED', 'PENDING'].includes(String(verification.status).toUpperCase())) {
+              throw new Error(verification?.message || 'Verification was not confirmed.');
+            }
+            setPaymentsByPlan(previous => ({
+              ...previous,
+              [plan.id]: { amount: amount / 100, scheduled: verification.is_scheduled === true },
+            }));
+            const activationNote = verification.is_scheduled && verification.formatted_activation_date
+              ? ` Activates on ${verification.formatted_activation_date}.`
+              : '';
+            showToast(
+              `${verification.message || `${plan.name} subscription updated successfully!`}${activationNote}`,
+              'success'
+            );
+            await loadSubscriptionData(true);
           } catch (verErr) {
-            console.error('Subscription verification error:', verErr);
-            showToast('Payment processed. Refreshing subscription state...', 'warning');
-            loadSubscriptionData();
+            showToast(verErr.response?.data?.message || 'Could not confirm payment. Check your payment status before retrying.', 'warning');
+            await loadSubscriptionData(true);
           } finally {
             setPurchasingPlanId(null);
           }
@@ -307,13 +368,6 @@ const OwnerDashboard = () => {
         }
       };
 
-      const sdkLoaded = await loadRazorpay();
-      if (!sdkLoaded || !window.Razorpay) {
-        showToast('Razorpay Checkout SDK failed to load. Please check your internet connection.', 'error');
-        setPurchasingPlanId(null);
-        return;
-      }
-
       const rzp = new window.Razorpay(options);
       rzp.on('payment.failed', function (resp) {
         showToast(`Payment failed: ${resp.error.description || resp.error.reason}`, 'error');
@@ -321,8 +375,10 @@ const OwnerDashboard = () => {
       });
       rzp.open();
     } catch (err) {
-      console.error('Failed to initiate subscription purchase:', err);
-      showToast(err.response?.data?.message || err.response?.data?.detail || err.message || 'Failed to initialize subscription checkout.', 'error');
+      const message = err.response?.data?.error?.message || err.response?.data?.message ||
+        err.response?.data?.detail || err.message || 'Failed to initialize subscription checkout.';
+      setCheckoutError({ id: plan.id, message: String(message) });
+      showToast(String(message), 'error');
       setPurchasingPlanId(null);
     }
   };
@@ -531,36 +587,6 @@ const OwnerDashboard = () => {
   const isFetchingOwnerDataRef = useRef(false);
   const lastOwnerDataFetchRef = useRef(0);
 
-  const mergeBookingCancellationOverrides = (rawBookings) => {
-    const pendingMap = JSON.parse(localStorage.getItem('pending_cancellations') || '{}');
-    return rawBookings.map((b) => {
-      const p = pendingMap[String(b.id)] || pendingMap[String(b.booking_id)] || pendingMap[String(b.booking_id || '').replace(/^#/, '')];
-      if (!p) return b;
-      const bStatus = (b.booking_status || '').toUpperCase();
-      const pStatus = (b.payment_status || '').toUpperCase();
-      const rStatus = (b.refund_status || '').toUpperCase();
-      const isRefunded = bStatus === 'REFUNDED' || pStatus === 'REFUNDED' || rStatus === 'REFUNDED' || p.booking_status === 'REFUNDED';
-
-      return {
-        ...b,
-        booking_status: isRefunded ? 'REFUNDED' : (p.booking_status || (p.owner_approval_status === 'APPROVED' ? 'OWNER_APPROVED' : (p.owner_approval_status === 'REJECTED' ? 'OWNER_REJECTED' : 'CANCEL_REQUESTED'))),
-        cancellation_status: isRefunded ? 'REFUNDED' : (p.cancellation_status || (p.owner_approval_status === 'APPROVED' ? 'OWNER_APPROVED' : (p.owner_approval_status === 'REJECTED' ? 'OWNER_REJECTED' : 'CANCEL_REQUESTED'))),
-        payment_status: isRefunded ? 'REFUNDED' : (p.payment_status || b.payment_status || 'REFUND_PENDING'),
-        owner_approval_status: p.owner_approval_status || (p.booking_status === 'OWNER_APPROVED' ? 'APPROVED' : (p.booking_status === 'OWNER_REJECTED' ? 'REJECTED' : 'PENDING')),
-        refundable_amount: p.refundable_amount || b.refundable_amount,
-        cancellation_reason: p.cancellation_reason || b.cancellation_reason,
-        rejection_reason: p.rejection_reason || b.rejection_reason,
-        cancellation_breakdown: {
-          ...(b.cancellation_breakdown || {}),
-          owner_approval: {
-            status: p.owner_approval_status || (p.booking_status === 'OWNER_APPROVED' ? 'APPROVED' : (p.booking_status === 'OWNER_REJECTED' ? 'REJECTED' : 'PENDING')),
-            reason: p.rejection_reason || ''
-          }
-        }
-      };
-    });
-  };
-
   const fetchOwnerData = async (force = false) => {
     const now = Date.now();
     if (isFetchingOwnerDataRef.current) return;
@@ -580,10 +606,10 @@ const OwnerDashboard = () => {
         bookingFilterParams.hotel = selectedHotelFilter;
       }
       if (reservationFromDate) {
-        bookingFilterParams.start_date = reservationFromDate;
+        bookingFilterParams.start_date = toDDMMYYYY(reservationFromDate);
       }
       if (reservationToDate) {
-        bookingFilterParams.end_date = reservationToDate;
+        bookingFilterParams.end_date = toDDMMYYYY(reservationToDate);
       }
       if (reservationTabFilter && reservationTabFilter !== 'ALL') {
         bookingFilterParams.status = reservationTabFilter;
@@ -591,7 +617,11 @@ const OwnerDashboard = () => {
 
       const [hotelsRes, bookingsRes, reviewsRes] = await Promise.allSettled([
         needHotels ? ownerDashboardService.getOwnerHotels() : Promise.reject({ __skipped: true }),
-        needBookings ? ownerBookingService.getAllOwnerBookings(bookingFilterParams) : Promise.reject({ __skipped: true }),
+        needBookings
+          ? (activeTab === 'OVERVIEW'
+              ? ownerBookingService.getOwnerBookings({ ...bookingFilterParams, page: 1, page_size: 100 })
+              : ownerBookingService.getAllOwnerBookings(bookingFilterParams))
+          : Promise.reject({ __skipped: true }),
         needReviews ? ownerDashboardService.getOwnerReviews({ page: 1, page_size: 100 }) : Promise.reject({ __skipped: true })
       ]);
       if (hotelsRes.status === 'fulfilled') {
@@ -607,7 +637,7 @@ const OwnerDashboard = () => {
       if (bookingsRes.status === 'fulfilled') {
         const payload = bookingsRes.value;
         const rawBookings = payload?.results || (Array.isArray(payload) ? payload : []);
-        setBookings(mergeBookingCancellationOverrides(rawBookings));
+        setBookings(rawBookings);
         setBookingsTotalCount(payload?.count ?? rawBookings.length);
         setIsBookingsPaginated(false);
         loadedTabsRef.current.add('BOOKED_ROOMS');
@@ -641,13 +671,13 @@ const OwnerDashboard = () => {
     const timer = setTimeout(() => {
       const params = {};
       if (selectedHotelFilter && selectedHotelFilter !== 'ALL') params.hotel = selectedHotelFilter;
-      if (reservationFromDate) params.start_date = reservationFromDate;
-      if (reservationToDate) params.end_date = reservationToDate;
+      if (reservationFromDate) params.start_date = toDDMMYYYY(reservationFromDate);
+      if (reservationToDate) params.end_date = toDDMMYYYY(reservationToDate);
       if (reservationTabFilter && reservationTabFilter !== 'ALL') params.status = reservationTabFilter;
       ownerBookingService.getAllOwnerBookings(params)
         .then((payload) => {
           const rawBookings = payload?.results || (Array.isArray(payload) ? payload : []);
-          setBookings(mergeBookingCancellationOverrides(rawBookings));
+          setBookings(rawBookings);
           setBookingsTotalCount(payload?.count ?? rawBookings.length);
         })
         .catch((err) => console.warn('Failed to filter bookings:', err));
@@ -676,7 +706,7 @@ const OwnerDashboard = () => {
       }
       if (!targetHotels || targetHotels.length === 0) return;
       const selectedDate = dateOverride || occupancyDate || '';
-      const requestConfig = selectedDate ? { params: { date: selectedDate } } : {};
+      const requestConfig = selectedDate ? { params: { date: toDDMMYYYY(selectedDate) } } : {};
       const updated = await Promise.all(targetHotels.map(async (h) => {
         try {
           const rData = await ownerRoomService.getRoomsByHotel(h.id, requestConfig);
@@ -756,13 +786,19 @@ const OwnerDashboard = () => {
     try {
       const res = await ownerBookingService.getAllOwnerBookings();
       const list = res?.results || (Array.isArray(res) ? res : []);
-      setBookings(mergeBookingCancellationOverrides(list));
+      setBookings(list);
       setBookingsTotalCount(res?.count ?? list.length);
       setIsBookingsPaginated(false);
     } catch (err) {
       console.error('Failed to load guest reservations:', err);
       showToast(getApiErrorMessage(err, 'Failed to load reservations.'), 'error');
     }
+  };
+
+  const toDDMMYYYY = (dateStr) => {
+    if (!dateStr || typeof dateStr !== 'string') return dateStr;
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr.trim());
+    return match ? `${match[3]}-${match[2]}-${match[1]}` : dateStr;
   };
 
   const fetchSettlements = async (overrides = {}) => {
@@ -772,8 +808,8 @@ const OwnerDashboard = () => {
       const fromD = overrides.start_date !== undefined ? overrides.start_date : settlementFromDate;
       const toD = overrides.end_date !== undefined ? overrides.end_date : settlementToDate;
       if (st && st !== 'ALL') params.status = st;
-      if (fromD) params.start_date = fromD;
-      if (toD) params.end_date = toD;
+      if (fromD) params.start_date = toDDMMYYYY(fromD);
+      if (toD) params.end_date = toDDMMYYYY(toD);
       const data = await ownerEarningService.getSettlements({ params });
       setSettlementData(data || { summary: {}, results: [] });
     } catch (err) {
@@ -946,19 +982,19 @@ const OwnerDashboard = () => {
       return;
     }
 
-    setMarkingNoShowId(booking.id);
+    setMarkingNoShowId(bId);
     try {
       const data = await ownerBookingService.markNoShow(cleanId);
-      const newStatus = data?.status || 'NO_SHOW';
+      if (data?.success === false) throw new Error(data.message || 'Unable to mark no-show.');
+      const newStatus = data?.booking_status || data?.data?.booking_status || 'NO_SHOW';
+      const matchesBooking = b => b && (booking.id != null ? b.id === booking.id : b.booking_id === booking.booking_id);
       showToast(data?.message || `Booking #${cleanId} marked as No-Show.`, 'success');
-      setBookings(prev => prev.map(b => (b.id === booking.id || b.booking_id === booking.booking_id) ? { ...b, booking_status: newStatus, status: newStatus } : b));
-      if (selectedBookingForDetails && (selectedBookingForDetails.id === booking.id || selectedBookingForDetails.booking_id === booking.booking_id)) {
-        setSelectedBookingForDetails(prev => ({ ...prev, booking_status: newStatus, status: newStatus }));
-      }
+      setBookings(prev => prev.map(b => matchesBooking(b) ? { ...b, booking_status: newStatus, status: newStatus } : b));
+      setSelectedBookingForDetails(prev => matchesBooking(prev) ? { ...prev, booking_status: newStatus, status: newStatus } : prev);
       await fetchOwnerData();
     } catch (err) {
       console.error('Failed to mark booking as no-show:', err);
-      const msg = err.response?.data?.error || err.response?.data?.detail || err.message || 'Failed to mark as No-Show.';
+      const msg = err.response?.data?.message || err.response?.data?.detail || err.message || 'Failed to mark as No-Show.';
       showToast(msg, 'error');
     } finally {
       setMarkingNoShowId(null);
@@ -1117,7 +1153,7 @@ const OwnerDashboard = () => {
       // Fetch ALL matching paginated reservation records from the backend (never just the visible page slice)
       const allRes = await ownerBookingService.getAllOwnerBookings();
       const rawAll = allRes?.results || (Array.isArray(allRes) ? allRes : []);
-      const allBookings = mergeBookingCancellationOverrides(rawAll);
+      const allBookings = rawAll;
       const matchingReservations = allBookings.filter(matchesReservationFilters);
 
       const selectedHotelObj = selectedHotelFilter === 'ALL'
@@ -1166,7 +1202,7 @@ const OwnerDashboard = () => {
     e.preventDefault();
     setSavingSettings(true);
     try {
-      await api.patch('/users/profile/', {
+      const response = await api.patch('/users/profile/', {
         first_name: profileForm.first_name,
         last_name: profileForm.last_name,
         phone_number: profileForm.phone_number,
@@ -1174,10 +1210,10 @@ const OwnerDashboard = () => {
         email_notifications: profileForm.email_notifications,
         sms_notifications: profileForm.sms_notifications,
       });
+      if (response.data?.success === false) throw new Error(response.data.message || 'Could not save settings.');
       showToast('🎉 Host profile & portal settings saved successfully!', 'success');
     } catch (err) {
-      console.warn('Save settings fallback:', err);
-      showToast('🎉 Portal settings updated successfully!', 'success');
+      showToast(err.response?.data?.message || err.message || 'Could not save settings.', 'error');
     } finally {
       setSavingSettings(false);
     }
@@ -1398,7 +1434,7 @@ const OwnerDashboard = () => {
   );
   // Server pagination already returns <=10 rows per page; slice only when more than 10 rows are loaded in memory
   const visibleReservations = filteredBookings.length > 10
-    ? filteredBookings.slice((bookingPage - 1) * 10, bookingPage * 10)
+    ? filteredBookings.slice((bookingPage - 1) * ownerPageSize, bookingPage * ownerPageSize)
     : filteredBookings;
   const reservationsTotalForPagination =
     !hasReservationClientFilters && isBookingsPaginated && bookingsTotalCount > filteredBookings.length
@@ -1413,7 +1449,7 @@ const OwnerDashboard = () => {
     ownerBookingService.getAllOwnerBookings({ timeframe: analyticsTimeframe })
       .then((payload) => {
         const rawBookings = payload?.results || (Array.isArray(payload) ? payload : []);
-        setBookings(mergeBookingCancellationOverrides(rawBookings));
+        setBookings(rawBookings);
         setBookingsTotalCount(payload?.count ?? rawBookings.length);
       })
       .catch((err) => console.warn('Failed to load analytics bookings:', err));
@@ -1642,7 +1678,6 @@ const OwnerDashboard = () => {
       icon: Wallet,
       items: [
         { id: 'SETTLEMENTS', label: 'Settlements & Escrow', icon: Wallet },
-        { id: 'ANALYTICS', label: 'Revenue & Analytics', icon: TrendingUp },
         { id: 'SUBSCRIPTION', label: 'Subscription', icon: Crown },
       ]
     },
@@ -1739,8 +1774,8 @@ const OwnerDashboard = () => {
           const activeTabSubtitle = tabMeta[activeTab]?.subtitle || 'Manage your hotel partner portal.';
 
           return activeTab === 'SUBSCRIPTION' ? null : (
-            <div className="bg-white border border-slate-100 px-4 sm:px-6 py-3.5 sm:py-4 rounded-2xl shadow-xs flex flex-row items-center justify-between gap-3">
-              <div className="flex items-center gap-3.5 min-w-0 flex-1">
+            <div className="bg-white border border-slate-100 px-3 sm:px-5 py-2 sm:py-2.5 rounded-2xl shadow-xs flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex items-center gap-3 min-w-0 flex-1">
                 <button
                   type="button"
                   onClick={() => setMobileSidebarOpen(true)}
@@ -1750,13 +1785,18 @@ const OwnerDashboard = () => {
                 >
                   <Menu className="w-4 h-4" />
                 </button>
-                <div className="hidden sm:flex w-11 h-11 rounded-2xl bg-[#F4EFFA] border border-[#E4D7F5] items-center justify-center text-[#8B63B5] shrink-0">
-                  <ActiveTabIcon className="w-5 h-5" />
+                <div className="hidden sm:flex w-8 h-8 rounded-xl bg-[#F4EFFA] border border-[#E4D7F5] items-center justify-center text-[#8B63B5] shrink-0">
+                  <ActiveTabIcon className="w-4 h-4" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <h1 className="text-[14px] sm:text-xl font-black text-slate-900 tracking-tight leading-tight truncate">
+                  <h1 className="text-[14px] sm:text-lg font-black text-slate-900 tracking-tight leading-tight truncate">
                     {currentTabLabel}
                   </h1>
+                  {activeTab === 'ROOM_OCCUPANCY' && (
+                    <p className="text-[11px] text-slate-500 font-semibold leading-tight mt-0.5 whitespace-nowrap">
+                      🔴 BOOKED / RESERVED  🟢 AVAILABLE
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -1834,30 +1874,74 @@ const OwnerDashboard = () => {
                     )}
                   </div>
                 )}
-                {activeTab === 'ANALYTICS' && (
-                  <div className="flex items-center bg-slate-100 p-1 rounded-full border border-slate-200/80 gap-1">
-                    {[
-                      { id: '30D', label: 'Last 30 Days' },
-                      { id: '6M', label: 'Last 6 Months' },
-                      { id: '1Y', label: 'Year 2026' }
-                    ].map((tf) => (
-                      <button
-                        key={tf.id}
-                        type="button"
-                        onClick={() => setAnalyticsTimeframe(tf.id)}
-                        className={`px-3 py-1.5 rounded-full text-xs font-black transition-all cursor-pointer whitespace-nowrap ${
-                          analyticsTimeframe === tf.id
-                            ? 'bg-white text-slate-900 shadow-sm border border-slate-200/80'
-                            : 'text-slate-500 hover:text-slate-800'
-                        }`}
-                      >
-                        {tf.label}
-                      </button>
-                    ))}
+                {activeTab === 'OVERVIEW' && (
+                  <div className="flex items-center gap-2.5 shrink-0">
+                    {hotels.length > 0 && (
+                      <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl pl-3 pr-2 py-1 min-h-9 shadow-2xs max-w-[175px] sm:max-w-none">
+                        <select
+                          value={selectedHotelFilter}
+                          onChange={(e) => setSelectedHotelFilter(e.target.value)}
+                          className="text-xs font-bold text-slate-800 bg-transparent focus:outline-none cursor-pointer max-w-[160px] truncate"
+                        >
+                          <option value="ALL">All Hotels</option>
+                          {hotels.map((h) => (
+                            <option key={h.id} value={String(h.id)}>
+                              {h.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                    <NotificationBell />
+                    <button
+                      type="button"
+                      onClick={() => handleSelectTab('SETTING_PROFILE')}
+                      className="relative flex items-center cursor-pointer shrink-0"
+                      title="My Profile"
+                    >
+                      <div className="w-8 h-8 rounded-full bg-[#8B63B5] text-white font-black text-xs flex items-center justify-center overflow-hidden border border-slate-200">
+                        {user?.profile_picture || user?.avatar ? (
+                          <img
+                            src={user.profile_picture || user.avatar}
+                            alt={user?.name || 'Owner'}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          (user?.name || user?.email || 'O').charAt(0).toUpperCase()
+                        )}
+                      </div>
+                      <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white" />
+                    </button>
                   </div>
                 )}
-                {activeTab === 'OVERVIEW' && <NotificationBell />}
-                {['/owner/dashboard', '/owner/dashboard/overview', '/owner/dashboard/dashboard', '/owner/dashboard/home', '/owner/dashboard/properties'].includes(location.pathname.replace(/\/+$/, '').toLowerCase()) && (
+                {activeTab === 'ROOM_OCCUPANCY' && (
+                  <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-1.5 shadow-2xs shrink-0">
+                    <span className="text-[11px] font-bold text-slate-500">Date:</span>
+                    <input
+                      type="date"
+                      value={occupancyDate}
+                      onKeyDown={(e) => e.preventDefault()}
+                      onPaste={(e) => e.preventDefault()}
+                      onDrop={(e) => e.preventDefault()}
+                      onClick={(e) => {
+                        try {
+                          e.currentTarget.showPicker?.();
+                        } catch {
+                          // showPicker may throw if not supported or blocked
+                        }
+                      }}
+                      onChange={(e) => {
+                        const nextDate = e.target.value;
+                        setOccupancyDate(nextDate);
+                        if (activeTab === 'ROOM_OCCUPANCY') {
+                          ensureRoomsLoaded(null, nextDate);
+                        }
+                      }}
+                      className="text-xs font-bold text-slate-800 bg-transparent focus:outline-none cursor-pointer select-none caret-transparent"
+                    />
+                  </div>
+                )}
+                {activeTab === 'PROPERTIES' && (
                   <Link
                     to="/owner/hotels/new"
                     style={{ color: '#ffffff' }}
@@ -1905,26 +1989,51 @@ const OwnerDashboard = () => {
 
         {/* Dashboard Home Overview — Modern Blue SaaS Bento Grid */}
         {activeTab === 'OVERVIEW' && (
-          <OwnerOverviewBento
-            hotels={hotels}
-            totalRooms={totalRooms}
-            bookings={bookings}
-            confirmedBookings={confirmedBookings}
-            netEarnings={netEarnings}
-            reviews={reviews}
-            onSelectTab={handleSelectTab}
-            onSelectBooking={setSelectedBookingForDetails}
-          />
+          (() => {
+            const isFiltered = selectedHotelFilter && selectedHotelFilter !== 'ALL';
+            const filteredHotels = isFiltered
+              ? hotels.filter((h) => String(h.id) === String(selectedHotelFilter))
+              : hotels;
+            const matchesHotel = (b) =>
+              !isFiltered ||
+              String(b.hotel) === String(selectedHotelFilter) ||
+              String(b.hotel_details?.id) === String(selectedHotelFilter) ||
+              String(b.room_details?.hotel) === String(selectedHotelFilter);
+            const filteredBookings = bookings.filter(matchesHotel);
+            const filteredConfirmed = confirmedBookings.filter(matchesHotel);
+            const filteredTotalRooms = isFiltered
+              ? filteredHotels.reduce(
+                  (acc, h) =>
+                    acc +
+                    ((h.rooms || []).reduce((s, r) => s + Number(r.total_rooms ?? r.quantity ?? 1), 0) ||
+                      Number(h.total_rooms || 0)),
+                  0
+                )
+              : totalRooms;
+            const filteredNetEarnings = filteredBookings
+              .filter((b) => {
+                const st = String(b.booking_status || b.status || '').toUpperCase();
+                return st !== 'CANCELLED' && st !== 'REFUNDED';
+              })
+              .reduce((acc, b) => acc + (parseFloat(b.total_amount || b.total_price || 0) || 0), 0);
+            return (
+              <OwnerOverviewBento
+                hotels={filteredHotels}
+                totalRooms={filteredTotalRooms}
+                bookings={filteredBookings}
+                confirmedBookings={filteredConfirmed}
+                netEarnings={filteredNetEarnings}
+                reviews={reviews}
+                onSelectTab={handleSelectTab}
+                onSelectBooking={setSelectedBookingForDetails}
+              />
+            );
+          })()
         )}
 
         {/* Tab Content 1: Hotel Properties */}
         {activeTab === 'PROPERTIES' && (
           <div className="space-y-6">
-            <div className="flex items-center justify-between">
-              <h2 className="text-xl font-black text-slate-900">Your Hotel Properties</h2>
-              <span className="text-xs font-bold text-slate-500">{hotels.length} Properties Registered</span>
-            </div>
-
             {/* Filter Notice Banner if filtered from notification/search */}
             {hotelBookingSearch && (
               <div className="flex items-center justify-between p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-900 shadow-2xs">
@@ -1970,7 +2079,7 @@ const OwnerDashboard = () => {
             ) : (
               <div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-                  {hotels.slice((hotelPage - 1) * 10, hotelPage * 10).map((hotel) => (
+                  {hotels.slice((hotelPage - 1) * ownerPageSize, hotelPage * ownerPageSize).map((hotel) => (
                     <div key={hotel.id} className="card-white overflow-hidden flex flex-col group hover:shadow-lg transition-all border border-slate-200">
 
                       {/* Image Header */}
@@ -1986,9 +2095,15 @@ const OwnerDashboard = () => {
                         </div>
                         <div className={`absolute top-3 left-3 glass-pill px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider shadow-lg border ${hotel.is_approved || hotel.status === 'APPROVED'
                           ? 'border-emerald-400/40 text-emerald-300'
-                          : 'border-amber-400/40 text-amber-300 animate-pulse'
+                          : ['REJECTED', 'CANCELLED'].includes(String(hotel.status || '').toUpperCase()) || hotel.is_rejected
+                            ? 'border-rose-400/40 text-rose-300'
+                            : 'border-amber-400/40 text-amber-300 animate-pulse'
                           }`}>
-                          {hotel.is_approved || hotel.status === 'APPROVED' ? '✓ LIVE & APPROVED' : '⏳ PENDING SUPER ADMIN APPROVAL'}
+                          {hotel.is_approved || hotel.status === 'APPROVED'
+                            ? '✓ LIVE & APPROVED'
+                            : ['REJECTED', 'CANCELLED'].includes(String(hotel.status || '').toUpperCase()) || hotel.is_rejected
+                              ? '✕ APPROVAL CANCELLED / REJECTED'
+                              : '⏳ PENDING SUPER ADMIN APPROVAL'}
                         </div>
                       </div>
 
@@ -1997,10 +2112,20 @@ const OwnerDashboard = () => {
                         <h3 className="text-lg font-extrabold text-slate-900 line-clamp-1">{hotel.name}</h3>
 
                         {!hotel.is_approved && hotel.status !== 'APPROVED' && (
-                          <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-bold flex items-center gap-1.5">
-                            <Clock className="w-4 h-4 text-amber-600 shrink-0" />
-                            <span>Under Review by Super Admin. Hotel will be published live once approved.</span>
-                          </div>
+                          ['REJECTED', 'CANCELLED'].includes(String(hotel.status || '').toUpperCase()) || hotel.is_rejected ? (
+                            <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-[11px] font-bold flex items-center gap-1.5">
+                              <XCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                              <span>
+                                Hotel approval has been cancelled/rejected by Super Admin.
+                                {hotel.rejection_reason ? ` Reason: ${hotel.rejection_reason}` : ''}
+                              </span>
+                            </div>
+                          ) : (
+                            <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-bold flex items-center gap-1.5">
+                              <Clock className="w-4 h-4 text-amber-600 shrink-0" />
+                              <span>Under Review by Super Admin. Hotel will be published live once approved.</span>
+                            </div>
+                          )
                         )}
 
                         <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
@@ -2063,8 +2188,9 @@ const OwnerDashboard = () => {
                 <Pagination
                   currentPage={hotelPage}
                   totalItems={hotels.length}
-                  itemsPerPage={10}
+                  itemsPerPage={ownerPageSize}
                   onPageChange={setHotelPage}
+                  onPageSizeChange={(sz) => { setOwnerPageSize(sz); setHotelPage(1); }}
                   color="teal"
                 />
               </div>
@@ -2077,7 +2203,7 @@ const OwnerDashboard = () => {
           <div className="space-y-6">
 
             {/* Header Strip & Plan Status Overview */}
-            <div className="card-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="card-white px-4 py-3 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
               <div className="flex items-center gap-3.5">
                 <button
                   type="button"
@@ -2088,8 +2214,8 @@ const OwnerDashboard = () => {
                 >
                   <Menu className="w-4 h-4" />
                 </button>
-                <div className="w-12 h-12 rounded-2xl bg-[#F4EFFA] border border-[#F4EFFA] flex items-center justify-center text-[#8B63B5] shrink-0">
-                  <Crown className="w-6 h-6" />
+                <div className="w-9 h-9 rounded-xl bg-[#F4EFFA] border border-[#F4EFFA] flex items-center justify-center text-[#8B63B5] shrink-0">
+                  <Crown className="w-4.5 h-4.5" />
                 </div>
                 <div>
                   <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
@@ -2100,34 +2226,30 @@ const OwnerDashboard = () => {
                         ? 'bg-rose-50 text-rose-700 border-rose-200'
                         : 'bg-amber-50 text-amber-700 border-amber-200'
                       }`}>
-                      {subscriptionData?.currentPlan?.status || 'ACTIVE'}
+                      {subscriptionData?.currentPlan?.status || (loadingSubscription ? 'Loading' : subscriptionError ? 'Unavailable' : 'No plan')}
                     </span>
                   </h2>
                 </div>
               </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={loadSubscriptionData}
-                  disabled={loadingSubscription}
-                  className="px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <RotateCcw className={`w-3.5 h-3.5 ${loadingSubscription ? 'animate-spin text-[#8B63B5]' : ''}`} />
-                  <span>Refresh Status</span>
-                </button>
-              </div>
             </div>
 
-            {/* 1. CURRENT ACTIVE PLAN CARD */}
-            <div className="card-white p-6 sm:p-8 rounded-2xl border-2 border-[#8B63B5]/30 bg-gradient-to-br from-white via-white to-[#F4EFFA]/30 shadow-sm relative overflow-hidden">
+            {!subscriptionData?.currentPlan && (
+              <div role="status" className="card-white p-5 rounded-2xl text-sm text-slate-700">
+                {loadingSubscription ? 'Loading subscription...' : subscriptionError
+                  ? 'Unable to load the subscription.'
+                  : 'No current plan was returned by the server.'}
+                {!loadingSubscription && <button type="button" className="ml-3 underline" onClick={() => loadSubscriptionData(true)}>Refresh</button>}
+              </div>
+            )}
+            {subscriptionData?.currentPlan && (
+            <div className="card-white p-4 sm:p-5 rounded-2xl border-2 border-[#8B63B5]/30 bg-gradient-to-br from-white via-white to-[#F4EFFA]/30 shadow-sm relative overflow-hidden">
               <div className="absolute top-0 right-0 w-32 h-32 bg-[#8B63B5]/5 rounded-bl-full pointer-events-none" />
 
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-100">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3.5 border-b border-slate-100">
                 <div>
                   <div className="flex items-center gap-2 mb-1">
                     <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-[#8B63B5] text-white">
-                      Current Active Plan
+                      {['ACTIVE', 'CURRENT'].includes(subscriptionData.currentPlan.status) ? 'Current Plan' : 'Subscription Plan'}
                     </span>
                     <span className={`text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md border ${subscriptionData?.currentPlan?.status === 'ACTIVE'
                       ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
@@ -2135,15 +2257,11 @@ const OwnerDashboard = () => {
                         ? 'bg-rose-100 text-rose-800 border-rose-300'
                         : 'bg-amber-100 text-amber-800 border-amber-300'
                       }`}>
-                      {subscriptionData?.currentPlan?.status === 'ACTIVE'
-                        ? '✓ Active'
-                        : subscriptionData?.currentPlan?.status === 'EXPIRED'
-                          ? '✕ Expired'
-                          : '⏳ Scheduled'}
+                      {subscriptionData.currentPlan.status}
                     </span>
                   </div>
                   <h3 className="text-2xl font-black text-slate-900">
-                    {subscriptionData?.currentPlan?.name || 'Gold Business Plan'}
+                    {subscriptionData.currentPlan.name}
                   </h3>
                   <p className="text-xs text-slate-500 font-medium mt-0.5">
                     Provides verified host benefits, property slots, and reduced commission tariffs.
@@ -2151,16 +2269,10 @@ const OwnerDashboard = () => {
                 </div>
 
                 <div className="text-left md:text-right">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Billing Rate</span>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Annual list price</span>
                   <div className="flex items-baseline md:justify-end gap-1">
                     <span className="text-3xl font-black text-slate-900 font-mono">
-                      ₹{Number((() => {
-                        const planName = String(subscriptionData?.currentPlan?.name || '').toLowerCase();
-                        if (planName.includes('platinum')) return 40000;
-                        if (planName.includes('gold')) return 25000;
-                        if (planName.includes('silver')) return 15000;
-                        return subscriptionData?.currentPlan?.price || 25000;
-                      })()).toLocaleString('en-IN')}
+                      {currentRate == null ? 'Unavailable' : '\u20b9' + Number(currentRate).toLocaleString('en-IN')}
                     </span>
                     <span className="text-xs font-bold text-slate-500">/ year</span>
                   </div>
@@ -2175,18 +2287,18 @@ const OwnerDashboard = () => {
               {/* Current Plan Key Details Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 py-6 border-b border-slate-100">
                 <div className="p-3.5 bg-[#F4EFFA]/60 rounded-xl border border-[#F4EFFA]">
-                  <span className="text-[10px] font-bold text-[#764EA0] uppercase tracking-wider block mb-1">Active Plan Name</span>
+                  <span className="text-[10px] font-bold text-[#764EA0] uppercase tracking-wider block mb-1">Plan Name</span>
                   <p className="text-xs font-black text-[#8B63B5] flex items-center gap-1.5 truncate">
                     <Crown className="w-3.5 h-3.5 text-[#8B63B5] shrink-0" />
-                    <span className="truncate">{subscriptionData?.currentPlan?.name || 'Gold Business Plan'}</span>
+                    <span className="truncate">{subscriptionData.currentPlan.name}</span>
                   </p>
                 </div>
 
                 <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-100">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Plan Purchased Date</span>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">{subscriptionData.currentPlan.purchase_date ? 'Plan Purchased Date' : 'Plan Start Date'}</span>
                   <p className="text-xs font-black text-slate-800 flex items-center gap-1.5" title="Plan purchase / activation date">
                     <CalendarIcon className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                    <span className="truncate">{formatSubscriptionDate(subscriptionData?.currentPlan?.activation_date || subscriptionData?.currentPlan?.purchase_date || user?.date_joined || '2026-09-01')}</span>
+                    <span className="truncate">{formatSubscriptionDate(subscriptionData.currentPlan.purchase_date || subscriptionData.currentPlan.activation_date, 'Not provided')}</span>
                   </p>
                 </div>
 
@@ -2194,7 +2306,7 @@ const OwnerDashboard = () => {
                   <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Plan Expiry Date</span>
                   <p className="text-xs font-black text-slate-800 flex items-center gap-1.5" title="Accurate expiration date in Asia/Kolkata">
                     <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                    <span className="truncate">{formatSubscriptionDate(subscriptionData?.currentPlan?.expiry_date || subscriptionData?.currentPlan?.next_renewal_date)}</span>
+                    <span className="truncate">{formatSubscriptionDate(subscriptionData.currentPlan.expiry_date, 'Not provided')}</span>
                   </p>
                 </div>
 
@@ -2222,7 +2334,7 @@ const OwnerDashboard = () => {
                         ? 'bg-rose-500'
                         : 'bg-amber-500'
                       }`}></span>
-                    <span>{subscriptionData?.currentPlan?.status || 'ACTIVE'}</span>
+                    <span>{subscriptionData.currentPlan.status}</span>
                   </p>
                 </div>
               </div>
@@ -2230,10 +2342,10 @@ const OwnerDashboard = () => {
               {/* Plan Features Checklist */}
               <div className="pt-6">
                 <span className="text-[11px] font-black uppercase tracking-wider text-slate-400 block mb-3">
-                  Included Active Features
+                  Plan Features
                 </span>
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
-                  {(subscriptionData?.currentPlan?.features || AVAILABLE_SUBSCRIPTION_PLANS[1].features).map((feat, idx) => (
+                  {(subscriptionData.currentPlan.features).map((feat, idx) => (
                     <div key={idx} className="flex items-center gap-2 text-xs font-bold text-slate-700">
                       <CheckCircle2 className="w-4 h-4 text-[#8B63B5] shrink-0" />
                       <span>{feat}</span>
@@ -2243,8 +2355,102 @@ const OwnerDashboard = () => {
               </div>
             </div>
 
-            {/* 2. UPCOMING PURCHASED PLAN CARD (Conditional Display) */}
-            {subscriptionData?.upcomingPlan && (
+            )}
+
+            {/* 2. UPCOMING SUBSCRIPTION QUEUE (Conditional Display) */}
+            {(() => {
+              const queueItems = Array.isArray(subscriptionData?.queuedPlans) && subscriptionData.queuedPlans.length > 0
+                ? subscriptionData.queuedPlans
+                : (subscriptionData?.upcomingPlan ? [subscriptionData.upcomingPlan] : []);
+              if (queueItems.length === 0) return null;
+              return (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="text-base font-black text-slate-900">Upcoming Subscription Queue</h3>
+                      <p className="text-xs text-slate-500 font-medium">
+                        Scheduled plans activate automatically after your current plan expires.
+                      </p>
+                    </div>
+                    <span className="text-[11px] font-black px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+                      {queueItems.length} Scheduled
+                    </span>
+                  </div>
+                  {queueItems.map((nextPlan, qIdx) => {
+                    const activationDate = nextPlan.formatted_activation_date || (nextPlan.scheduled_activation_date || nextPlan.activation_date ? formatDisplayDate(nextPlan.scheduled_activation_date || nextPlan.activation_date) : 'Not provided');
+                    const expiryDate = nextPlan.formatted_expiration_date || (nextPlan.expiry_date ? formatDisplayDate(nextPlan.expiry_date) : 'Not provided');
+                    const purchaseDate = nextPlan.purchase_date ? formatDisplayDate(nextPlan.purchase_date) : 'Not provided';
+                    const refId = nextPlan.transaction_id || nextPlan.reference_id || nextPlan.razorpay_payment_id || nextPlan.id || 'Not provided';
+                    const paymentStatus = String(nextPlan.payment_status || 'Not provided').toUpperCase();
+                    const subStatus = String(nextPlan.status || 'SCHEDULED').toUpperCase();
+                    return (
+                      <div
+                        key={nextPlan.id || qIdx}
+                        className="card-white p-5 sm:p-6 rounded-2xl border-2 border-amber-400/50 bg-gradient-to-br from-amber-50/40 via-white to-amber-50/20 shadow-sm space-y-4"
+                      >
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                              <Clock className="w-5 h-5" />
+                            </div>
+                            <div>
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-amber-500 text-white">
+                                  Queue #{nextPlan.queue_position || qIdx + 1}
+                                </span>
+                                <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md border bg-amber-100 text-amber-900 border-amber-300">
+                                  {subStatus}
+                                </span>
+                              </div>
+                              <h4 className="text-lg font-black text-slate-900 mt-1">{nextPlan.name}</h4>
+                            </div>
+                          </div>
+                          <div className="text-left sm:text-right">
+                            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Amount Paid</span>
+                            <span className="text-xl font-black text-slate-900 font-mono">
+                              ₹{Number(nextPlan.amount ?? nextPlan.price ?? 0).toLocaleString('en-IN')}
+                            </span>
+                            <span className="text-xs font-bold text-slate-500"> / {nextPlan.period || 'year'}</span>
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
+                          <div className="p-2.5 rounded-xl bg-white/80 border border-slate-200/70">
+                            <span className="text-[10px] font-bold text-slate-400 uppercase block">Purchased</span>
+                            <span className="font-bold text-slate-800">{purchaseDate}</span>
+                          </div>
+                          <div className="p-2.5 rounded-xl bg-white/80 border border-slate-200/70">
+                            <span className="text-[10px] font-bold text-slate-400 uppercase block">Activates On</span>
+                            <span className="font-bold text-amber-800">{activationDate}</span>
+                          </div>
+                          <div className="p-2.5 rounded-xl bg-white/80 border border-slate-200/70">
+                            <span className="text-[10px] font-bold text-slate-400 uppercase block">Expires On</span>
+                            <span className="font-bold text-slate-800">{expiryDate}</span>
+                          </div>
+                          <div className="p-2.5 rounded-xl bg-white/80 border border-slate-200/70">
+                            <span className="text-[10px] font-bold text-slate-400 uppercase block">Payment</span>
+                            <span className="font-bold text-slate-800">{paymentStatus}</span>
+                          </div>
+                          <div className="p-2.5 rounded-xl bg-white/80 border border-slate-200/70">
+                            <span className="text-[10px] font-bold text-slate-400 uppercase block">Validity</span>
+                            <span className="font-bold text-slate-800">{nextPlan.validity || '12 Months'}</span>
+                          </div>
+                          <div className="p-2.5 rounded-xl bg-white/80 border border-slate-200/70">
+                            <span className="text-[10px] font-bold text-slate-400 uppercase block">Reference ID</span>
+                            <span className="font-mono font-bold text-slate-800 truncate block" title={String(refId)}>{String(refId)}</span>
+                          </div>
+                        </div>
+                        <p className="text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200/80 rounded-xl px-3 py-2">
+                          {activationDate !== 'Not provided'
+                            ? `This plan is scheduled to activate automatically on ${activationDate}, once your current active plan expires.`
+                            : 'Activation date will appear here once provided by the server. Your current plan remains active until expiry.'}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })()}
+            {false && subscriptionData?.upcomingPlan && (
               <div className="card-white p-6 sm:p-8 rounded-2xl border-2 border-amber-400/50 bg-gradient-to-br from-amber-50/40 via-white to-amber-50/20 shadow-md space-y-5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
@@ -2271,7 +2477,7 @@ const OwnerDashboard = () => {
                   </div>
 
                   <div className="text-left sm:text-right">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Paid Amount</span>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Plan Amount</span>
                     <div className="flex items-baseline sm:justify-end gap-1">
                       <span className="text-2xl font-black text-slate-900 font-mono">
                         ₹{Number(subscriptionData.upcomingPlan.amount || subscriptionData.upcomingPlan.price || 0).toLocaleString('en-IN')}
@@ -2288,7 +2494,7 @@ const OwnerDashboard = () => {
                 {(() => {
                   const scheduledIso = subscriptionData.upcomingPlan.scheduled_activation_date || subscriptionData.upcomingPlan.activation_date;
                   const scheduledMs = scheduledIso ? new Date(scheduledIso).getTime() : null;
-                  const activeFromIso = scheduledMs ? new Date(scheduledMs + 1000).toISOString() : null;
+                  const activeFromIso = scheduledMs ? new Date(scheduledMs).toISOString() : null;
                   return (
                     <div className="p-4 sm:p-5 rounded-xl bg-amber-100/70 border border-amber-300 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs">
                       <div className="flex items-start sm:items-center gap-3">
@@ -2310,7 +2516,7 @@ const OwnerDashboard = () => {
                       </div>
 
                       <div className="text-xs text-amber-900 font-medium max-w-xs sm:text-right leading-relaxed">
-                        Per GoOnStay rules, your new plan is scheduled to activate immediately at 11:59:59 PM when the current plan expires, without any unnecessary 1-day delay.
+                        Activation follows the subscription schedule confirmed by GoOnStay.
                       </div>
                     </div>
                   );
@@ -2347,23 +2553,11 @@ const OwnerDashboard = () => {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                {AVAILABLE_SUBSCRIPTION_PLANS.map((plan) => {
-                  const activePlanId = (
-                    subscriptionData?.currentPlan?.id ||
-                    subscriptionData?.currentPlan?.tier ||
-                    subscriptionData?.current_subscription?.tier ||
-                    subscriptionData?.current_subscription?.plan_id ||
-                    subscriptionData?.subscription_tier ||
-                    subscriptionData?.tier ||
-                    'gold'
-                  ).toString().toLowerCase();
-
-                  const isCurrentActive =
-                    activePlanId === plan.id.toLowerCase() ||
-                    (subscriptionData?.currentPlan?.name && subscriptionData.currentPlan.name.toLowerCase().includes(plan.id.toLowerCase())) ||
-                    (subscriptionData?.current_subscription?.name && subscriptionData.current_subscription.name.toLowerCase().includes(plan.id.toLowerCase()));
-                  const isUpcoming = subscriptionData?.upcomingPlan?.plan_id === plan.id ||
-                    (subscriptionData?.upcomingPlan?.name && subscriptionData.upcomingPlan.name.toLowerCase().includes(plan.id));
+                {subscriptionPlans.map((plan) => {
+                  const state = ownerSubscriptionService.getPlanState(subscriptionData, plan.id);
+                  const isCurrentActive = state === 'current';
+                  const isUpcoming = state === 'scheduled';
+                  const paymentPending = paymentsByPlan[plan.id];
                   const isPurchasing = purchasingPlanId === plan.id;
 
                   return (
@@ -2387,7 +2581,7 @@ const OwnerDashboard = () => {
                           {isCurrentActive && (
                             <span className="text-[10px] font-black text-emerald-800 bg-emerald-100 px-2.5 py-0.5 rounded-md border border-emerald-300 uppercase inline-flex items-center gap-1 shadow-2xs">
                               <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                              Active Plan
+                              Current Plan
                             </span>
                           )}
                           {isUpcoming && (
@@ -2430,6 +2624,9 @@ const OwnerDashboard = () => {
 
                       {/* Action Button */}
                       <div className="pt-6 mt-6 border-t border-slate-100">
+                        {checkoutError?.id === plan.id && (
+                          <p role="alert" className="mb-2 text-xs text-red-700">{checkoutError.message}</p>
+                        )}
                         {isCurrentActive ? (
                           <button
                             type="button"
@@ -2437,7 +2634,15 @@ const OwnerDashboard = () => {
                             className="w-full py-2.5 px-4 rounded-xl bg-emerald-50 text-emerald-800 font-black text-xs text-center border-2 border-emerald-300 flex items-center justify-center gap-2 shadow-xs cursor-default"
                           >
                             <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                            <span>Current Active Plan</span>
+                            <span>Current Plan</span>
+                          </button>
+                        ) : paymentPending && !isUpcoming ? (
+                          <button type="button" disabled={loadingSubscription || isPurchasing}
+                            onClick={() => loadSubscriptionData(true)}
+                            className="w-full py-2.5 text-xs text-slate-700 underline disabled:opacity-60">
+                            {isPurchasing || loadingSubscription ? 'Checking subscription...' : (
+                              <>{paymentPending.scheduled ? 'Scheduled' : 'Payment received'} &middot; {'\u20b9'}{paymentPending.amount.toLocaleString('en-IN')} &middot; Refresh status</>
+                            )}
                           </button>
                         ) : isUpcoming ? (
                           <button
@@ -2445,13 +2650,22 @@ const OwnerDashboard = () => {
                             disabled
                             className="w-full py-2.5 px-4 rounded-xl bg-amber-50 text-amber-800 font-bold text-xs text-center cursor-not-allowed border border-amber-200"
                           >
-                            Scheduled Next
+                            Scheduled
+                          </button>
+                        ) : isSubscriptionQueueFull ? (
+                          <button
+                            type="button"
+                            disabled
+                            title="You can have only one active subscription and one upcoming subscription at a time."
+                            className="w-full py-2.5 px-4 rounded-xl bg-slate-100 text-slate-500 font-bold text-xs text-center cursor-not-allowed border border-slate-200"
+                          >
+                            Queue Full
                           </button>
                         ) : (
                           <button
                             type="button"
                             onClick={() => handlePurchasePlan(plan)}
-                            disabled={isPurchasing || purchasingPlanId !== null}
+                            disabled={state !== 'available' || loadingSubscription || isPurchasing || purchasingPlanId !== null}
                             className="w-full py-2.5 px-4 rounded-xl bg-[#8B63B5] hover:bg-[#764EA0] text-white font-black text-xs transition-colors shadow-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                           >
                             <CreditCard className="w-3.5 h-3.5" />
@@ -2508,7 +2722,7 @@ const OwnerDashboard = () => {
                             </td>
                             <td className="py-3.5 px-4">
                               <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                {item.payment_status || 'PAID'}
+                                {item.payment_status || 'Unknown'}
                               </span>
                             </td>
                             <td className="py-3.5 px-4">
@@ -2518,11 +2732,11 @@ const OwnerDashboard = () => {
                                   ? 'bg-amber-50 text-amber-800 border border-amber-200'
                                   : 'bg-slate-100 text-slate-600 border border-slate-200'
                                 }`}>
-                                {item.status || 'ACTIVE'}
+                                {item.status || 'Unknown'}
                               </span>
                             </td>
                             <td className="py-3.5 px-4 text-right font-mono text-[11px] text-slate-400">
-                              {item.transaction_id || `txn_${idx + 1}`}
+                              {item.transaction_id || 'Unavailable'}
                             </td>
                           </tr>
                         ))
@@ -2585,7 +2799,6 @@ const OwnerDashboard = () => {
                       <Clock className="w-3.5 h-3.5 text-slate-800" />
                     </div>
                     <p className="text-xl font-extrabold text-slate-900">₹{parseFloat(settlementData.summary?.total_on_hold ?? 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</p>
-                    <p className="text-[10px] text-slate-700 font-semibold">{onHoldCount} booking(s) holding</p>
                   </div>
                   <div className="p-4 rounded-2xl bg-[#9CE8C0] space-y-1">
                     <div className="flex items-center justify-between text-slate-800">
@@ -2593,7 +2806,6 @@ const OwnerDashboard = () => {
                       <CheckCircle2 className="w-3.5 h-3.5 text-slate-800" />
                     </div>
                     <p className="text-xl font-extrabold text-slate-900">₹{parseFloat(settlementData.summary?.total_eligible ?? netEarnings).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</p>
-                    <p className="text-[10px] text-slate-700 font-semibold">{eligibleCount} booking(s) matured</p>
                   </div>
                   <div className="p-4 rounded-2xl bg-[#FADBD8] space-y-1">
                     <div className="flex items-center justify-between text-slate-800">
@@ -2601,7 +2813,6 @@ const OwnerDashboard = () => {
                       <Wallet className="w-3.5 h-3.5 text-slate-800" />
                     </div>
                     <p className="text-xl font-extrabold text-slate-900">₹{parseFloat(settlementData.summary?.total_paid ?? 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</p>
-                    <p className="text-[10px] text-slate-700 font-semibold">{paidCount} payout(s) completed</p>
                   </div>
                 </div>
               </div>
@@ -2764,16 +2975,16 @@ const OwnerDashboard = () => {
                   <table className="w-full text-left text-xs">
                     <thead className="bg-slate-100/90 text-slate-700 font-black uppercase tracking-wider border-b border-slate-200">
                       <tr>
-                        <th className="p-4">Booking Ref</th>
-                        <th className="p-4">Hotel Property</th>
-                        <th className="p-4">Guest Details</th>
-                        <th className="p-4 whitespace-nowrap">Stay Period</th>
-                        <th className="p-4">Gross Collected</th>
-                        <th className="p-4">Platform Fee</th>
-                        <th className="p-4">GST</th>
-                        <th className="p-4">Net Host Payable</th>
-                        <th className="p-4">7-Day Escrow Status</th>
-                        <th className="p-4 text-right">Statement</th>
+                        <th className="px-2 py-2">Booking Ref</th>
+                        <th className="px-2 py-2">Hotel Property</th>
+                        <th className="px-2 py-2">Guest Details</th>
+                        <th className="px-2 py-2 whitespace-nowrap">Stay Period</th>
+                        <th className="px-2 py-2">Gross Collected</th>
+                        <th className="px-2 py-2">Platform Fee</th>
+                        <th className="px-2 py-2">GST</th>
+                        <th className="px-2 py-2">Net Host Payable</th>
+                        <th className="px-2 py-2">7-Day Escrow Status</th>
+                        <th className="px-2 py-2 text-right">Statement</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 font-medium text-slate-800">
@@ -2788,7 +2999,7 @@ const OwnerDashboard = () => {
                           </td>
                         </tr>
                       ) : (
-                        filteredItems.slice((settlementPage - 1) * 10, settlementPage * 10).map((earning) => {
+                        filteredItems.slice((settlementPage - 1) * ownerPageSize, settlementPage * ownerPageSize).map((earning) => {
                           const holdDate = earning.hold_until ? new Date(earning.hold_until) : null;
                           const now = new Date();
                           const isMatured = holdDate && now >= holdDate;
@@ -2796,7 +3007,7 @@ const OwnerDashboard = () => {
 
                           return (
                             <tr key={earning.id} className="hover:bg-slate-50 transition-colors">
-                              <td className="p-4 whitespace-nowrap align-top">
+                              <td className="px-2 py-2 whitespace-nowrap align-top">
                                 <div className="font-mono font-bold text-slate-900 text-sm">
                                   #{earning.booking_id || earning.booking}
                                 </div>
@@ -2806,25 +3017,23 @@ const OwnerDashboard = () => {
                                   </div>
                                 )}
                               </td>
-                              <td className="p-4">
+                              <td className="px-2 py-2">
                                 <div className="font-extrabold text-slate-900">{earning.hotel_name || 'Hotel Property'}</div>
-                                <span className="text-[11px] text-slate-500 font-medium">Book My Room Central Collection</span>
                               </td>
-                              <td className="p-4">
+                              <td className="px-2 py-2">
                                 <div className="font-bold text-slate-900">{earning.guest_name || 'Guest'}</div>
-                                <span className="text-[10px] text-emerald-700 font-bold">Paid Online (Razorpay)</span>
                               </td>
-                              <td className="p-4 font-mono text-[11px] text-slate-700 whitespace-nowrap">
+                              <td className="px-2 py-2 font-mono text-[11px] text-slate-700 whitespace-nowrap">
                                 <div>In: {formatDisplayDate(earning.check_in)}</div>
                                 <div>Out: {formatDisplayDate(earning.check_out)}</div>
                               </td>
-                              <td className="p-4 font-black text-slate-900 text-sm whitespace-nowrap">
+                              <td className="px-2 py-2 font-black text-slate-900 text-sm whitespace-nowrap">
                                 ₹{parseFloat(earning.gross_amount || 0).toFixed(2)}
                               </td>
-                              <td className="p-4 text-amber-700 font-bold whitespace-nowrap">
+                              <td className="px-2 py-2 text-amber-700 font-bold whitespace-nowrap">
                                 -₹{parseFloat(earning.platform_fee || 0).toFixed(2)}
                               </td>
-                              <td className="p-4 text-amber-700 font-bold whitespace-nowrap font-mono">
+                              <td className="px-2 py-2 text-amber-700 font-bold whitespace-nowrap font-mono">
                                 {(() => {
                                   const isCancelledRow = earning.status === 'REVERSED' || earning.booking_status === 'CANCELLED' || earning.status === 'CANCELLED' || earning.status === 'REFUNDED';
                                   if (isCancelledRow) return '₹0.00';
@@ -2837,7 +3046,7 @@ const OwnerDashboard = () => {
                                   return gstVal > 0 ? `-₹${gstVal.toFixed(2)}` : '₹0.00';
                                 })()}
                               </td>
-                              <td className="p-4 text-sm font-mono whitespace-nowrap">
+                              <td className="px-2 py-2 text-sm font-mono whitespace-nowrap">
                                 {earning.status === 'REVERSED' || earning.booking_status === 'CANCELLED' || earning.status === 'CANCELLED' || earning.status === 'REFUNDED' ? (
                                   <div>
                                     <span className="font-black text-rose-600 text-sm block">
@@ -2855,7 +3064,7 @@ const OwnerDashboard = () => {
                                   </span>
                                 )}
                               </td>
-                              <td className="p-4">
+                              <td className="px-2 py-2">
                                 {earning.status === 'PAID' ? (
                                   <div>
                                     <span className="px-2.5 py-1 rounded-md text-[10px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-800 border border-emerald-200 inline-flex items-center gap-1">
@@ -2934,7 +3143,7 @@ const OwnerDashboard = () => {
                       <p className="text-sm font-black text-slate-700">No Settlement Records Found</p>
                     </div>
                   ) : (
-                    filteredItems.slice((settlementPage - 1) * 10, settlementPage * 10).map((earning) => {
+                    filteredItems.slice((settlementPage - 1) * ownerPageSize, settlementPage * ownerPageSize).map((earning) => {
                       const holdDate = earning.hold_until ? new Date(earning.hold_until) : null;
                       const now = new Date();
                       const isMatured = holdDate && now >= holdDate;
@@ -3023,8 +3232,9 @@ const OwnerDashboard = () => {
                 <Pagination
                   currentPage={settlementPage}
                   totalItems={filteredItems.length}
-                  itemsPerPage={10}
+                  itemsPerPage={ownerPageSize}
                   onPageChange={setSettlementPage}
+                  onPageSizeChange={(sz) => { setOwnerPageSize(sz); setSettlementPage(1); }}
                   color="rose"
                 />
               </div>
@@ -3040,22 +3250,26 @@ const OwnerDashboard = () => {
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-5">
 
               {/* Gross Revenue */}
-              <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-xs hover:shadow-md transition-all space-y-3 relative overflow-hidden group">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-black text-slate-400 uppercase tracking-wider">Gross Booking Sales</span>
-                  <div className="w-10 h-10 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center font-black">
-                    <IndianRupee className="w-5 h-5" />
+              <div className="bg-white p-4 rounded-2xl border border-rose-200/70 shadow-xs hover:shadow-md transition-all space-y-1.5 relative overflow-hidden group">
+                <svg className="pointer-events-none absolute inset-x-0 bottom-0 w-full h-14 opacity-70" viewBox="0 0 300 60" preserveAspectRatio="none">
+                  <path d="M0,38 C70,12 150,58 225,26 C260,12 285,18 300,22 L300,60 L0,60 Z" fill="#FFE4E6" />
+                  <path d="M0,48 C80,28 165,62 240,38 C270,28 290,32 300,34 L300,60 L0,60 Z" fill="#FECDD3" fillOpacity="0.6" />
+                </svg>
+                <div className="flex items-center justify-between relative z-10">
+                  <span className="text-[11px] font-black text-rose-500/80 uppercase tracking-wider">Gross Booking Sales</span>
+                  <div className="w-8 h-8 rounded-xl bg-rose-100/80 text-rose-600 flex items-center justify-center font-black">
+                    <IndianRupee className="w-4 h-4" />
                   </div>
                 </div>
-                <div>
+                <div className="relative z-10">
                   <h3 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
                     ₹{grossRevenue.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
                   </h3>
-                  <div className="flex items-center gap-1.5 mt-2 text-xs font-bold text-slate-500">
+                  <div className="flex items-center gap-1.5 mt-2 text-xs font-bold text-slate-900">
                     {grossRevenue > 0 ? (
                       <>
-                        <ArrowUpRight className="w-4 h-4 stroke-[3] text-emerald-600" />
-                        <span className="text-emerald-600">Active revenue stream</span>
+                        <ArrowUpRight className="w-4 h-4 stroke-[3] text-slate-900" />
+                        <span className="text-slate-900">Active revenue stream</span>
                       </>
                     ) : (
                       <span>No completed sales yet</span>
@@ -3065,52 +3279,64 @@ const OwnerDashboard = () => {
               </div>
 
               {/* Net Host Earnings */}
-              <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-xs hover:shadow-md transition-all space-y-3 relative overflow-hidden group">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-black text-slate-400 uppercase tracking-wider">Net Host Payout</span>
-                  <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-black">
-                    <Wallet className="w-5 h-5" />
+              <div className="bg-white p-4 rounded-2xl border border-emerald-200/70 shadow-xs hover:shadow-md transition-all space-y-1.5 relative overflow-hidden group">
+                <svg className="pointer-events-none absolute inset-x-0 bottom-0 w-full h-14 opacity-70" viewBox="0 0 300 60" preserveAspectRatio="none">
+                  <path d="M0,38 C70,12 150,58 225,26 C260,12 285,18 300,22 L300,60 L0,60 Z" fill="#D1FAE5" />
+                  <path d="M0,48 C80,28 165,62 240,38 C270,28 290,32 300,34 L300,60 L0,60 Z" fill="#A7F3D0" fillOpacity="0.6" />
+                </svg>
+                <div className="flex items-center justify-between relative z-10">
+                  <span className="text-[11px] font-black text-emerald-600/80 uppercase tracking-wider">Net Host Payout</span>
+                  <div className="w-8 h-8 rounded-xl bg-emerald-100/80 text-emerald-600 flex items-center justify-center font-black">
+                    <Wallet className="w-4 h-4" />
                   </div>
                 </div>
-                <div>
-                  <h3 className="text-2xl sm:text-3xl font-black text-emerald-600 tracking-tight">
+                <div className="relative z-10">
+                  <h3 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
                     ₹{netEarnings.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
                   </h3>
-                  <div className="flex items-center gap-1.5 mt-2 text-xs font-bold text-slate-500">
+                  <div className="flex items-center gap-1.5 mt-2 text-xs font-bold text-slate-900">
                     <span>After platform fee</span>
                   </div>
                 </div>
               </div>
 
               {/* Average Daily Rate */}
-              <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-xs hover:shadow-md transition-all space-y-3 relative overflow-hidden group">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-black text-slate-400 uppercase tracking-wider">Avg Daily Rate (ADR)</span>
-                  <div className="w-10 h-10 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center font-black">
-                    <BedDouble className="w-5 h-5" />
+              <div className="bg-white p-4 rounded-2xl border border-blue-200/70 shadow-xs hover:shadow-md transition-all space-y-1.5 relative overflow-hidden group">
+                <svg className="pointer-events-none absolute inset-x-0 bottom-0 w-full h-14 opacity-70" viewBox="0 0 300 60" preserveAspectRatio="none">
+                  <path d="M0,38 C70,12 150,58 225,26 C260,12 285,18 300,22 L300,60 L0,60 Z" fill="#DBEAFE" />
+                  <path d="M0,48 C80,28 165,62 240,38 C270,28 290,32 300,34 L300,60 L0,60 Z" fill="#BFDBFE" fillOpacity="0.6" />
+                </svg>
+                <div className="flex items-center justify-between relative z-10">
+                  <span className="text-[11px] font-black text-blue-600/80 uppercase tracking-wider">Avg Daily Rate (ADR)</span>
+                  <div className="w-8 h-8 rounded-xl bg-blue-100/80 text-blue-600 flex items-center justify-center font-black">
+                    <BedDouble className="w-4 h-4" />
                   </div>
                 </div>
-                <div>
+                <div className="relative z-10">
                   <h3 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
                     ₹{confirmedBookings.length > 0 && grossRevenue > 0
                       ? Math.round(grossRevenue / confirmedBookings.length).toLocaleString('en-IN')
                       : 0}
                   </h3>
-                  <div className="flex items-center gap-1.5 mt-2 text-xs font-bold text-slate-500">
+                  <div className="flex items-center gap-1.5 mt-2 text-xs font-bold text-slate-900">
                     <span>{confirmedBookings.length > 0 ? 'Average per reserved stay' : 'No bookings to calculate ADR'}</span>
                   </div>
                 </div>
               </div>
 
               {/* Occupancy Rate */}
-              <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-xs hover:shadow-md transition-all space-y-3 relative overflow-hidden group">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-black text-slate-400 uppercase tracking-wider">Portfolio Occupancy</span>
-                  <div className="w-10 h-10 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center font-black">
-                    <Percent className="w-5 h-5" />
+              <div className="bg-white p-4 rounded-2xl border border-amber-200/70 shadow-xs hover:shadow-md transition-all space-y-1.5 relative overflow-hidden group">
+                <svg className="pointer-events-none absolute inset-x-0 bottom-0 w-full h-14 opacity-70" viewBox="0 0 300 60" preserveAspectRatio="none">
+                  <path d="M0,38 C70,12 150,58 225,26 C260,12 285,18 300,22 L300,60 L0,60 Z" fill="#FEF3C7" />
+                  <path d="M0,48 C80,28 165,62 240,38 C270,28 290,32 300,34 L300,60 L0,60 Z" fill="#FDE68A" fillOpacity="0.6" />
+                </svg>
+                <div className="flex items-center justify-between relative z-10">
+                  <span className="text-[11px] font-black text-amber-600/80 uppercase tracking-wider">Portfolio Occupancy</span>
+                  <div className="w-8 h-8 rounded-xl bg-amber-100/80 text-amber-600 flex items-center justify-center font-black">
+                    <Percent className="w-4 h-4" />
                   </div>
                 </div>
-                <div>
+                <div className="relative z-10">
                   <h3 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
                     {totalRooms > 0 && confirmedBookings.length > 0
                       ? Math.min(100, Math.round(((confirmedBookings.length * 3) / Math.max(1, totalRooms * 8)) * 100))
@@ -3125,101 +3351,114 @@ const OwnerDashboard = () => {
             </div>
 
             {/* Interactive SVG Monthly Revenue & Bookings Chart */}
-            <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200/90 shadow-xs space-y-6">
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            {/* Revenue Performance Bar Chart */}
+            <div className="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-5 max-w-3xl">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
-                    <BarChart3 className="w-5 h-5 text-rose-600" />
+                  <h3 className="text-base font-black text-slate-900">Revenue Performance</h3>
+                  <p className="text-xs text-slate-500 font-medium mt-0.5">
                     {analyticsTimeframe === '30D'
-                      ? 'Daily Revenue & Reservation Volume (Last 30 Days)'
+                      ? 'Daily revenue metrics (Last 30 Days)'
                       : analyticsTimeframe === '1Y'
-                        ? 'Monthly Revenue & Reservation Volume (Year 2026)'
-                        : 'Monthly Revenue & Reservation Volume (Last 6 Months)'}
-                  </h3>
-                  <p className="text-xs text-slate-500 font-semibold mt-0.5">
-                    {analyticsTimeframe === '30D'
-                      ? 'Hover over bars to inspect day-by-day earnings and confirmed guest stays'
-                      : 'Hover over bars to inspect month-by-month earnings and confirmed guest stays'}
+                        ? 'Monthly revenue metrics (Year 2026)'
+                        : 'Monthly revenue metrics (Last 6 Months)'}
                   </p>
                 </div>
-                <div className="flex items-center gap-4 text-xs font-extrabold text-slate-600">
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-3 h-3 rounded-full bg-gradient-to-tr from-rose-600 to-red-500"></span>
-                    <span>{analyticsTimeframe === '30D' ? 'Daily Revenue (₹)' : 'Monthly Revenue (₹)'}</span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-3 h-3 rounded-full bg-slate-300"></span>
-                    <span>Reservations</span>
-                  </div>
+                <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl self-start sm:self-auto">
+                  {[{ id: '30D', label: '30D' }, { id: '6M', label: '6M' }, { id: '1Y', label: '1Y' }].map((tf) => (
+                    <button
+                      key={tf.id}
+                      type="button"
+                      onClick={() => setAnalyticsTimeframe(tf.id)}
+                      className={`px-3 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                        analyticsTimeframe === tf.id
+                          ? 'bg-white text-violet-700 shadow-xs'
+                          : 'text-slate-500 hover:text-slate-800'
+                      }`}
+                    >
+                      {tf.label}
+                    </button>
+                  ))}
                 </div>
               </div>
 
-              {/* Chart Visual Graphic Area */}
-              <div className="pt-6 pb-2">
-                <div
-                  className="h-64 items-end border-b border-slate-200 pb-3 px-1 sm:px-4 w-full grid"
-                  style={{
-                    gridTemplateColumns: `repeat(${chartAnalyticsData.length}, minmax(0, 1fr))`,
-                    gap: analyticsTimeframe === '30D' ? '4px' : '16px'
-                  }}
-                >
-                  {chartAnalyticsData.map((item, idx) => (
-                    <div
-                      key={item.fullLabel || idx}
-                      className="flex flex-col items-center h-full justify-end group cursor-pointer relative"
-                      onMouseEnter={() => setHoveredBarIndex(idx)}
-                      onMouseLeave={() => setHoveredBarIndex(null)}
-                    >
-                      {/* Hover Tooltip Popup */}
-                      {hoveredBarIndex === idx && (
-                        <div className="absolute bottom-full mb-3 bg-slate-900 text-white p-2.5 rounded-2xl shadow-2xl border border-slate-700/80 text-center min-w-[140px] z-30 pointer-events-none animate-in fade-in zoom-in-95 duration-150 whitespace-nowrap">
-                          <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">{item.fullLabel}</p>
-                          <p className="text-sm font-black text-white mt-0.5">₹{item.revenue.toLocaleString('en-IN')}</p>
-                          <p className="text-[10px] text-rose-300 font-semibold mt-0.5">{item.confirmedCount || item.bookingsCount} stay(s)</p>
-                        </div>
-                      )}
+              <div className="flex gap-3 items-stretch h-60 pt-2">
+                {/* Y-Axis */}
+                <div className="flex flex-col justify-between text-[10px] font-semibold text-slate-400 pb-6 shrink-0 select-none">
+                  <span>100%</span>
+                  <span>80%</span>
+                  <span>60%</span>
+                  <span>40%</span>
+                  <span>20%</span>
+                  <span>0%</span>
+                </div>
 
-                      {/* Bar Value Indicator */}
-                      {item.revenue > 0 && (
-                        <span className="text-[10px] font-black text-slate-600 mb-1 opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
-                          ₹{(item.revenue / 1000).toFixed(1)}k
-                        </span>
-                      )}
-
-                      {/* Animated Column Bar */}
-                      <div className={`w-full bg-slate-100 h-full flex flex-col justify-end ${analyticsTimeframe === '30D'
-                        ? 'max-w-[18px] sm:max-w-[24px] rounded-lg p-0.5'
-                        : analyticsTimeframe === '1Y'
-                          ? 'max-w-[36px] rounded-xl p-1'
-                          : 'max-w-[48px] rounded-2xl p-1'
-                        }`}>
+                {/* Bars + Grid */}
+                <div className="relative flex-1 flex flex-col">
+                  <div className="absolute inset-0 bottom-6 flex flex-col justify-between pointer-events-none">
+                    {[0, 1, 2, 3, 4, 5].map((i) => (
+                      <div key={i} className="w-full border-t border-slate-100" />
+                    ))}
+                  </div>
+                  <div
+                    className="relative z-10 flex-1 grid items-end pb-0.5"
+                    style={{
+                      gridTemplateColumns: `repeat(${chartAnalyticsData.length}, minmax(0, 1fr))`,
+                      gap: analyticsTimeframe === '30D' ? '4px' : '16px',
+                    }}
+                  >
+                    {chartAnalyticsData.map((item, idx) => {
+                      const pct = Math.max(0, Math.min(100, item.heightPercent || 0));
+                      return (
                         <div
-                          style={{ height: `${item.heightPercent}%` }}
-                          className={`w-full transition-all duration-500 shadow-sm ${analyticsTimeframe === '30D' ? 'rounded-md' : 'rounded-xl'
-                            } ${hoveredBarIndex === idx
-                              ? 'bg-gradient-to-t from-rose-700 via-rose-600 to-red-500 scale-x-105 shadow-md shadow-rose-600/30'
-                              : 'bg-gradient-to-t from-rose-500 via-rose-500 to-red-400 group-hover:brightness-110'
+                          key={item.fullLabel || idx}
+                          className="flex flex-col items-center h-full justify-end group relative cursor-pointer"
+                          onMouseEnter={() => setHoveredBarIndex(idx)}
+                          onMouseLeave={() => setHoveredBarIndex(null)}
+                        >
+                          {hoveredBarIndex === idx && (
+                            <div className="absolute bottom-full mb-2 bg-slate-900 text-white px-3 py-2 rounded-xl shadow-lg text-center min-w-[120px] z-30 pointer-events-none whitespace-nowrap">
+                              <p className="text-[11px] font-bold" style={{ color: '#e2e8f0' }}>{item.fullLabel}</p>
+                              <p className="text-sm font-black mt-0.5" style={{ color: '#ffffff' }}>₹{item.revenue.toLocaleString('en-IN')}</p>
+                              <p className="text-[11px] font-semibold mt-0.5" style={{ color: '#ddd6fe' }}>{item.confirmedCount || item.bookingsCount} stay(s)</p>
+                            </div>
+                          )}
+                          <div
+                            style={{ height: `${pct > 0 ? Math.max(6, pct) : 0}%` }}
+                            className={`w-full rounded-t-lg transition-all duration-300 ${
+                              analyticsTimeframe === '30D'
+                                ? 'max-w-[18px]'
+                                : analyticsTimeframe === '1Y'
+                                  ? 'max-w-[34px]'
+                                  : 'max-w-[44px]'
+                            } ${
+                              hoveredBarIndex === idx
+                                ? 'bg-gradient-to-t from-violet-200/35 via-violet-400 to-violet-600'
+                                : 'bg-gradient-to-t from-violet-100/15 via-violet-300/75 to-violet-500'
                             }`}
-                        ></div>
-                      </div>
-
-                      {/* X-Axis Label */}
-                      <div className="h-6 flex items-center justify-center mt-3">
-                        {item.showLabel ? (
-                          <span className={`text-[10px] sm:text-xs font-black transition-colors whitespace-nowrap ${item.isToday
-                            ? 'text-rose-600 font-extrabold'
-                            : item.revenue > 0
-                              ? 'text-slate-900 font-black'
-                              : 'text-slate-600 group-hover:text-rose-600'
-                            }`}>
-                            {item.label}
-                          </span>
-                        ) : (
-                          <span className="w-1.5 h-1.5 rounded-full bg-slate-200 group-hover:bg-rose-500 transition-colors"></span>
-                        )}
-                      </div>
-                    </div>
-                  ))}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div
+                    className="grid h-6 items-center pt-1.5"
+                    style={{
+                      gridTemplateColumns: `repeat(${chartAnalyticsData.length}, minmax(0, 1fr))`,
+                      gap: analyticsTimeframe === '30D' ? '4px' : '16px',
+                    }}
+                  >
+                    {chartAnalyticsData.map((item, idx) => {
+                      const shouldShow = analyticsTimeframe === '30D'
+                        ? (idx % 5 === 0 || idx === chartAnalyticsData.length - 1)
+                        : item.showLabel;
+                      return (
+                        <div key={`lbl-${idx}`} className="flex items-center justify-center text-[10px] font-semibold text-slate-500 whitespace-nowrap overflow-visible">
+                          {shouldShow ? item.label : ''}
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             </div>
@@ -3684,8 +3923,9 @@ const OwnerDashboard = () => {
                 <Pagination
                   currentPage={bookingPage}
                   totalItems={reservationsTotalForPagination}
-                  itemsPerPage={10}
+                  itemsPerPage={ownerPageSize}
                   onPageChange={setBookingPage}
+                  onPageSizeChange={(sz) => { setOwnerPageSize(sz); setBookingPage(1); }}
                   color="teal"
                 />
               </div>
@@ -3696,28 +3936,6 @@ const OwnerDashboard = () => {
         {/* Tab Content 3: Room Occupancy Matrix */}
         {activeTab === 'ROOM_OCCUPANCY' && (
           <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div>
-                <h2 className="text-xl font-black text-slate-900">Room Unit Reserved Status Matrix</h2>
-                <p className="text-xs text-slate-500 font-semibold">🔴 BOOKED / RESERVED  🟢 AVAILABLE</p>
-              </div>
-              <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-1.5 shadow-2xs">
-                <span className="text-[11px] font-bold text-slate-500">Date:</span>
-                <input
-                  type="date"
-                  value={occupancyDate}
-                  onChange={(e) => {
-                    const nextDate = e.target.value;
-                    setOccupancyDate(nextDate);
-                    if (activeTab === 'ROOM_OCCUPANCY') {
-                      ensureRoomsLoaded(null, nextDate);
-                    }
-                  }}
-                  className="text-xs font-bold text-slate-800 bg-transparent focus:outline-none cursor-pointer"
-                />
-              </div>
-            </div>
-
             <div className="space-y-6">
               {hotels.map((hotel) => {
                 const hotelBookings = bookings.filter(
@@ -4061,7 +4279,7 @@ const OwnerDashboard = () => {
                     </p>
                   </div>
                 ) : (
-                  filteredReviews.slice((reviewPage - 1) * 10, reviewPage * 10).map((rev) => (
+                  filteredReviews.slice((reviewPage - 1) * ownerPageSize, reviewPage * ownerPageSize).map((rev) => (
                     <div
                       key={rev.id}
                       className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4 hover:border-slate-300 transition-colors"
@@ -4202,8 +4420,9 @@ const OwnerDashboard = () => {
                 <Pagination
                   currentPage={reviewPage}
                   totalItems={filteredReviews.length}
-                  itemsPerPage={10}
+                  itemsPerPage={ownerPageSize}
                   onPageChange={setReviewPage}
+                  onPageSizeChange={(sz) => { setOwnerPageSize(sz); setReviewPage(1); }}
                   color="amber"
                 />
               </div>
@@ -4941,7 +5160,7 @@ const OwnerDashboard = () => {
                     </p>
                   </div>
                 ) : (
-                  hotelBookings.slice((modalBookingPage - 1) * 10, modalBookingPage * 10).map((b) => (
+                  hotelBookings.slice((modalBookingPage - 1) * ownerPageSize, modalBookingPage * ownerPageSize).map((b) => (
                     <div
                       key={b.id}
                       className="p-4 rounded-2xl bg-white border border-slate-200 hover:border-[#D6C3EE] hover:shadow-md transition-all space-y-3"
@@ -5052,8 +5271,9 @@ const OwnerDashboard = () => {
                 <Pagination
                   currentPage={modalBookingPage}
                   totalItems={hotelBookings.length}
-                  itemsPerPage={10}
+                  itemsPerPage={ownerPageSize}
                   onPageChange={setModalBookingPage}
+                  onPageSizeChange={(sz) => { setOwnerPageSize(sz); setModalBookingPage(1); }}
                   color="rose"
                 />
               </div>
@@ -5337,7 +5557,16 @@ const OwnerDashboard = () => {
             )}
 
             {/* Modal Actions Footer */}
-            <div className="flex items-center justify-end pt-2 border-t border-slate-100">
+            <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-100">
+              {(selectedBookingForDetails.booking_status || selectedBookingForDetails.status)?.toUpperCase() === 'CONFIRMED' &&
+                (selectedBookingForDetails.id || selectedBookingForDetails.booking_id) &&
+                new Date(selectedBookingForDetails.check_in) <= new Date() && (
+                  <button type="button" disabled={markingNoShowId != null}
+                    onClick={() => handleMarkNoShow(selectedBookingForDetails)}
+                    className="text-xs font-bold text-rose-700 disabled:opacity-50">
+                    {markingNoShowId != null ? 'Saving...' : 'Mark no-show'}
+                  </button>
+                )}
               <button
                 type="button"
                 onClick={() => setSelectedBookingForDetails(null)}

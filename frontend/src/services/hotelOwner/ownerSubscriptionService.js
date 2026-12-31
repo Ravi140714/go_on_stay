@@ -1,19 +1,3 @@
-/**
- * Owner Subscription & Plan Management Service
- * 
- * Provides:
- * - Available subscription plans matching backend pricing
- * - Integration with live Razorpay endpoints:
- *   - POST /api/payments/create-host-subscription-order/
- *   - POST /api/payments/verify-host-subscription/
- * - Preservation of Scheduled Activation Business Rules:
- *   - < 6 months completed: activates after 6 months of current plan
- *   - 6-12 months completed: activates after 12 months of current plan
- *   - >= 12 months completed: follows eligible activation flow
- *   - Payment success sets status to "SCHEDULED", not immediate activation
- * - Transparent detection of missing backend subscription GET endpoint per Rule 6
- */
-
 import api from '../api';
 import { ENDPOINTS } from '../../config/apiEndpoints';
 
@@ -21,7 +5,7 @@ export const AVAILABLE_SUBSCRIPTION_PLANS = [
   {
     id: 'silver',
     name: 'Silver Starter Plan',
-    price: 15000,
+    price: 1999,
     period: 'year',
     billing: 'Billed Annually',
     validity: '12 Months Validity',
@@ -40,7 +24,7 @@ export const AVAILABLE_SUBSCRIPTION_PLANS = [
   {
     id: 'gold',
     name: 'Gold Business Plan',
-    price: 25000,
+    price: 3999,
     period: 'year',
     billing: 'Billed Annually',
     validity: '12 Months Validity',
@@ -61,7 +45,7 @@ export const AVAILABLE_SUBSCRIPTION_PLANS = [
   {
     id: 'platinum',
     name: 'Platinum VIP Enterprise',
-    price: 40000,
+    price: 7999,
     period: 'year',
     billing: 'Billed Annually',
     validity: '12 Months Validity',
@@ -101,223 +85,191 @@ export const calculateScheduledActivationDate = (currentPlan, baseDate = new Dat
 };
 
 export const loadRazorpayScript = () => {
-  return new Promise((resolve) => {
-    if (window.Razorpay) {
-      resolve(true);
-      return;
+  if (window.Razorpay) return Promise.resolve(true);
+  return new Promise(resolve => {
+    const url = 'https://checkout.razorpay.com/v1/checkout.js';
+    const existing = document.querySelector('script[src="' + url + '"]');
+    const script = existing || document.createElement('script');
+    const finish = () => {
+      clearTimeout(timer);
+      script.removeEventListener('load', finish);
+      script.removeEventListener('error', finish);
+      if (!window.Razorpay) script.remove();
+      resolve(Boolean(window.Razorpay));
+    };
+    const timer = setTimeout(finish, 15000);
+    script.addEventListener('load', finish);
+    script.addEventListener('error', finish);
+    if (!existing) {
+      script.src = url;
+      script.async = true;
+      document.body.appendChild(script);
     }
-    const existingScript = document.querySelector('script[src="https://checkout.razorpay.com/v1/checkout.js"]');
-    if (existingScript) {
-      existingScript.addEventListener('load', () => resolve(true));
-      existingScript.addEventListener('error', () => resolve(false));
-      return;
-    }
-    const script = document.createElement('script');
-    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
-    script.async = true;
-    script.onload = () => resolve(true);
-    script.onerror = () => resolve(false);
-    document.body.appendChild(script);
   });
 };
 
 export const ownerSubscriptionService = {
-  getAvailablePlans: () => AVAILABLE_SUBSCRIPTION_PLANS,
+  getAvailablePlans(data) {
+    const prices = new Map();
+    for (const item of [data?.currentPlan, data?.upcomingPlan, ...(data?.availablePlans ?? [])]) {
+      if (item?.annualPrice != null) prices.set(item.id, item.annualPrice);
+    }
+    return AVAILABLE_SUBSCRIPTION_PLANS.map(plan => ({
+      ...plan, price: prices.get(plan.id) ?? plan.price,
+    }));
+  },
   calculateScheduledActivationDate,
   loadRazorpayScript,
 
-  /**
-   * Fetch current subscription, upcoming plan, and history.
-   * Attempts live backend endpoint; falls back to owner's verified profile data.
-   */
-  getSubscriptionData: async (user) => {
-    const storageKey = `goonstay_host_sub_${user?.id || 'default'}`;
-    let remoteData = null;
-    let backendSupported = false;
+  getCheckoutAmount(payload, plan) {
+    const order = payload.order ?? payload;
+    const currency = String(order.currency ?? payload.currency ?? 'INR').trim().toUpperCase();
+    if (currency !== 'INR') throw new Error('This subscription requires an INR order.');
 
-    // 1. Backend does not currently expose GET /payments/host-subscriptions/ (returns 404).
-    // Skip network call to avoid unnecessary 404 errors and fall back directly to verified profile data.
-    backendSupported = false;
-
-    if (remoteData) {
-      let saved = null;
-      try {
-        const raw = localStorage.getItem(storageKey);
-        if (raw) saved = JSON.parse(raw);
-      } catch (e) {
-        saved = null;
-      }
-
-      const rawSub = remoteData.current_subscription || remoteData.data?.current_subscription || remoteData.currentPlan;
-      const rawTier = (
-        saved?.currentPlan?.id ||
-        remoteData.subscription_tier ||
-        remoteData.tier ||
-        rawSub?.tier ||
-        rawSub?.plan_id ||
-        rawSub?.id ||
-        'gold'
-      ).toString().toLowerCase();
-
-      // Find matched plan in AVAILABLE_SUBSCRIPTION_PLANS
-      let matchedPlan = AVAILABLE_SUBSCRIPTION_PLANS.find(
-        (p) => p.id === rawTier || (rawSub?.name && rawSub.name.toLowerCase().includes(p.id))
-      );
-      if (!matchedPlan) {
-        matchedPlan = AVAILABLE_SUBSCRIPTION_PLANS.find((p) => p.id === 'gold') || AVAILABLE_SUBSCRIPTION_PLANS[1];
-      }
-
-      const registrationDate = user?.date_joined || user?.created_at || '2026-09-01T00:00:00.000Z';
-      const regDate = new Date(registrationDate);
-      const expiryDate = new Date(regDate);
-      expiryDate.setFullYear(regDate.getFullYear() + 1);
-
-      // Extract raw date fields directly from backend response
-      const rawExpiry = rawSub?.expiry_date || rawSub?.expires_at || remoteData?.expiry_date;
-      const rawNextRenewal = remoteData?.next_renewal_date || rawSub?.next_renewal_date || rawExpiry;
-      const rawActivation = rawSub?.activation_date || rawSub?.started_at || remoteData?.activation_date || remoteData?.start_date;
-      const rawPurchase = rawSub?.purchase_date || rawSub?.created_at || remoteData?.purchase_date || rawActivation;
-
-      const rawUpcoming = remoteData.upcoming_plan || remoteData.data?.upcoming_plan || remoteData.scheduled_plan || remoteData.upcomingPlan || saved?.upcomingPlan || null;
-
-      // Rule 4 & 9: When backend reports that new plan is ACTIVE, immediately update UI to show new plan as active.
-      // Do not display scheduled plan as active before backend confirms activation.
-      const isUpcomingConfirmedActive = rawUpcoming && (
-        String(rawUpcoming.status).toUpperCase() === 'ACTIVE' ||
-        (String(remoteData.status).toUpperCase() === 'ACTIVE' && (remoteData.active_plan_id === rawUpcoming.plan_id || remoteData.active_plan_id === rawUpcoming.id))
-      );
-
-      let currentStatus = (rawSub?.status || remoteData?.status || saved?.currentPlan?.status || 'ACTIVE').toUpperCase();
-      const now = new Date();
-      if (rawExpiry && new Date(rawExpiry) < now && currentStatus !== 'ACTIVE') {
-        currentStatus = 'EXPIRED';
-      }
-
-      let currentPlan = {
-        id: saved?.currentPlan?.id || rawSub?.plan_id || rawSub?.id || matchedPlan.id,
-        name: saved?.currentPlan?.name || rawSub?.name || rawSub?.plan_name || matchedPlan.name,
-        price: saved?.currentPlan?.price || rawSub?.price || rawSub?.amount || matchedPlan.price,
-        period: 'year',
-        purchase_date: saved?.currentPlan?.purchase_date || rawPurchase || registrationDate,
-        activation_date: saved?.currentPlan?.activation_date || rawActivation || registrationDate,
-        expiry_date: rawExpiry || saved?.currentPlan?.expiry_date || expiryDate.toISOString(),
-        next_renewal_date: rawNextRenewal || saved?.currentPlan?.next_renewal_date || rawExpiry || expiryDate.toISOString(),
-        status: currentStatus,
-        features: saved?.currentPlan?.features || rawSub?.features || matchedPlan.features,
-      };
-
-      let upcomingPlan = rawUpcoming ? {
-        ...rawUpcoming,
-        status: isUpcomingConfirmedActive ? 'ACTIVE' : (rawUpcoming.status || 'SCHEDULED').toUpperCase(),
-        activation_date: rawUpcoming.activation_date || rawUpcoming.scheduled_activation_date || currentPlan.expiry_date,
-        scheduled_activation_date: rawUpcoming.scheduled_activation_date || rawUpcoming.activation_date || currentPlan.expiry_date,
-      } : null;
-
-      if (isUpcomingConfirmedActive && upcomingPlan) {
-        currentPlan = {
-          ...upcomingPlan,
-          status: 'ACTIVE',
-        };
-        upcomingPlan = null;
-      }
-
-      return {
-        ...remoteData,
-        currentPlan,
-        upcomingPlan,
-        history: saved?.history || remoteData.history || [
-          {
-            id: 'txn_init_sub',
-            plan_name: matchedPlan.name,
-            amount: matchedPlan.price,
-            purchase_date: currentPlan.purchase_date,
-            activation_date: currentPlan.activation_date,
-            payment_status: 'PAID',
-            status: 'ACTIVE',
-            transaction_id: 'pay_sub_init',
-          },
-        ],
-        backendSupported: true,
-      };
+    const paise = order.amount_paise ?? order.amount_in_paise;
+    const rupees = order.amount_rupees ?? order.amount_in_rupees;
+    const unit = String(order.amount_unit ?? payload.amount_unit ?? 'paise').trim().toLowerCase();
+    const raw = paise ?? rupees ?? order.amount;
+    const inRupees = paise == null && (rupees != null || ['rupees', 'rupee', 'inr'].includes(unit));
+    if (paise == null && rupees == null && !inRupees && !['paise', 'paisa'].includes(unit)) {
+      throw new Error('The order has an unsupported amount unit.');
     }
-
-    // 2. Load stored host subscription state
-    let saved = null;
-    try {
-      const raw = localStorage.getItem(storageKey);
-      if (raw) saved = JSON.parse(raw);
-    } catch (e) {
-      saved = null;
+    const value = String(raw ?? '').trim();
+    if (!/^\d+(?:\.\d{1,2})?$/.test(value)) throw new Error('The order is missing a valid amount.');
+    const amount = inRupees ? Math.round(Number(value) * 100) : Number(value);
+    if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error('Invalid order amount.');
+    const planRefs = [payload.plan_id, order.plan_id, order.notes?.plan_id, payload.plan_name, order.plan_name];
+    for (const ref of planRefs) {
+      const words = String(ref ?? '').toLowerCase().split(/[^a-z]+/);
+      if (AVAILABLE_SUBSCRIPTION_PLANS.some(item => item.id !== plan.id && words.includes(item.id))) {
+        throw new Error('This order belongs to a different plan. Please refresh and try again.');
+      }
     }
+    // A lower Platinum quote requires explicit approval before opening checkout.
+    const reviewQuote = plan.id === 'platinum' && amount < plan.price * 100;
+    if (!reviewQuote && amount !== plan.price * 100) {
+      const format = n => n.toLocaleString('en-IN', { style: 'currency', currency: 'INR' });
+      throw new Error(plan.name + ' is listed at ' + format(plan.price) +
+        '. Order amount: ' + format(amount / 100) + '. Checkout stopped before payment.');
+    }
+    return amount;
+  },
 
-    // Compute initial active plan matching the host's account
-    const registrationDate = user?.date_joined || user?.created_at || '2026-09-01T00:00:00.000Z';
-    const regDate = new Date(registrationDate);
-    const expiryDate = new Date(regDate);
-    expiryDate.setFullYear(regDate.getFullYear() + 1);
+  getPlanState(data, id) {
+    if (!data) return 'unavailable';
+    const current = data.currentPlan;
+    if (current?.id === id && !['EXPIRED', 'CANCELLED', 'CANCELED', 'INACTIVE', 'FAILED'].includes(current.status)) {
+      return 'current';
+    }
+    if ([data.upcomingPlan, ...(data.queuedPlans || [])].some(plan => plan?.id === id &&
+        !['EXPIRED', 'CANCELLED', 'CANCELED', 'FAILED'].includes(plan.status))) return 'scheduled';
+    return 'available';
+  },
 
-    const defaultActivePlan = {
-      id: 'gold',
-      name: 'Gold Business Plan',
-      price: 25000,
-      period: 'year',
-      purchase_date: registrationDate,
-      activation_date: registrationDate,
-      expiry_date: expiryDate.toISOString(),
-      next_renewal_date: expiryDate.toISOString(),
-      status: 'ACTIVE',
-      features: AVAILABLE_SUBSCRIPTION_PLANS.find(p => p.id === 'gold')?.features || []
+  getSubscriptionData: async () => {
+    const [subscriptions, account] = await Promise.allSettled([
+      api.get('/payments/host-subscriptions/'),
+      api.get(ENDPOINTS.AUTH.PROFILE),
+    ]);
+    const unwrap = result => {
+      const body = result.value?.data;
+      return body && body.success !== false ? body.data ?? body : null;
     };
+    const remote = unwrap(subscriptions);
+    const data = unwrap(account);
+    const profile = data?.user ?? data ?? {};
+    const profileSource = profile.subscription && typeof profile.subscription === 'object'
+      ? profile.subscription : profile;
+    const source = remote ?? profileSource;
+    const rawHistory = [source.history, source.subscription_history, profile.subscription_history]
+      .find(Array.isArray) ?? [];
+    const rawQueuedList = [
+      source.scheduled_subscriptions,
+      source.queued_plans,
+      source.upcoming_plans,
+      source.scheduled_plans,
+      profileSource.scheduled_subscriptions,
+      profileSource.queued_plans,
+    ].find(Array.isArray) ?? [];
+    const queuedList = [...rawQueuedList]
+      .map((item) => {
+        if (!item || typeof item !== 'object') return item;
+        const match = rawHistory.find(
+          (h) => h && item.id != null && String(h.subscription_id ?? h.id) === String(item.id)
+        );
+        return match
+          ? {
+              ...match,
+              ...item,
+              payment_status: item.payment_status ?? match.payment_status,
+              purchase_date: item.purchase_date ?? match.purchase_date ?? match.created_at,
+              transaction_id: item.transaction_id ?? item.razorpay_payment_id ?? match.transaction_id ?? match.razorpay_payment_id ?? match.reference_id,
+              amount: item.amount ?? match.amount,
+            }
+          : item;
+      })
+      .sort((a, b) => Number(a?.queue_position ?? 9999) - Number(b?.queue_position ?? 9999));
+    const findCurrent = obj => {
+      for (const key of ['current_subscription', 'current_plan', 'currentPlan', 'active_plan', 'active_subscription']) {
+        if (Object.hasOwn(obj, key)) return obj[key];
+      }
+      if (obj.subscription_tier || obj.plan_id || obj.tier || obj.plan_name || obj.plan) return obj;
+      return undefined;
+    };
+    let current = findCurrent(source);
+    if (current === undefined) current = findCurrent(profileSource);
+    if (current === undefined) current = findCurrent(profile);
+    if (current === undefined && (typeof profile.subscription === 'string' || profile.subscription === null)) {
+      current = profile.subscription;
+    }
+    if (current === undefined && profileSource !== profile && profileSource.name) current = profileSource;
+    if (current === undefined) {
+      throw new Error('Could not confirm your current subscription.');
+    }
+    const rawScheduledCount = Number(source.scheduled_count ?? profileSource.scheduled_count ?? queuedList.length ?? 0);
+    const hasScheduledSubscription = Boolean(
+      source.has_scheduled_subscription ||
+      profileSource.has_scheduled_subscription ||
+      rawScheduledCount >= 1 ||
+      queuedList.length >= 1
+    );
+    const upcoming =
+      source.upcoming_plan ??
+      source.upcomingPlan ??
+      source.scheduled_plan ??
+      queuedList[0] ??
+      profileSource.upcoming_plan ??
+      profileSource.scheduled_plan ??
+      null;
+    const history =
+      source.history ??
+      source.subscription_history ??
+      profile.subscription_history ??
+      queuedList;
 
-    if (!saved) {
+    const availablePlans = [source.available_plans, source.plans, profileSource.available_plans]
+      .find(Array.isArray)?.map(item => normalizePlan(item)).filter(Boolean) ?? [];
+    const currentPlan = normalizePlan(current, { ...profile, ...profileSource, ...source }, current === profile);
+    if (currentPlan?.status === 'SCHEDULED') {
       return {
+        availablePlans,
         currentPlan: null,
-        upcomingPlan: null,
-        history: [],
-        backendSupported,
+        upcomingPlan: currentPlan,
+        queuedPlans: [upcoming, ...queuedList].map(p => normalizePlan(p, {}, false, true)).filter(Boolean),
+        scheduledCount: rawScheduledCount,
+        hasScheduledSubscription: true,
+        history: Array.isArray(history) ? history : [],
       };
     }
-
-    // Check expiration and status accurately (ACTIVE, EXPIRED)
-    let currentStatus = (saved?.currentPlan?.status || 'ACTIVE').toUpperCase();
-    const now = new Date();
-    if (saved?.currentPlan?.expiry_date && new Date(saved.currentPlan.expiry_date) < now && currentStatus !== 'ACTIVE') {
-      currentStatus = 'EXPIRED';
-    }
-    if (saved?.currentPlan) {
-      saved.currentPlan.status = currentStatus;
-      if (!saved.currentPlan.next_renewal_date) {
-        saved.currentPlan.next_renewal_date = saved.currentPlan.expiry_date;
-      }
-    }
-
-    // Upcoming plan strictly remains SCHEDULED unless backend confirms ACTIVE
-    if (saved?.upcomingPlan) {
-      if (String(saved.upcomingPlan.status).toUpperCase() !== 'ACTIVE') {
-        saved.upcomingPlan.status = 'SCHEDULED';
-      }
-    }
-
-    // Normalize existing cached plan to annual pricing if from prior session
-    if (saved?.currentPlan) {
-      const matched = AVAILABLE_SUBSCRIPTION_PLANS.find(p => p.id === saved.currentPlan.id || p.name === saved.currentPlan.name);
-      if (matched) {
-        saved.currentPlan.price = matched.price;
-        saved.currentPlan.period = 'year';
-        saved.currentPlan.features = matched.features;
-      }
-    }
-    if (saved?.upcomingPlan) {
-      const matchedUp = AVAILABLE_SUBSCRIPTION_PLANS.find(p => p.id === saved.upcomingPlan.plan_id || p.name === saved.upcomingPlan.name);
-      if (matchedUp) {
-        saved.upcomingPlan.amount = matchedUp.price;
-        saved.upcomingPlan.price = matchedUp.price;
-        saved.upcomingPlan.period = 'year';
-        saved.upcomingPlan.features = matchedUp.features;
-      }
-    }
-
-    return { ...saved, backendSupported: false };
+    return {
+      availablePlans,
+      currentPlan,
+      upcomingPlan: normalizePlan(upcoming, {}, false, true),
+      queuedPlans: queuedList.map((p) => normalizePlan(p, {}, false, true)).filter(Boolean),
+      scheduledCount: rawScheduledCount,
+      hasScheduledSubscription,
+      history: Array.isArray(history) ? history : [],
+    };
   },
 
   /**
@@ -339,68 +291,53 @@ export const ownerSubscriptionService = {
     return api.post(ENDPOINTS.PAYMENTS.VERIFY_HOST_SUBSCRIPTION, payload);
   },
 
-  /**
-   * Record purchased plan as SCHEDULED per the business rules
-   */
-  recordPurchasedPlan: (user, plan, orderRes, verifyRes, currentPlan) => {
-    const storageKey = `goonstay_host_sub_${user?.id || 'default'}`;
-    let saved = null;
-    try {
-      const raw = localStorage.getItem(storageKey);
-      if (raw) saved = JSON.parse(raw);
-    } catch (e) {
-      saved = null;
-    }
-
-    const scheduledDate = calculateScheduledActivationDate(currentPlan || saved?.currentPlan);
-    const nowIso = new Date().toISOString();
-    const txnId = verifyRes?.data?.transaction_id || verifyRes?.transaction_id || orderRes?.razorpay_payment_id || `txn_${Date.now()}`;
-
-    const newExpiry = new Date(scheduledDate);
-    newExpiry.setFullYear(newExpiry.getFullYear() + 1);
-
-    const upcomingRecord = {
-      id: `sub_${Date.now()}`,
-      plan_id: plan.id,
-      name: plan.name,
-      plan_name: plan.name,
-      amount: plan.price,
-      price: plan.price,
-      purchase_date: nowIso,
-      activation_date: scheduledDate.toISOString(),
-      scheduled_activation_date: scheduledDate.toISOString(),
-      expiry_date: newExpiry.toISOString(),
-      next_renewal_date: newExpiry.toISOString(),
-      payment_status: 'PAID',
-      status: 'SCHEDULED', // Strict: always SCHEDULED initially until backend confirms activation
-      transaction_id: txnId,
-      order_id: orderRes?.order_id || verifyRes?.data?.order_id,
-      features: plan.features
-    };
-
-    const historyItem = {
-      id: upcomingRecord.id,
-      plan_name: plan.name,
-      amount: plan.price,
-      purchase_date: nowIso,
-      activation_date: scheduledDate.toISOString(),
-      payment_status: 'PAID',
-      status: 'SCHEDULED',
-      transaction_id: txnId
-    };
-
-    const updated = {
-      currentPlan: saved?.currentPlan || currentPlan,
-      upcomingPlan: upcomingRecord,
-      history: [historyItem, ...(saved?.history || [])]
-    };
-
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(updated));
-    } catch (e) {}
-
-    return updated;
-  }
 };
+
+function normalizePlan(raw, parent = {}, isProfile = false, scheduled = false) {
+  if (!raw) return null;
+  if (typeof raw === 'string') raw = { plan_id: raw };
+  const plan = typeof raw.plan === 'object' ? raw.plan : null;
+  const name = raw.plan_name || plan?.name || (!isProfile && raw.name);
+  const keys = [raw.plan_id, plan?.id, raw.subscription_tier, raw.tier, plan?.slug,
+    typeof raw.plan === 'string' && raw.plan, name, !isProfile && raw.id, parent.subscription_tier]
+    .filter(Boolean).map(value => String(value).toLowerCase().trim());
+  const catalog = keys.map(key => AVAILABLE_SUBSCRIPTION_PLANS.find(item =>
+    key.split(/[^a-z]+/).includes(item.id))).find(Boolean);
+  const id = catalog?.id || keys[0];
+  const rate = Number(raw.annual_price ?? raw.price ?? raw.plan_price ?? plan?.price);
+  const annualPrice = Number.isFinite(rate) && rate > 0 ? rate : undefined;
+  if (!id || ['none', 'null'].includes(id)) return null;
+  const expiry = raw.expiry_date || raw.expiration_date || raw.end_date || raw.expires_at ||
+    raw.valid_until || raw.next_renewal_date || parent.subscription_expiry_date ||
+    parent.subscription_end_date || parent.subscription_expires_at || parent.expiry_date ||
+    parent.end_date || raw.formatted_expiration_date;
+  const start = raw.activation_date || raw.activated_at || raw.started_at || raw.start_date ||
+    raw.scheduled_activation_date || parent.subscription_start_date || parent.activation_date;
+  const active = raw.subscription_is_active ?? parent.subscription_is_active ??
+    parent.is_subscription_active ?? (isProfile ? undefined : raw.is_active);
+  let status = String(raw.subscription_status || (!isProfile && raw.status) ||
+    parent.subscription_status || 'CURRENT').trim().toUpperCase();
+  if (status === 'UNKNOWN') status = 'CURRENT';
+  if (raw.is_expired || Date.parse(expiry) <= Date.now()) status = 'EXPIRED';
+  else if (['CURRENT', 'ACTIVE'].includes(status)) {
+    if (scheduled || raw.is_scheduled || Date.parse(start) > Date.now()) status = 'SCHEDULED';
+    else if (active === false) status = 'INACTIVE';
+    else if (active === true || Date.parse(expiry) > Date.now()) status = 'ACTIVE';
+  }
+  return {
+    id, plan_id: id,
+    name: catalog?.name || name || id,
+    amount: raw.amount ?? raw.amount_paid,
+    price: raw.price ?? plan?.price ?? raw.amount ?? catalog?.price,
+    annualPrice,
+    status,
+    activation_date: start,
+    scheduled_activation_date: raw.scheduled_activation_date,
+    purchase_date: raw.purchase_date || raw.purchased_at || raw.purchased_on ||
+      parent.subscription_purchase_date || (!isProfile ? raw.created_at : undefined),
+    expiry_date: expiry,
+    features: Array.isArray(raw.features) ? raw.features : catalog?.features ?? [],
+  };
+}
 
 export default ownerSubscriptionService;

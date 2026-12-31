@@ -305,11 +305,10 @@ const NotificationBell = () => {
     try {
       const token = await requestFcmToken();
       if (token) {
-        setFcmToken(token);
         setPushPermission('granted');
         triggerNativePushNotification(
-          "🔥 Firebase Push Notifications Activated!",
-          "Firebase Cloud Messaging is live for instant stay alerts, hotel approvals, and booking updates."
+          'Browser notifications enabled',
+          'You can receive alerts while GoOnStay is open.'
         );
       } else {
         const perm = await window.Notification.requestPermission();

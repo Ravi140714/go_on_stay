@@ -1,21 +1,10 @@
-/**
- * GoOnStay Hotel Owner Task Management Service
- * 
- * Handles Task lifecycle for Hotel Owner Panel:
- * - Stage 1: PENDING (Creation, Editing, Starting)
- * - Stage 2: IN_PROGRESS (Execution, Manager Review)
- * - Stage 3: COMPLETED (Manager Verification & Completion)
- * 
- * Communicates with backend /api/tasks/ via apiClient.
- * When backend endpoint is pending implementation by the backend team,
- * gracefully maintains the session state and reports backend status transparently.
- */
-
-import apiClient, { normalizeError } from '../apiClient';
+import apiClient from '../apiClient';
 import { ENDPOINTS } from '../../config/apiEndpoints';
 
-// Storage key for active session tasks fallback
-const SESSION_TASKS_KEY = 'goonstay_owner_session_tasks';
+function taskDataFrom(response) {
+  if (response.data?.success === false) throw new Error(response.data.message || 'Task request failed.');
+  return response.data?.data ?? response.data;
+}
 
 export const TASK_CATEGORIES = [
   { id: 'CLEANING', label: 'Cleaning', icon: 'Sparkles', color: 'sky' },
@@ -38,109 +27,23 @@ export const TASK_STATUSES = [
   { id: 'COMPLETED', label: 'Completed', color: 'emerald' },
 ];
 
-// Helper to safely load session tasks
-const getSessionTasks = () => {
-  try {
-    const raw = sessionStorage.getItem(SESSION_TASKS_KEY);
-    return raw ? JSON.parse(raw) : [];
-  } catch (e) {
-    return [];
-  }
-};
-
-// Helper to safely save session tasks
-const saveSessionTasks = (tasks) => {
-  try {
-    sessionStorage.setItem(SESSION_TASKS_KEY, JSON.stringify(tasks));
-  } catch (e) {
-    // SessionStorage quota exceeded or disabled
-  }
-};
-
 class OwnerTaskService {
-  constructor() {
-    this.backendAvailable = null; // null: unknown, true: 200, false: 404/not implemented
-    this.backendNotice = null;
-  }
-
-  /**
-   * Fetch all tasks with optional filters
-   */
   async getTasks(filters = {}) {
-    try {
-      const response = await apiClient.get(ENDPOINTS.TASKS.LIST, { params: filters });
-      this.backendAvailable = true;
-      this.backendNotice = null;
-      const data = response.data?.results || response.data || [];
-      return {
-        tasks: Array.isArray(data) ? data : [],
-        isBackendConnected: true,
-        backendNotice: null,
-      };
-    } catch (error) {
-      // Backend /api/tasks/ endpoint does not exist yet (404 / 501 / network)
-      this.backendAvailable = false;
-      this.backendNotice = 'Backend /api/tasks/ endpoint is not yet implemented on the server. Running in interactive session mode.';
-
-      let tasks = getSessionTasks();
-
-      // Apply client-side filters for session tasks
-      if (filters.hotelId && filters.hotelId !== 'ALL') {
-        tasks = tasks.filter((t) => String(t.hotel_id) === String(filters.hotelId));
-      }
-      if (filters.status && filters.status !== 'ALL') {
-        tasks = tasks.filter((t) => t.status === filters.status);
-      }
-      if (filters.priority && filters.priority !== 'ALL') {
-        tasks = tasks.filter((t) => t.priority === filters.priority);
-      }
-      if (filters.category && filters.category !== 'ALL') {
-        tasks = tasks.filter((t) => t.category === filters.category);
-      }
-      if (filters.search && filters.search.trim()) {
-        const q = filters.search.toLowerCase().trim();
-        tasks = tasks.filter(
-          (t) =>
-            t.title?.toLowerCase().includes(q) ||
-            t.description?.toLowerCase().includes(q) ||
-            t.room_number?.toLowerCase().includes(q) ||
-            t.additional_notes?.toLowerCase().includes(q)
-        );
-      }
-
-      // Sort
-      if (filters.sortBy === 'DUE_SOONEST') {
-        tasks.sort((a, b) => new Date(a.due_date || '9999-12-31') - new Date(b.due_date || '9999-12-31'));
-      } else if (filters.sortBy === 'DUE_LATEST') {
-        tasks.sort((a, b) => new Date(b.due_date || '1970-01-01') - new Date(a.due_date || '1970-01-01'));
-      } else if (filters.sortBy === 'OLDEST') {
-        tasks.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
-      } else {
-        // Default NEWEST first
-        tasks.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-      }
-
-      return {
-        tasks,
-        isBackendConnected: false,
-        backendNotice: this.backendNotice,
-      };
-    }
+    const response = await apiClient.get(ENDPOINTS.TASKS.LIST, { params: filters });
+    const result = taskDataFrom(response);
+    const data = result?.results || result;
+    if (!Array.isArray(data)) throw new Error('Invalid task list');
+    return {
+      tasks: data,
+    };
   }
 
   /**
    * Get single task by ID
    */
   async getTaskById(id) {
-    try {
-      const response = await apiClient.get(ENDPOINTS.TASKS.DETAIL(id));
-      return response.data;
-    } catch (error) {
-      const tasks = getSessionTasks();
-      const found = tasks.find((t) => String(t.id) === String(id));
-      if (!found) throw new Error('Task not found.');
-      return found;
-    }
+    const response = await apiClient.get(ENDPOINTS.TASKS.DETAIL(id));
+    return taskDataFrom(response);
   }
 
   /**
@@ -162,50 +65,16 @@ class OwnerTaskService {
       created_by_id: currentManager?.id || null,
     };
 
-    try {
-      const response = await apiClient.post(ENDPOINTS.TASKS.LIST, payload);
-      return response.data;
-    } catch (error) {
-      // Session fallback
-      const newTask = {
-        ...payload,
-        id: `task_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-        started_at: null,
-        completed_at: null,
-        verification_note: null,
-      };
-
-      const existing = getSessionTasks();
-      const updated = [newTask, ...existing];
-      saveSessionTasks(updated);
-      return newTask;
-    }
+    const response = await apiClient.post(ENDPOINTS.TASKS.LIST, payload);
+    return taskDataFrom(response);
   }
 
   /**
    * Update task details (Manager action)
    */
   async updateTask(id, updateData) {
-    try {
-      const response = await apiClient.patch(ENDPOINTS.TASKS.DETAIL(id), updateData);
-      return response.data;
-    } catch (error) {
-      const existing = getSessionTasks();
-      const index = existing.findIndex((t) => String(t.id) === String(id));
-      if (index === -1) throw new Error('Task not found for update.');
-
-      const updatedTask = {
-        ...existing[index],
-        ...updateData,
-        updated_at: new Date().toISOString(),
-      };
-
-      existing[index] = updatedTask;
-      saveSessionTasks(existing);
-      return updatedTask;
-    }
+    const response = await apiClient.patch(ENDPOINTS.TASKS.DETAIL(id), updateData);
+    return taskDataFrom(response);
   }
 
   /**
@@ -217,12 +86,7 @@ class OwnerTaskService {
       started_at: new Date().toISOString(),
     };
 
-    try {
-      const response = await apiClient.patch(ENDPOINTS.TASKS.DETAIL(id), updateData);
-      return response.data;
-    } catch (error) {
-      return this.updateTask(id, updateData);
-    }
+    return this.updateTask(id, updateData);
   }
 
   /**
@@ -237,27 +101,15 @@ class OwnerTaskService {
       verified_by: verifiedBy?.first_name ? `${verifiedBy.first_name} ${verifiedBy.last_name || ''}`.trim() : (verifiedBy?.username || 'Hotel Manager'),
     };
 
-    try {
-      const response = await apiClient.patch(ENDPOINTS.TASKS.DETAIL(id), updateData);
-      return response.data;
-    } catch (error) {
-      return this.updateTask(id, updateData);
-    }
+    return this.updateTask(id, updateData);
   }
 
   /**
    * Delete Task (Manager action)
    */
   async deleteTask(id) {
-    try {
-      await apiClient.delete(ENDPOINTS.TASKS.DETAIL(id));
-      return true;
-    } catch (error) {
-      const existing = getSessionTasks();
-      const filtered = existing.filter((t) => String(t.id) !== String(id));
-      saveSessionTasks(filtered);
-      return true;
-    }
+    taskDataFrom(await apiClient.delete(ENDPOINTS.TASKS.DETAIL(id)));
+    return true;
   }
 
   /**

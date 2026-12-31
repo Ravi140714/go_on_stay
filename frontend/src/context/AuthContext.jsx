@@ -342,6 +342,19 @@ export const AuthProvider = ({ children }) => {
     showToast('Logged out successfully.', 'info');
   };
 
+  const saveNotificationPreferences = async (preferences, changedKey) => {
+    const saved = await profileService.updateNotificationPreferences(preferences, changedKey);
+    const merged = { ...preferences, ...saved };
+    setUser(previous => previous && previous.id === user.id
+      ? { ...previous, notification_preferences: merged }
+      : previous);
+    const stored = JSON.parse(localStorage.getItem('user') || 'null');
+    if (stored && stored.id === user.id) {
+      localStorage.setItem('user', JSON.stringify({ ...stored, notification_preferences: merged }));
+    }
+    return merged;
+  };
+
   const updateProfile = async (data) => {
     try {
       const storedUser = user || JSON.parse(localStorage.getItem('user') || '{}');
@@ -390,6 +403,7 @@ export const AuthProvider = ({ children }) => {
         becomeHost,
         logout,
         updateProfile,
+        saveNotificationPreferences,
         isCustomer,
         isHotelOwner,
         isHotelStaff,

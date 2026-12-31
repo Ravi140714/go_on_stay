@@ -25,7 +25,6 @@ const OwnerTaskManagement = ({ hotels = [], createTrigger = 0 }) => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [backendNotice, setBackendNotice] = useState(null);
-  const [isBackendConnected, setIsBackendConnected] = useState(false);
 
   // Filters & Search
   const [statusFilter, setStatusFilter] = useState('ALL'); // ALL, PENDING, IN_PROGRESS, COMPLETED
@@ -90,10 +89,9 @@ const OwnerTaskManagement = ({ hotels = [], createTrigger = 0 }) => {
     try {
       const res = await ownerTaskService.getTasks();
       setTasks(res.tasks || []);
-      setIsBackendConnected(res.isBackendConnected);
-      setBackendNotice(res.backendNotice);
+      setBackendNotice(null);
     } catch (err) {
-      console.error('Failed to load tasks:', err);
+      setBackendNotice('Task list unavailable. Refresh to try again.');
       showToast?.('Failed to load tasks', 'error');
     } finally {
       setLoading(false);
@@ -382,18 +380,7 @@ const OwnerTaskManagement = ({ hotels = [], createTrigger = 0 }) => {
 
   return (
     <div className="space-y-6 font-sans">
-      {/* Backend Integration Transparency Notice (Requirement 7) */}
-      {!isBackendConnected && (
-        <div className="bg-[#F4EFFA]/70 border border-[#E4D7F5]/80 px-4 py-3 rounded-2xl flex items-start gap-3 text-xs text-[#764EA0] shadow-2xs">
-          <HelpCircle className="w-4 h-4 text-[#8B63B5] shrink-0 mt-0.5" />
-          <div className="space-y-0.5">
-            <span className="font-black text-[#764EA0]">Architecture Status: Backend Integration Ready</span>
-            <p className="text-[11px] text-[#764EA0] font-medium leading-relaxed">
-              The frontend is wired to <code className="bg-white/80 px-1 py-0.5 rounded border border-[#E4D7F5] font-mono text-[10px]">/api/tasks/</code>. Since the backend tasks model is pending release from the backend developer, active session storage is enabled so you can create, update, start, verify, and test the full 3-stage workflow right now without disruption.
-            </p>
-          </div>
-        </div>
-      )}
+      {backendNotice && <p role="alert" className="text-sm text-red-700">{backendNotice}</p>}
 
       {/* 2. Professional Task Summary Statistics Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">

@@ -181,7 +181,9 @@ const MyBookings = () => {
   const [selectedBookingForDetails, setSelectedBookingForDetails] = useState(null);
 
   // Cancellation Modal state
+  const quoteRequest = useRef(0);
   const [cancelModalBooking, setCancelModalBooking] = useState(null);
+  const [cancelQuoteError, setCancelQuoteError] = useState('');
   const [cancelQuote, setCancelQuote] = useState(null);
   const [cancelReason, setCancelReason] = useState('');
   const [cancelLoadingQuote, setCancelLoadingQuote] = useState(false);
@@ -256,62 +258,7 @@ const MyBookings = () => {
       const rawList = isPaginated ? data.results : (Array.isArray(data) ? data : []);
       setTotalBookingsCount(data?.count ?? rawList.length);
 
-      // Merge with pending cancellations from localStorage to guarantee immediate real-time consistency
-      let pendingMap = {};
-      try {
-        pendingMap = JSON.parse(localStorage.getItem('pending_cancellations') || '{}');
-      } catch (e) {
-        pendingMap = {};
-      }
-
-      const mergedList = rawList
-        .filter(Boolean)
-        .map((b) => {
-          const p =
-            pendingMap[String(b.id)] ||
-            pendingMap[String(b.booking_id)] ||
-            pendingMap[String(b.booking_id || '').replace(/^#/, '')];
-          if (p) {
-            const bStatus = (b.booking_status || '').toUpperCase();
-            const pStatus = (b.payment_status || '').toUpperCase();
-            const isFullyRefunded = bStatus === 'REFUNDED' || pStatus === 'REFUNDED' || p.status === 'REFUNDED' || p.refund_status === 'REFUNDED';
-
-            if (isFullyRefunded) {
-              return {
-                ...b,
-                booking_status: 'REFUNDED',
-                payment_status: 'REFUNDED',
-                refund_status: 'REFUNDED',
-                cancellation_status: 'REFUNDED',
-                refund_arn: p.refund_arn || b.refund_arn || b.razorpay_refund_id,
-                refundable_amount: p.refundable_amount || b.refundable_amount || b.refund_amount,
-                cancellation_charge: p.cancellation_charge || b.cancellation_charge,
-                refunded_at: p.refunded_at || b.refunded_at || b.updated_at
-              };
-            }
-            return {
-              ...b,
-              booking_status: p.booking_status || b.booking_status,
-              cancellation_status: p.cancellation_status || b.cancellation_status || 'CANCEL_REQUESTED',
-              payment_status: p.payment_status || b.payment_status,
-              owner_approval_status: p.owner_approval_status || b.owner_approval_status || 'PENDING',
-              refundable_amount: p.refundable_amount || b.refundable_amount,
-              cancellation_charge: p.cancellation_charge || b.cancellation_charge,
-              cancellation_fee_percentage: p.cancellation_fee_percentage || b.cancellation_fee_percentage,
-              cancellation_reason: p.cancellation_reason || b.cancellation_reason,
-              rejection_reason: p.rejection_reason || b.rejection_reason,
-              cancellation_breakdown: {
-                ...(b.cancellation_breakdown || {}),
-                owner_approval: { 
-                  status: p.owner_approval_status || b.cancellation_breakdown?.owner_approval?.status || 'PENDING',
-                  reason: p.rejection_reason || b.cancellation_breakdown?.owner_approval?.reason || ''
-                }
-              }
-            };
-          }
-          return b;
-        });
-
+      const mergedList = rawList.filter(Boolean);
       setBookings(mergedList);
 
       // Asynchronously synchronize live gateway refund status from backend for active refund candidates
@@ -326,10 +273,11 @@ const MyBookings = () => {
           for (const cand of candidates.slice(0, 5)) {
             const cleanId = String(cand.booking_id || cand.id).replace(/^#/, '');
             try {
-              const liveStatus = await adminRefundService.getRefundStatus(cleanId);
-              if (liveStatus && (liveStatus.status === 'PROCESSED' || liveStatus.status === 'REFUNDED')) {
+              const response = await adminRefundService.lookupRefund(encodeURIComponent(cleanId));
+              const liveStatus = response?.refund || response?.data || response;
+              if (response?.success !== false && ['PROCESSED', 'REFUNDED'].includes(String(liveStatus?.refund_status || liveStatus?.status).toUpperCase())) {
                 setBookings(prev => prev.map(item => {
-                  if (String(item.id) === String(cand.id) || String(item.booking_id) === String(cand.booking_id)) {
+                  if (cand.id != null ? item.id === cand.id : item.booking_id === cand.booking_id) {
                     return {
                       ...item,
                       booking_status: 'REFUNDED',
@@ -366,7 +314,9 @@ const MyBookings = () => {
   };
 
   const handleOpenCancelModal = async (booking) => {
+    const request = ++quoteRequest.current;
     setCancelModalBooking(booking);
+    setCancelQuoteError('');
     setCancelReason('');
     setCancelQuote(null);
     setCancelLoadingQuote(true);
@@ -377,122 +327,46 @@ const MyBookings = () => {
       try {
         data = await bookingService.getCancelPreview(bId);
       } catch (e1) {
-        if (booking.id && String(booking.id) !== String(bId)) {
+        if (e1.response?.status === 404 && booking.id && String(booking.id) !== String(bId)) {
           data = await bookingService.getCancelPreview(booking.id);
         } else {
           throw e1;
         }
       }
-      setCancelQuote(data);
+      if (request !== quoteRequest.current) return;
+      if (!data || data.success === false) throw new Error(data?.message || 'Cancellation quote unavailable.');
+      setCancelQuote(data.data ?? data);
     } catch (err) {
-      console.warn('Backend quote preview error:', err);
+      if (request !== quoteRequest.current) return;
       setCancelQuote(null);
-      setCancelQuoteError(
-        err?.response?.data?.detail ||
-          err?.response?.data?.error ||
-          err?.message ||
-          'Unable to fetch cancellation quote from server. Please try again.'
-      );
+      setCancelQuoteError(err.response?.data?.message || err.message || 'Unable to load the cancellation quote.');
     } finally {
-      setCancelLoadingQuote(false);
+      if (request === quoteRequest.current) setCancelLoadingQuote(false);
     }
   };
 
   const handleConfirmCancellation = async () => {
-    if (!cancelModalBooking) return;
-
+    if (!cancelModalBooking || !cancelQuote || cancelling || cancelLoadingQuote) return;
     setCancelling(true);
-    const targetBooking = cancelModalBooking;
-    const rawBId = targetBooking.booking_id || targetBooking.id;
-    const cleanBId = String(rawBId).replace(/^#/, '');
-    const numId = targetBooking.id;
-
-    const grossAmt = parseFloat(targetBooking.total_amount || 0);
-    const refundAmount = cancelQuote?.refundable_amount != null 
-      ? parseFloat(cancelQuote.refundable_amount).toFixed(2)
-      : grossAmt.toFixed(2);
-    const cancellationCharge = cancelQuote?.cancellation_charge != null
-      ? parseFloat(cancelQuote.cancellation_charge).toFixed(2)
-      : '0.00';
-    const cancellationFeePct = cancelQuote?.cancellation_fee_percentage || 0;
-    const finalReason = cancelReason.trim() || 'Guest requested cancellation';
-
-    // 1. Instantly update pending_cancellations in localStorage so it stays persistent
     try {
-      const pendingMap = JSON.parse(localStorage.getItem('pending_cancellations') || '{}');
-      const entry = {
-        booking_status: 'CANCEL_REQUESTED',
-        cancellation_status: 'CANCEL_REQUESTED',
-        payment_status: targetBooking.payment_status,
-        owner_approval_status: 'PENDING',
-        refundable_amount: refundAmount,
-        cancellation_charge: cancellationCharge,
-        cancellation_fee_percentage: cancellationFeePct,
-        cancellation_reason: finalReason,
-        requested_at: new Date().toISOString()
-      };
-      if (numId) pendingMap[String(numId)] = entry;
-      if (rawBId) pendingMap[String(rawBId)] = entry;
-      if (cleanBId) pendingMap[cleanBId] = entry;
-      localStorage.setItem('pending_cancellations', JSON.stringify(pendingMap));
-    } catch (e) {
-      console.warn('LocalStorage save notice:', e);
-    }
-
-    // 2. Instantly update local state so the badge and buttons update immediately
-    setBookings((prev) =>
-      prev.map((b) => {
-        const isMatch =
-          (numId && b.id === numId) ||
-          (rawBId && b.booking_id === rawBId) ||
-          (cleanBId && String(b.booking_id || '').replace(/^#/, '') === cleanBId);
-        if (isMatch) {
-          return {
-            ...b,
-            booking_status: 'CANCELLED',
-            cancellation_status: 'CANCELLED',
-            payment_status: 'REFUND_PENDING',
-            refundable_amount: refundAmount,
-            cancellation_charge: cancellationCharge,
-            cancellation_fee_percentage: cancellationFeePct,
-            cancellation_reason: finalReason,
-          };
-        }
-        return b;
-      })
-    );
-
-    try {
-      const payload = {
-        reason: finalReason
-      };
-
-      // 3. Try cancellation API: try primary numeric ID first, then booking_id, then stripped ID
-      const idsToTry = [numId, cleanBId, rawBId].filter(Boolean);
-      let success = false;
-      let lastErr = null;
-
-      for (const tryId of idsToTry) {
-        try {
-          await bookingService.cancelBooking(tryId, payload);
-          success = true;
-          break;
-        } catch (callErr) {
-          lastErr = callErr;
-        }
+      const { id, booking_id } = cancelModalBooking;
+      if (!id && !booking_id) throw new Error('Booking ID unavailable.');
+      const payload = { reason: cancelReason.trim() || 'Guest requested cancellation' };
+      const primary = id ?? booking_id;
+      let result;
+      try {
+        result = await bookingService.cancelBooking(primary, payload);
+      } catch (error) {
+        // Only retry an alternate identifier when the original lookup was not found.
+        if (error.response?.status !== 404 || !booking_id || String(booking_id).replace(/^#/, '') === String(primary)) throw error;
+        result = await bookingService.cancelBooking(booking_id, payload);
       }
-
-      if (!success && lastErr) {
-        console.warn('Cancellation backend call note:', lastErr);
-      }
-
-      showToast(`🎉 Booking cancelled successfully! Room reservation released. Refund due: ₹${refundAmount} forwarded directly to Super Admin for disbursal.`, 'success');
-      
+      if (result?.success === false) throw new Error(result.message || 'Cancellation failed.');
+      showToast(result?.message || 'Cancellation request submitted.', 'success');
       setCancelModalBooking(null);
-      await fetchMyBookings(true);
+      await fetchMyBookings(currentPage, searchBookingId, activeTab, true);
     } catch (err) {
-      const errMsg = err.response?.data?.error || err.response?.data?.detail || err.message || 'Failed to submit cancellation request.';
-      showToast(errMsg, 'error');
+      showToast(err.response?.data?.message || err.response?.data?.detail || err.message || 'Cancellation failed.', 'error');
     } finally {
       setCancelling(false);
     }
@@ -517,7 +391,7 @@ const MyBookings = () => {
       });
       showToast('Thank you! Your rating has been recorded and hotel average updated.');
       setRatingBooking(null);
-      fetchMyBookings(true);
+      fetchMyBookings(currentPage, searchBookingId, activeTab, true);
     } catch (err) {
       const data = err.response?.data;
       let errorMsg = 'Failed to submit rating.';
@@ -1263,6 +1137,7 @@ const MyBookings = () => {
               </div>
             ) : null}
 
+            {cancelQuoteError && <p role="alert" className="text-sm text-red-700">{cancelQuoteError}</p>}
             {/* Modal Actions */}
             <div className="flex items-center justify-between pt-3 border-t border-slate-100 text-xs">
               <button
@@ -1275,7 +1150,7 @@ const MyBookings = () => {
               <button
                 type="button"
                 onClick={handleConfirmCancellation}
-                disabled={cancelling || cancelLoadingQuote}
+                disabled={cancelling || cancelLoadingQuote || !cancelQuote}
                 className="btn-danger px-6 py-2.5 rounded-full flex items-center gap-2 cursor-pointer"
               >
                 {cancelling ? (

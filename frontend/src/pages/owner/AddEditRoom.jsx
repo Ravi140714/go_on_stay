@@ -212,10 +212,6 @@ const AddEditRoom = () => {
         }
       }
 
-      if ((hotelFiles.length > 0 || roomFiles.length > 0) && isEditMode) {
-        await fetchExistingData();
-      }
-
       navigate(`/owner/hotels/${hotelId}/rooms`);
     } catch (err) {
       console.error('Room save error:', err);
