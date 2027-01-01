@@ -8,6 +8,14 @@ import apiClient from '../apiClient';
 import { ENDPOINTS } from '../../config/apiEndpoints';
 
 export const ownerDashboardService = {
+  getAggregatedOwnerDashboard: async (params = {}, config = {}) => {
+    const response = await apiClient.get(ENDPOINTS.HOTELS.OWNER_DASHBOARD, {
+      ...config,
+      params: { ...(config.params || {}), ...params },
+    });
+    return response.data;
+  },
+
   getOwnerHotels: async (params = {}, config = {}) => {
     const response = await apiClient.get(ENDPOINTS.HOTELS.OWNER_HOTELS, {
       ...config,

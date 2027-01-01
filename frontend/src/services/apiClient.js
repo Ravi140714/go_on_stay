@@ -21,17 +21,18 @@ const apiClient = axios.create(API_CONFIG);
 // Request interceptor: Attach Authorization header if token exists & handle multipart
 apiClient.interceptors.request.use(
   (config) => {
-    const token =
+    const rawToken =
       localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN) ||
       localStorage.getItem('accessToken') ||
       localStorage.getItem('token');
+    const token = typeof rawToken === 'string' ? rawToken.trim() : '';
+    const isValidToken = token && token !== 'null' && token !== 'undefined';
 
-    if (token) {
+    if (isValidToken) {
       if (typeof config.headers?.set === 'function') {
         config.headers.set('Authorization', `Bearer ${token}`);
       } else if (config.headers) {
         config.headers.Authorization = `Bearer ${token}`;
-        config.headers.authorization = `Bearer ${token}`;
       }
     }
 

@@ -20,7 +20,7 @@ export const ownerBookingService = {
    * Fetch all authorized reservation records for the authenticated Hotel Owner
    * across every server-side page so exports never truncate to a single page.
    */
-  getAllOwnerBookings: async (params = {}) => {
+  getAllOwnerBookings: async (params = {}, { signal } = {}) => {
     const allResults = [];
     let page = 1;
     let totalCount = 0;
@@ -28,6 +28,7 @@ export const ownerBookingService = {
 
     while (page <= MAX_PAGES) {
       const response = await apiClient.get(ENDPOINTS.BOOKINGS.MY_BOOKINGS, {
+        signal,
         skipDedupe: true,
         params: { ...params, page, page_size: 100 },
       });

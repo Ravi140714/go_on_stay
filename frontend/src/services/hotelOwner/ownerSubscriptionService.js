@@ -155,6 +155,12 @@ export const ownerSubscriptionService = {
     return amount;
   },
 
+  hasScheduledPlan(data) {
+    return Boolean(data?.hasScheduledSubscription || Number(data?.scheduledCount) > 0 ||
+      data?.upcomingPlan || data?.queuedPlans?.length ||
+      data?.history?.some(row => String(row?.status).toUpperCase() === 'SCHEDULED'));
+  },
+
   getPlanState(data, id) {
     if (!data) return 'unavailable';
     const current = data.currentPlan;
@@ -167,20 +173,16 @@ export const ownerSubscriptionService = {
   },
 
   getSubscriptionData: async () => {
-    const [subscriptions, account] = await Promise.allSettled([
-      api.get('/payments/host-subscriptions/'),
-      api.get(ENDPOINTS.AUTH.PROFILE),
-    ]);
-    const unwrap = result => {
-      const body = result.value?.data;
-      return body && body.success !== false ? body.data ?? body : null;
-    };
-    const remote = unwrap(subscriptions);
-    const data = unwrap(account);
-    const profile = data?.user ?? data ?? {};
-    const profileSource = profile.subscription && typeof profile.subscription === 'object'
-      ? profile.subscription : profile;
-    const source = remote ?? profileSource;
+    const response = await api.get('/payments/host-subscriptions/', { skipDedupe: true });
+    const body = response?.data;
+    if (!body || body.success === false) {
+      throw new Error(body?.message || 'Unable to load subscription data from server.');
+    }
+    const remote = body.data ?? body;
+    const source = remote && typeof remote === 'object' ? remote : {};
+    const profile = {};
+    const profileSource = {};
+    const hasExplicitRemote = remote !== null && typeof remote === 'object';
     const rawHistory = [source.history, source.subscription_history, profile.subscription_history]
       .find(Array.isArray) ?? [];
     const rawQueuedList = [
@@ -224,7 +226,11 @@ export const ownerSubscriptionService = {
     }
     if (current === undefined && profileSource !== profile && profileSource.name) current = profileSource;
     if (current === undefined) {
-      throw new Error('Could not confirm your current subscription.');
+      if (hasExplicitRemote) {
+        current = null;
+      } else {
+        throw new Error('Could not confirm your current subscription.');
+      }
     }
     const rawScheduledCount = Number(source.scheduled_count ?? profileSource.scheduled_count ?? queuedList.length ?? 0);
     const hasScheduledSubscription = Boolean(
@@ -326,6 +332,10 @@ function normalizePlan(raw, parent = {}, isProfile = false, scheduled = false) {
   }
   return {
     id, plan_id: id,
+    subscription_id: raw.subscription_id ?? raw.id,
+    transaction_id: raw.transaction_id ?? raw.razorpay_payment_id ?? raw.reference_id,
+    payment_status: raw.payment_status,
+    queue_position: raw.queue_position,
     name: catalog?.name || name || id,
     amount: raw.amount ?? raw.amount_paid,
     price: raw.price ?? plan?.price ?? raw.amount ?? catalog?.price,

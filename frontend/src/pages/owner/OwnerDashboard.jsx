@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { checkoutKeyError } from "../../utils/checkoutKey";
 import { Link, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { cleanTemporaryUrlParams } from '../../utils/urlManager';
 import {
@@ -7,7 +8,7 @@ import {
   Clock, User, Check, X, XCircle, ShieldAlert, DoorClosed, Menu, CreditCard, Settings, Save, Landmark, Bell, Lock, ShieldCheck,
   TrendingUp, BarChart3, PieChart, ArrowUpRight, ArrowDownRight, Percent, Award, Calendar as CalendarIcon,
   Eye, Phone, Mail, FileText, Search, ExternalLink, RotateCcw, MessageSquare, CornerDownRight,
-  UserX, Download, Globe, Languages, Crown, Filter,
+  UserX, Download, Globe, Languages, Crown, Filter, Camera,
   ClipboardList, CheckSquare, Users, LayoutDashboard
 } from 'lucide-react';
 import api from '../../services/api';
@@ -21,7 +22,8 @@ import {
   ownerSubscriptionService,
   notificationService,
   profileService,
-  supportService
+  supportService,
+  authService
 } from '../../services';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -33,6 +35,7 @@ import {
 } from '../../utils/pdfStatementGenerator';
 import OwnerSidebar from '../../components/owner/OwnerSidebar';
 import OwnerOverviewBento from '../../components/owner/OwnerOverviewBento';
+import OwnerHeaderProfileDropdown from '../../components/owner/OwnerHeaderProfileDropdown';
 import NotificationBell from '../../components/NotificationBell';
 import Pagination from '../../components/Pagination';
 import OwnerSupportTickets from '../../components/OwnerSupportTickets';
@@ -125,6 +128,13 @@ const OwnerDashboard = () => {
   });
 
   const [selectedHotelFilter, setSelectedHotelFilter] = useState('ALL');
+  const [dashboardDate, setDashboardDate] = useState(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  });
+  const hotelQuery = selectedHotelFilter && selectedHotelFilter !== 'ALL'
+    ? { hotel_id: selectedHotelFilter }
+    : {};
   const [taskCreateTrigger, setTaskCreateTrigger] = useState(0);
 
   // Reviews & Guest Ratings State
@@ -166,10 +176,31 @@ const OwnerDashboard = () => {
     last_name: user?.last_name || '',
     email: user?.email || '',
     phone_number: user?.phone_number || '',
+    dob: user?.dob || '',
     bio: user?.bio || '',
+    preferred_language: user?.preferred_language || 'en',
+    preferred_currency: user?.preferred_currency || 'INR',
     email_notifications: true,
     sms_notifications: true,
   });
+  const [profileMeta, setProfileMeta] = useState({
+    username: user?.username || '',
+    avatar: user?.avatar || user?.profile_picture || '',
+    role: user?.role || 'HOTEL_OWNER',
+    is_email_verified: Boolean(user?.is_email_verified),
+    is_active: user?.is_active !== false,
+    is_blocked: Boolean(user?.is_blocked),
+    created_at: user?.created_at || '',
+    updated_at: user?.updated_at || '',
+  });
+  const [profileAvatarError, setProfileAvatarError] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [loadingProfile, setLoadingProfile] = useState(false);
+  const [profileError, setProfileError] = useState('');
+  const [showPasswordModal, setShowPasswordModal] = useState(false);
+  const [passwordForm, setPasswordForm] = useState({ old_password: '', new_password: '', confirm_password: '' });
+  const [changingPassword, setChangingPassword] = useState(false);
+  const avatarInputRef = useRef(null);
   const [savingSettings, setSavingSettings] = useState(false);
 
   // Platform-Managed Settlement & Payout Destination State
@@ -238,6 +269,7 @@ const OwnerDashboard = () => {
     }
   }, [subscriptionData?.currentPlan?.expiry_date]);
 
+  const disabledPlanStyle = "w-full py-2.5 px-4 rounded-xl border border-slate-100 bg-slate-50 text-slate-600! font-medium text-xs text-center cursor-not-allowed flex items-center justify-center gap-2";
   const subscriptionPlans = ownerSubscriptionService.getAvailablePlans(subscriptionData);
   const currentRate = subscriptionPlans.find(plan => plan.id === subscriptionData?.currentPlan?.id)?.price
     ?? subscriptionData?.currentPlan?.annualPrice;
@@ -245,12 +277,13 @@ const OwnerDashboard = () => {
   const [paymentsByPlan, setPaymentsByPlan] = useState({});
   useEffect(() => { setPaymentsByPlan({}); }, [user?.id]);
 
-  const isSubscriptionQueueFull = Boolean(
-    subscriptionData?.hasScheduledSubscription ||
-    Number(subscriptionData?.scheduledCount || 0) >= 1 ||
-    (Array.isArray(subscriptionData?.queuedPlans) && subscriptionData.queuedPlans.length >= 1) ||
-    subscriptionData?.upcomingPlan
-  );
+  const pendingPayments = Object.fromEntries(Object.entries(paymentsByPlan).filter(([, payment]) =>
+    !subscriptionData?.history?.some(row =>
+      payment.subscriptionId != null && String(row.subscription_id ?? row.id) === String(payment.subscriptionId)
+    )
+  ));
+  const isSubscriptionQueueFull = ownerSubscriptionService.hasScheduledPlan(subscriptionData) ||
+    Object.values(pendingPayments).some(payment => payment.scheduled);
 
   const handlePurchasePlan = async (plan) => {
     if (loadingSubscription) {
@@ -261,12 +294,17 @@ const OwnerDashboard = () => {
       showToast('Unable to verify subscription status. Please refresh and try again.', 'error');
       return;
     }
-    if (purchasingPlanId || paymentsByPlan[plan.id]) return;
+    if (purchasingPlanId) return;
     if (isSubscriptionQueueFull) {
-      showToast('You can have only one active subscription and one upcoming subscription at a time.', 'warning');
+      showToast('You already have a scheduled subscription.', 'warning');
       return;
     }
-    if (ownerSubscriptionService.getPlanState(subscriptionData, plan.id) !== 'available') return;
+    if (pendingPayments[plan.id]) {
+      await loadSubscriptionData(true);
+      return;
+    }
+    const planState = ownerSubscriptionService.getPlanState(subscriptionData, plan.id);
+    if (planState === 'scheduled' || planState === 'unavailable') return;
     try {
       setCheckoutError(null);
       setPurchasingPlanId(plan.id);
@@ -277,8 +315,12 @@ const OwnerDashboard = () => {
 
       const latest = await ownerSubscriptionService.getSubscriptionData();
       setSubscriptionData(latest);
-      if (ownerSubscriptionService.getPlanState(latest, plan.id) !== 'available') {
-        throw new Error('This plan is already current or scheduled.');
+      if (ownerSubscriptionService.hasScheduledPlan(latest)) {
+        throw new Error('You already have a scheduled subscription.');
+      }
+      const latestPlanState = ownerSubscriptionService.getPlanState(latest, plan.id);
+      if (latestPlanState === 'scheduled' || latestPlanState === 'unavailable') {
+        throw new Error('This plan cannot be purchased right now.');
       }
       const latestPlan = ownerSubscriptionService.getAvailablePlans(latest).find(item => item.id === plan.id);
       if (latestPlan?.price !== plan.price) throw new Error('The plan price changed. Review the new price before continuing.');
@@ -288,9 +330,11 @@ const OwnerDashboard = () => {
       const orderData = payload.order ?? payload;
       const orderId = orderData.order_id || orderData.razorpay_order_id || orderData.id;
       const key = payload.key_id || payload.razorpay_key_id || body.key_id || orderData.key_id || import.meta.env.VITE_RAZORPAY_KEY_ID;
-      if (body.success === false || payload.success === false || orderData.success === false || !orderId || !key) {
+      if (body.success === false || payload.success === false || orderData.success === false || !orderId) {
         throw new Error(payload.error?.message || payload.message || body.message || 'Subscription checkout is unavailable.');
       }
+      const keyError = checkoutKeyError(key, orderId);
+      if (keyError) throw new Error(keyError);
       const amount = ownerSubscriptionService.getCheckoutAmount(payload, plan);
       if (amount !== plan.price * 100) {
         const format = value => value.toLocaleString('en-IN', { style: 'currency', currency: 'INR' });
@@ -331,12 +375,12 @@ const OwnerDashboard = () => {
               String(verification?.status || '').toLowerCase() === 'success'
             );
             if (result?.success === false || verification?.success === false || !isSuccess || verification.verified === false ||
-                ['FAILED', 'REJECTED', 'PENDING'].includes(String(verification.status).toUpperCase())) {
+              ['FAILED', 'REJECTED', 'PENDING'].includes(String(verification.status).toUpperCase())) {
               throw new Error(verification?.message || 'Verification was not confirmed.');
             }
             setPaymentsByPlan(previous => ({
               ...previous,
-              [plan.id]: { amount: amount / 100, scheduled: verification.is_scheduled === true },
+              [plan.id]: { amount: amount / 100, scheduled: verification.is_scheduled === true, subscriptionId: verification.subscription_id },
             }));
             const activationNote = verification.is_scheduled && verification.formatted_activation_date
               ? ` Activates on ${verification.formatted_activation_date}.`
@@ -459,7 +503,43 @@ const OwnerDashboard = () => {
 
   useEffect(() => {
     if (activeTab === 'OVERVIEW') {
-      fetchOwnerData();
+      const dashParams = { ...hotelQuery };
+      if (selectedHotelFilter && selectedHotelFilter !== 'ALL') {
+        const matched = hotels.find((h) => String(h.id) === String(selectedHotelFilter));
+        if (matched?.name) dashParams.hotel_name = matched.name;
+      }
+      if (dashboardDate) dashParams.date = toDDMMYYYY(dashboardDate);
+      ownerDashboardService
+        .getAggregatedOwnerDashboard(dashParams)
+        .then((res) => {
+          const d = res?.data ?? res;
+          if (!d || typeof d !== 'object') return;
+          if (Array.isArray(d.hotels_overview)) setHotels(d.hotels_overview);
+          else if (Array.isArray(d.hotels)) setHotels(d.hotels);
+          if (Array.isArray(d.recent_bookings)) setBookings(d.recent_bookings);
+          else if (Array.isArray(d.bookings)) setBookings(d.bookings);
+          if (Array.isArray(d.reviews)) setReviews(d.reviews);
+          if (d.subscription && typeof d.subscription === 'object') {
+            setSubscriptionData((prev) => ({
+              ...(prev || {}),
+              currentPlan: d.subscription.current_plan ?? d.subscription.current_subscription ?? d.subscription,
+            }));
+          }
+          if (d.owner && typeof d.owner === 'object') {
+            setProfileForm((prev) => ({
+              ...prev,
+              first_name: d.owner.first_name ?? prev.first_name,
+              last_name: d.owner.last_name ?? prev.last_name,
+              email: d.owner.email ?? prev.email,
+            }));
+            setProfileMeta((prev) => ({
+              ...prev,
+              username: d.owner.username ?? prev.username,
+              avatar: d.owner.avatar ?? d.owner.profile_picture ?? prev.avatar,
+            }));
+          }
+        })
+        .catch(() => {});
     } else if (activeTab === 'PROPERTIES') {
       fetchHotelsAndRooms();
     } else if (activeTab === 'SUBSCRIPTION') {
@@ -468,10 +548,8 @@ const OwnerDashboard = () => {
       fetchOwnerNotifications();
     } else if (activeTab === 'SETTING_PAYOUT') {
       fetchPayoutAccount();
-    } else if (activeTab === 'SETTING_PROFILE') {
+    } else if (activeTab === 'SETTING_PROFILE' || activeTab === 'SETTINGS') {
       fetchOwnerProfile();
-    } else if (activeTab === 'BOOKED_ROOMS') {
-      fetchOwnerBookings();
     } else if (activeTab === 'SETTLEMENTS') {
       fetchSettlements();
     } else if (activeTab === 'REVIEWS') {
@@ -481,7 +559,7 @@ const OwnerDashboard = () => {
     } else if (activeTab === 'ROOM_OCCUPANCY') {
       ensureRoomsLoaded();
     }
-  }, [activeTab]);
+  }, [activeTab, selectedHotelFilter, dashboardDate]);
 
   const handleViewHotelBookings = async (hotel) => {
     setSelectedHotelForBookings(hotel);
@@ -500,7 +578,7 @@ const OwnerDashboard = () => {
     if (activeTab !== 'TASKS' && taskCreateTrigger !== 0) {
       setTaskCreateTrigger(0);
     }
-  }, [activeTab]);
+  }, [activeTab, selectedHotelFilter, dashboardDate]);
 
   // Auto-reset pagination to page 1 on filter changes
   useEffect(() => {
@@ -580,14 +658,18 @@ const OwnerDashboard = () => {
     }
   }, [user]);
 
+  const isReservationsTab = ['BOOKED_ROOMS', 'RESERVATIONS', 'BOOKINGS'].includes(activeTab);
+
   useEffect(() => {
-    fetchOwnerData();
+    if (activeTab === 'OVERVIEW') return;
+    // The reservation filter effect owns the initial list, including direct page loads.
+    fetchOwnerData(false, { skipBookings: isReservationsTab });
   }, []);
 
   const isFetchingOwnerDataRef = useRef(false);
   const lastOwnerDataFetchRef = useRef(0);
 
-  const fetchOwnerData = async (force = false) => {
+  const fetchOwnerData = async (force = false, { skipBookings = false } = {}) => {
     const now = Date.now();
     if (isFetchingOwnerDataRef.current) return;
     if (!force && now - lastOwnerDataFetchRef.current < 3000) return;
@@ -598,12 +680,15 @@ const OwnerDashboard = () => {
     try {
       const isOverviewOrSync = activeTab === 'OVERVIEW' || force;
       const needHotels = isOverviewOrSync || ['PROPERTIES', 'HOTELS', 'RESORTS', 'ROOMS', 'ROOM_OCCUPANCY', 'BOOKED_ROOMS', 'RESERVATIONS', 'BOOKINGS', 'ANALYTICS'].includes(activeTab);
-      const needBookings = isOverviewOrSync || ['BOOKED_ROOMS', 'RESERVATIONS', 'BOOKINGS', 'ROOM_OCCUPANCY', 'ANALYTICS'].includes(activeTab);
+      const needBookings = !skipBookings && (isOverviewOrSync || isReservationsTab || ['ROOM_OCCUPANCY', 'ANALYTICS'].includes(activeTab));
       const needReviews = isOverviewOrSync;
 
-      const bookingFilterParams = {};
+      const bookingFilterParams = { ...hotelQuery };
       if (selectedHotelFilter && selectedHotelFilter !== 'ALL') {
-        bookingFilterParams.hotel = selectedHotelFilter;
+        const matchedHotel = hotels.find((h) => String(h.id) === String(selectedHotelFilter));
+        if (matchedHotel?.name) {
+          bookingFilterParams.hotel_name = matchedHotel.name;
+        }
       }
       if (reservationFromDate) {
         bookingFilterParams.start_date = toDDMMYYYY(reservationFromDate);
@@ -619,8 +704,8 @@ const OwnerDashboard = () => {
         needHotels ? ownerDashboardService.getOwnerHotels() : Promise.reject({ __skipped: true }),
         needBookings
           ? (activeTab === 'OVERVIEW'
-              ? ownerBookingService.getOwnerBookings({ ...bookingFilterParams, page: 1, page_size: 100 })
-              : ownerBookingService.getAllOwnerBookings(bookingFilterParams))
+            ? ownerBookingService.getOwnerBookings({ ...bookingFilterParams, page: 1, page_size: 100 })
+            : ownerBookingService.getAllOwnerBookings(bookingFilterParams))
           : Promise.reject({ __skipped: true }),
         needReviews ? ownerDashboardService.getOwnerReviews({ page: 1, page_size: 100 }) : Promise.reject({ __skipped: true })
       ]);
@@ -660,31 +745,41 @@ const OwnerDashboard = () => {
     }
   };
 
-  useEffect(() => {
-    if (!['BOOKED_ROOMS', 'RESERVATIONS', 'BOOKINGS'].includes(activeTab)) return;
-    const isCompleteDate = (d) => !d || (/^\d{4}-\d{2}-\d{2}$/.test(d) && Number(d.slice(0, 4)) >= 2000);
-    if (!isCompleteDate(reservationFromDate) || !isCompleteDate(reservationToDate)) return;
-    // Wait until BOTH start_date and end_date are selected (or both cleared) before calling API
-    const hasOneDateOnly = Boolean(reservationFromDate) !== Boolean(reservationToDate);
-    if (hasOneDateOnly) return;
+  // An unfinished date range must not block a change of hotel.
+  const completeRange = [reservationFromDate, reservationToDate].every(
+    date => /^\d{4}-\d{2}-\d{2}$/.test(date) && Number(date.slice(0, 4)) >= 2000
+  );
+  const queryStart = completeRange ? reservationFromDate : '';
+  const queryEnd = completeRange ? reservationToDate : '';
 
+  useEffect(() => {
+    if (!isReservationsTab) return;
+
+    const controller = new AbortController();
     const timer = setTimeout(() => {
-      const params = {};
-      if (selectedHotelFilter && selectedHotelFilter !== 'ALL') params.hotel = selectedHotelFilter;
-      if (reservationFromDate) params.start_date = toDDMMYYYY(reservationFromDate);
-      if (reservationToDate) params.end_date = toDDMMYYYY(reservationToDate);
+      const params = { ...hotelQuery };
+      if (queryStart) params.start_date = toDDMMYYYY(queryStart);
+      if (queryEnd) params.end_date = toDDMMYYYY(queryEnd);
       if (reservationTabFilter && reservationTabFilter !== 'ALL') params.status = reservationTabFilter;
-      ownerBookingService.getAllOwnerBookings(params)
+      ownerBookingService.getAllOwnerBookings(params, { signal: controller.signal })
         .then((payload) => {
+          if (controller.signal.aborted) return;
           const rawBookings = payload?.results || (Array.isArray(payload) ? payload : []);
           setBookings(rawBookings);
           setBookingsTotalCount(payload?.count ?? rawBookings.length);
+          setIsBookingsPaginated(false);
+          loadedTabsRef.current.add('BOOKED_ROOMS');
         })
-        .catch((err) => console.warn('Failed to filter bookings:', err));
+        .catch((err) => {
+          if (!controller.signal.aborted) showToast(getApiErrorMessage(err, 'Failed to load reservations.'), 'error');
+        });
     }, 400);
 
-    return () => clearTimeout(timer);
-  }, [selectedHotelFilter, reservationFromDate, reservationToDate, reservationTabFilter, activeTab]);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [selectedHotelFilter, queryStart, queryEnd, reservationTabFilter, isReservationsTab]);
 
   const fetchTickets = async () => {
     try {
@@ -762,29 +857,57 @@ const OwnerDashboard = () => {
   };
 
   const fetchOwnerProfile = async () => {
+    setLoadingProfile(true);
+    setProfileError('');
     try {
-      const data = await profileService.getProfile();
-      if (data) {
+      const raw = await profileService.getProfile();
+      const data = raw?.user ?? raw?.data?.user ?? raw?.data ?? raw;
+      if (data && typeof data === 'object') {
         setProfileForm((prev) => ({
           ...prev,
-          first_name: data.first_name ?? prev.first_name,
-          last_name: data.last_name ?? prev.last_name,
-          email: data.email ?? prev.email,
-          phone_number: data.phone_number ?? prev.phone_number,
-          bio: data.bio ?? prev.bio,
+          first_name: data.first_name ?? '',
+          last_name: data.last_name ?? '',
+          email: data.email ?? '',
+          phone_number: data.phone_number ?? '',
+          dob: data.dob ?? '',
+          bio: data.bio ?? '',
+          preferred_language: data.preferred_language || 'en',
+          preferred_currency: data.preferred_currency || 'INR',
           email_notifications: typeof data.email_notifications === 'boolean' ? data.email_notifications : prev.email_notifications,
           sms_notifications: typeof data.sms_notifications === 'boolean' ? data.sms_notifications : prev.sms_notifications,
         }));
+        setProfileMeta({
+          username: data.username || '',
+          avatar: data.avatar || data.profile_picture || '',
+          role: data.role || 'HOTEL_OWNER',
+          is_email_verified: Boolean(data.is_email_verified),
+          is_active: data.is_active !== false,
+          is_blocked: Boolean(data.is_blocked),
+          created_at: data.created_at || '',
+          updated_at: data.updated_at || '',
+        });
+        setProfileAvatarError(false);
       }
     } catch (err) {
       console.error('Failed to load profile:', err);
-      showToast(getApiErrorMessage(err, 'Failed to load profile.'), 'error');
+      const msg = getApiErrorMessage(err, 'Failed to load profile.');
+      setProfileError(msg);
+      showToast(msg, 'error');
+    } finally {
+      setLoadingProfile(false);
     }
   };
 
+  const isFetchingBookingsRef = useRef(false);
+  const lastBookingsFetchRef = useRef(0);
+
   const fetchOwnerBookings = async () => {
+    const now = Date.now();
+    if (isFetchingBookingsRef.current || now - lastBookingsFetchRef.current < 1500) return;
+    isFetchingBookingsRef.current = true;
+    lastBookingsFetchRef.current = now;
     try {
-      const res = await ownerBookingService.getAllOwnerBookings();
+      const res = await ownerBookingService.getAllOwnerBookings(hotelQuery);
       const list = res?.results || (Array.isArray(res) ? res : []);
       setBookings(list);
       setBookingsTotalCount(res?.count ?? list.length);
@@ -792,6 +915,8 @@ const OwnerDashboard = () => {
     } catch (err) {
       console.error('Failed to load guest reservations:', err);
       showToast(getApiErrorMessage(err, 'Failed to load reservations.'), 'error');
+    } finally {
+      isFetchingBookingsRef.current = false;
     }
   };
 
@@ -1151,7 +1276,7 @@ const OwnerDashboard = () => {
     setDownloadingReservationPdf(true);
     try {
       // Fetch ALL matching paginated reservation records from the backend (never just the visible page slice)
-      const allRes = await ownerBookingService.getAllOwnerBookings();
+      const allRes = await ownerBookingService.getAllOwnerBookings(hotelQuery);
       const rawAll = allRes?.results || (Array.isArray(allRes) ? allRes : []);
       const allBookings = rawAll;
       const matchingReservations = allBookings.filter(matchesReservationFilters);
@@ -1198,19 +1323,76 @@ const OwnerDashboard = () => {
     }
   };
 
+  const handleAvatarChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file || uploadingAvatar) return;
+    if (!file.type.startsWith('image/')) {
+      showToast('Please select a valid image file.', 'error');
+      return;
+    }
+    setUploadingAvatar(true);
+    try {
+      const formData = new FormData();
+      formData.append('avatar', file);
+      const res = await profileService.updateProfile(formData);
+      if (res?.success === false) throw new Error(res.message || 'Could not update profile photo.');
+      await fetchOwnerProfile();
+      showToast('Profile photo updated successfully!', 'success');
+    } catch (err) {
+      showToast(getApiErrorMessage(err, 'Could not update profile photo.'), 'error');
+    } finally {
+      setUploadingAvatar(false);
+      if (avatarInputRef.current) avatarInputRef.current.value = '';
+    }
+  };
+
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+    if (changingPassword) return;
+    if (!passwordForm.old_password || !passwordForm.new_password) {
+      showToast('Please fill in both current and new password fields.', 'error');
+      return;
+    }
+    if (passwordForm.new_password !== passwordForm.confirm_password) {
+      showToast('New password and confirmation do not match.', 'error');
+      return;
+    }
+    setChangingPassword(true);
+    try {
+      const res = await authService.changePassword({
+        old_password: passwordForm.old_password,
+        new_password: passwordForm.new_password,
+      });
+      if (res?.data?.success === false) throw new Error(res.data.message || 'Could not change password.');
+      setPasswordForm({ old_password: '', new_password: '', confirm_password: '' });
+      setShowPasswordModal(false);
+      showToast('Password changed successfully!', 'success');
+    } catch (err) {
+      showToast(getApiErrorMessage(err, 'Failed to change password.'), 'error');
+    } finally {
+      setChangingPassword(false);
+    }
+  };
+
   const handleSaveSettings = async (e) => {
     e.preventDefault();
+    if (savingSettings) return;
     setSavingSettings(true);
     try {
-      const response = await api.patch('/users/profile/', {
+      const payload = {
         first_name: profileForm.first_name,
         last_name: profileForm.last_name,
         phone_number: profileForm.phone_number,
         bio: profileForm.bio,
+        preferred_language: profileForm.preferred_language,
+        preferred_currency: profileForm.preferred_currency,
         email_notifications: profileForm.email_notifications,
         sms_notifications: profileForm.sms_notifications,
-      });
-      if (response.data?.success === false) throw new Error(response.data.message || 'Could not save settings.');
+      };
+      if (profileForm.dob) payload.dob = profileForm.dob;
+      const res = await profileService.updateProfile(payload);
+      if (res?.success === false) throw new Error(res.message || 'Could not save settings.');
+      await fetchOwnerProfile();
       showToast('🎉 Host profile & portal settings saved successfully!', 'success');
     } catch (err) {
       showToast(err.response?.data?.message || err.message || 'Could not save settings.', 'error');
@@ -1620,7 +1802,7 @@ const OwnerDashboard = () => {
   // Hotel performance list
   const hotelPerformanceList = React.useMemo(() => {
     return hotels.map((h) => {
-      const hBookings = bookings.filter(b => b.hotel.toString() === h.id.toString() || b.hotel_details?.id?.toString() === h.id.toString());
+      const hBookings = bookings.filter(b => (b?.hotel != null && h?.id != null && b.hotel.toString() === h.id.toString()) || (b?.hotel_details?.id != null && h?.id != null && b.hotel_details.id.toString() === h.id.toString()) || (b?.hotel_id != null && h?.id != null && b.hotel_id.toString() === h.id.toString()));
       const confirmed = hBookings.filter(b => ['CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'COMPLETED'].includes(b.booking_status));
       const rev = confirmed.reduce((acc, b) => acc + parseFloat(b.total_amount || 0), 0);
       const totalR = h.rooms?.length || 1;
@@ -1779,7 +1961,7 @@ const OwnerDashboard = () => {
                 <button
                   type="button"
                   onClick={() => setMobileSidebarOpen(true)}
-                  className="md:!hidden p-2 rounded-xl bg-slate-50 text-slate-600 hover:text-[#8B63B5] hover:bg-[#F4EFFA] border border-slate-200/80 transition-colors cursor-pointer shrink-0"
+                  className="lg:hidden p-2 rounded-xl bg-slate-50 text-slate-600 hover:text-[#8B63B5] hover:bg-[#F4EFFA] border border-slate-200/80 transition-colors cursor-pointer shrink-0"
                   title="Open menu"
                   aria-label="Open menu"
                 >
@@ -1876,42 +2058,12 @@ const OwnerDashboard = () => {
                 )}
                 {activeTab === 'OVERVIEW' && (
                   <div className="flex items-center gap-2.5 shrink-0">
-                    {hotels.length > 0 && (
-                      <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl pl-3 pr-2 py-1 min-h-9 shadow-2xs max-w-[175px] sm:max-w-none">
-                        <select
-                          value={selectedHotelFilter}
-                          onChange={(e) => setSelectedHotelFilter(e.target.value)}
-                          className="text-xs font-bold text-slate-800 bg-transparent focus:outline-none cursor-pointer max-w-[160px] truncate"
-                        >
-                          <option value="ALL">All Hotels</option>
-                          {hotels.map((h) => (
-                            <option key={h.id} value={String(h.id)}>
-                              {h.name}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
                     <NotificationBell />
-                    <button
-                      type="button"
-                      onClick={() => handleSelectTab('SETTING_PROFILE')}
-                      className="relative flex items-center cursor-pointer shrink-0"
-                      title="My Profile"
-                    >
-                      <div className="w-8 h-8 rounded-full bg-[#8B63B5] text-white font-black text-xs flex items-center justify-center overflow-hidden border border-slate-200">
-                        {user?.profile_picture || user?.avatar ? (
-                          <img
-                            src={user.profile_picture || user.avatar}
-                            alt={user?.name || 'Owner'}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          (user?.name || user?.email || 'O').charAt(0).toUpperCase()
-                        )}
-                      </div>
-                      <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white" />
-                    </button>
+                    <OwnerHeaderProfileDropdown
+                      avatarUrl={profileMeta.avatar}
+                      fullNameOverride={`${profileForm.first_name || ''} ${profileForm.last_name || ''}`.trim()}
+                      onOpenProfile={() => handleSelectTab('SETTING_PROFILE')}
+                    />
                   </div>
                 )}
                 {activeTab === 'ROOM_OCCUPANCY' && (
@@ -2003,27 +2155,48 @@ const OwnerDashboard = () => {
             const filteredConfirmed = confirmedBookings.filter(matchesHotel);
             const filteredTotalRooms = isFiltered
               ? filteredHotels.reduce(
-                  (acc, h) =>
-                    acc +
-                    ((h.rooms || []).reduce((s, r) => s + Number(r.total_rooms ?? r.quantity ?? 1), 0) ||
-                      Number(h.total_rooms || 0)),
-                  0
-                )
+                (acc, h) =>
+                  acc +
+                  ((h.rooms || []).reduce((s, r) => s + Number(r.total_rooms ?? r.quantity ?? 1), 0) ||
+                    Number(h.total_rooms || 0)),
+                0
+              )
               : totalRooms;
-            const filteredNetEarnings = filteredBookings
-              .filter((b) => {
-                const st = String(b.booking_status || b.status || '').toUpperCase();
-                return st !== 'CANCELLED' && st !== 'REFUNDED';
-              })
-              .reduce((acc, b) => acc + (parseFloat(b.total_amount || b.total_price || 0) || 0), 0);
+            const filteredNetEarnings = (() => {
+              const summaryGross = parseFloat(
+                settlementData?.summary?.total_gross ??
+                settlementData?.summary?.gross_bookings ??
+                NaN
+              );
+              if (selectedHotelFilter === 'ALL' && Number.isFinite(summaryGross) && summaryGross >= 0) {
+                return summaryGross;
+              }
+              return filteredBookings
+                .filter((b) => {
+                  const st = String(b.booking_status || b.status || '').toUpperCase();
+                  const pay = String(b.payment_status || '').toUpperCase();
+                  return (
+                    st !== 'CANCELLED' &&
+                    st !== 'REFUNDED' &&
+                    (pay === 'PAID' || pay === 'CONFIRMED' || pay === 'CAPTURED')
+                  );
+                })
+                .reduce((acc, b) => acc + (parseFloat(b.total_amount || b.total_price || 0) || 0), 0);
+            })();
             return (
               <OwnerOverviewBento
-                hotels={filteredHotels}
+                hotels={hotels}
                 totalRooms={filteredTotalRooms}
-                bookings={filteredBookings}
+                bookings={bookings}
                 confirmedBookings={filteredConfirmed}
                 netEarnings={filteredNetEarnings}
                 reviews={reviews}
+                subscriptionData={subscriptionData}
+                ownerName={`${profileForm.first_name || user?.first_name || ''} ${profileForm.last_name || user?.last_name || ''}`.trim() || user?.username || 'Hotel Owner'}
+                selectedHotelFilter={selectedHotelFilter}
+                onSelectHotel={setSelectedHotelFilter}
+                selectedDateProp={dashboardDate}
+                onDateChange={setDashboardDate}
                 onSelectTab={handleSelectTab}
                 onSelectBooking={setSelectedBookingForDetails}
               />
@@ -2077,8 +2250,8 @@ const OwnerDashboard = () => {
                 </Link>
               </div>
             ) : (
-              <div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+              <div className="flex flex-col min-h-[calc(100vh-110px)]">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   {hotels.slice((hotelPage - 1) * ownerPageSize, hotelPage * ownerPageSize).map((hotel) => (
                     <div key={hotel.id} className="card-white overflow-hidden flex flex-col group hover:shadow-lg transition-all border border-slate-200">
 
@@ -2108,7 +2281,7 @@ const OwnerDashboard = () => {
                       </div>
 
                       {/* Body Content */}
-                      <div className="p-5 flex-grow space-y-3">
+                      <div className="p-5 flex flex-col flex-grow space-y-3">
                         <h3 className="text-lg font-extrabold text-slate-900 line-clamp-1">{hotel.name}</h3>
 
                         {!hotel.is_approved && hotel.status !== 'APPROVED' && (
@@ -2137,7 +2310,7 @@ const OwnerDashboard = () => {
                           {hotel.description}
                         </p>
 
-                        <div className="pt-2 flex items-center justify-between text-xs border-t border-slate-100 font-bold">
+                        <div className="mt-auto pt-3 flex items-center justify-between text-xs border-t border-slate-100 font-bold">
                           <span className="text-slate-500">Starting Price:</span>
                           <span className="text-[#8B63B5] font-black text-sm">₹{hotel.starting_price}/night</span>
                         </div>
@@ -2185,14 +2358,16 @@ const OwnerDashboard = () => {
                     </div>
                   ))}
                 </div>
-                <Pagination
-                  currentPage={hotelPage}
-                  totalItems={hotels.length}
-                  itemsPerPage={ownerPageSize}
-                  onPageChange={setHotelPage}
-                  onPageSizeChange={(sz) => { setOwnerPageSize(sz); setHotelPage(1); }}
-                  color="teal"
-                />
+                <div className="mt-auto pt-4">
+                  <Pagination
+                    currentPage={hotelPage}
+                    totalItems={hotels.length}
+                    itemsPerPage={ownerPageSize}
+                    onPageChange={setHotelPage}
+                    onPageSizeChange={(sz) => { setOwnerPageSize(sz); setHotelPage(1); }}
+                    color="teal"
+                  />
+                </div>
               </div>
             )}
           </div>
@@ -2208,7 +2383,7 @@ const OwnerDashboard = () => {
                 <button
                   type="button"
                   onClick={() => setMobileSidebarOpen(true)}
-                  className="md:!hidden p-2 rounded-xl bg-slate-50 text-slate-600 hover:text-[#8B63B5] hover:bg-[#F4EFFA] border border-slate-200/80 transition-colors cursor-pointer shrink-0"
+                  className="lg:hidden p-2 rounded-xl bg-slate-50 text-slate-600 hover:text-[#8B63B5] hover:bg-[#F4EFFA] border border-slate-200/80 transition-colors cursor-pointer shrink-0"
                   title="Open menu"
                   aria-label="Open menu"
                 >
@@ -2242,118 +2417,118 @@ const OwnerDashboard = () => {
               </div>
             )}
             {subscriptionData?.currentPlan && (
-            <div className="card-white p-4 sm:p-5 rounded-2xl border-2 border-[#8B63B5]/30 bg-gradient-to-br from-white via-white to-[#F4EFFA]/30 shadow-sm relative overflow-hidden">
-              <div className="absolute top-0 right-0 w-32 h-32 bg-[#8B63B5]/5 rounded-bl-full pointer-events-none" />
+              <div className="card-white p-4 sm:p-5 rounded-2xl border-2 border-[#8B63B5]/30 bg-gradient-to-br from-white via-white to-[#F4EFFA]/30 shadow-sm relative overflow-hidden">
+                <div className="absolute top-0 right-0 w-32 h-32 bg-[#8B63B5]/5 rounded-bl-full pointer-events-none" />
 
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3.5 border-b border-slate-100">
-                <div>
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-[#8B63B5] text-white">
-                      {['ACTIVE', 'CURRENT'].includes(subscriptionData.currentPlan.status) ? 'Current Plan' : 'Subscription Plan'}
-                    </span>
-                    <span className={`text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md border ${subscriptionData?.currentPlan?.status === 'ACTIVE'
-                      ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
-                      : subscriptionData?.currentPlan?.status === 'EXPIRED'
-                        ? 'bg-rose-100 text-rose-800 border-rose-300'
-                        : 'bg-amber-100 text-amber-800 border-amber-300'
-                      }`}>
-                      {subscriptionData.currentPlan.status}
-                    </span>
-                  </div>
-                  <h3 className="text-2xl font-black text-slate-900">
-                    {subscriptionData.currentPlan.name}
-                  </h3>
-                  <p className="text-xs text-slate-500 font-medium mt-0.5">
-                    Provides verified host benefits, property slots, and reduced commission tariffs.
-                  </p>
-                </div>
-
-                <div className="text-left md:text-right">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Annual list price</span>
-                  <div className="flex items-baseline md:justify-end gap-1">
-                    <span className="text-3xl font-black text-slate-900 font-mono">
-                      {currentRate == null ? 'Unavailable' : '\u20b9' + Number(currentRate).toLocaleString('en-IN')}
-                    </span>
-                    <span className="text-xs font-bold text-slate-500">/ year</span>
-                  </div>
-                  <div className="text-[11px] font-bold text-slate-500 mt-1 flex items-center md:justify-end gap-1.5">
-                    <span className="text-[#8B63B5] font-black">Billed Annually</span>
-                    <span>•</span>
-                    <span className="bg-[#F4EFFA] text-[#8B63B5] px-2 py-0.5 rounded font-black text-[10px] border border-[#E4D7F5]">12 Months Validity</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Current Plan Key Details Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 py-6 border-b border-slate-100">
-                <div className="p-3.5 bg-[#F4EFFA]/60 rounded-xl border border-[#F4EFFA]">
-                  <span className="text-[10px] font-bold text-[#764EA0] uppercase tracking-wider block mb-1">Plan Name</span>
-                  <p className="text-xs font-black text-[#8B63B5] flex items-center gap-1.5 truncate">
-                    <Crown className="w-3.5 h-3.5 text-[#8B63B5] shrink-0" />
-                    <span className="truncate">{subscriptionData.currentPlan.name}</span>
-                  </p>
-                </div>
-
-                <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-100">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">{subscriptionData.currentPlan.purchase_date ? 'Plan Purchased Date' : 'Plan Start Date'}</span>
-                  <p className="text-xs font-black text-slate-800 flex items-center gap-1.5" title="Plan purchase / activation date">
-                    <CalendarIcon className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                    <span className="truncate">{formatSubscriptionDate(subscriptionData.currentPlan.purchase_date || subscriptionData.currentPlan.activation_date, 'Not provided')}</span>
-                  </p>
-                </div>
-
-                <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-100">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Plan Expiry Date</span>
-                  <p className="text-xs font-black text-slate-800 flex items-center gap-1.5" title="Accurate expiration date in Asia/Kolkata">
-                    <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                    <span className="truncate">{formatSubscriptionDate(subscriptionData.currentPlan.expiry_date, 'Not provided')}</span>
-                  </p>
-                </div>
-
-                <div className={`p-3.5 rounded-xl border ${subscriptionData?.currentPlan?.status === 'ACTIVE'
-                  ? 'bg-emerald-50/70 border-emerald-200'
-                  : subscriptionData?.currentPlan?.status === 'EXPIRED'
-                    ? 'bg-rose-50/70 border-rose-200'
-                    : 'bg-amber-50/70 border-amber-200'
-                  }`}>
-                  <span className={`text-[10px] font-bold uppercase tracking-wider block mb-1 ${subscriptionData?.currentPlan?.status === 'ACTIVE'
-                    ? 'text-emerald-800'
-                    : subscriptionData?.currentPlan?.status === 'EXPIRED'
-                      ? 'text-rose-800'
-                      : 'text-amber-800'
-                    }`}>Subscription Status</span>
-                  <p className={`text-xs font-black flex items-center gap-1.5 ${subscriptionData?.currentPlan?.status === 'ACTIVE'
-                    ? 'text-emerald-800'
-                    : subscriptionData?.currentPlan?.status === 'EXPIRED'
-                      ? 'text-rose-800'
-                      : 'text-amber-800'
-                    }`}>
-                    <span className={`w-2 h-2 rounded-full ${subscriptionData?.currentPlan?.status === 'ACTIVE'
-                      ? 'bg-emerald-500 animate-pulse'
-                      : subscriptionData?.currentPlan?.status === 'EXPIRED'
-                        ? 'bg-rose-500'
-                        : 'bg-amber-500'
-                      }`}></span>
-                    <span>{subscriptionData.currentPlan.status}</span>
-                  </p>
-                </div>
-              </div>
-
-              {/* Plan Features Checklist */}
-              <div className="pt-6">
-                <span className="text-[11px] font-black uppercase tracking-wider text-slate-400 block mb-3">
-                  Plan Features
-                </span>
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
-                  {(subscriptionData.currentPlan.features).map((feat, idx) => (
-                    <div key={idx} className="flex items-center gap-2 text-xs font-bold text-slate-700">
-                      <CheckCircle2 className="w-4 h-4 text-[#8B63B5] shrink-0" />
-                      <span>{feat}</span>
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3.5 border-b border-slate-100">
+                  <div>
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-[#8B63B5] text-white">
+                        {['ACTIVE', 'CURRENT'].includes(subscriptionData.currentPlan.status) ? 'Current Plan' : 'Subscription Plan'}
+                      </span>
+                      <span className={`text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md border ${subscriptionData?.currentPlan?.status === 'ACTIVE'
+                        ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                        : subscriptionData?.currentPlan?.status === 'EXPIRED'
+                          ? 'bg-rose-100 text-rose-800 border-rose-300'
+                          : 'bg-amber-100 text-amber-800 border-amber-300'
+                        }`}>
+                        {subscriptionData.currentPlan.status}
+                      </span>
                     </div>
-                  ))}
+                    <h3 className="text-2xl font-black text-slate-900">
+                      {subscriptionData.currentPlan.name}
+                    </h3>
+                    <p className="text-xs text-slate-500 font-medium mt-0.5">
+                      Provides verified host benefits, property slots, and reduced commission tariffs.
+                    </p>
+                  </div>
+
+                  <div className="text-left md:text-right">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Annual list price</span>
+                    <div className="flex items-baseline md:justify-end gap-1">
+                      <span className="text-3xl font-black text-slate-900 font-mono">
+                        {currentRate == null ? 'Unavailable' : '\u20b9' + Number(currentRate).toLocaleString('en-IN')}
+                      </span>
+                      <span className="text-xs font-bold text-slate-500">/ year</span>
+                    </div>
+                    <div className="text-[11px] font-bold text-slate-500 mt-1 flex items-center md:justify-end gap-1.5">
+                      <span className="text-[#8B63B5] font-black">Billed Annually</span>
+                      <span>•</span>
+                      <span className="bg-[#F4EFFA] text-[#8B63B5] px-2 py-0.5 rounded font-black text-[10px] border border-[#E4D7F5]">12 Months Validity</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Current Plan Key Details Grid */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 py-6 border-b border-slate-100">
+                  <div className="p-3.5 bg-[#F4EFFA]/60 rounded-xl border border-[#F4EFFA]">
+                    <span className="text-[10px] font-bold text-[#764EA0] uppercase tracking-wider block mb-1">Plan Name</span>
+                    <p className="text-xs font-black text-[#8B63B5] flex items-center gap-1.5 truncate">
+                      <Crown className="w-3.5 h-3.5 text-[#8B63B5] shrink-0" />
+                      <span className="truncate">{subscriptionData.currentPlan.name}</span>
+                    </p>
+                  </div>
+
+                  <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-100">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">{subscriptionData.currentPlan.purchase_date ? 'Plan Purchased Date' : 'Plan Start Date'}</span>
+                    <p className="text-xs font-black text-slate-800 flex items-center gap-1.5" title="Plan purchase / activation date">
+                      <CalendarIcon className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                      <span className="truncate">{formatSubscriptionDate(subscriptionData.currentPlan.purchase_date || subscriptionData.currentPlan.activation_date, 'Not provided')}</span>
+                    </p>
+                  </div>
+
+                  <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-100">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Plan Expiry Date</span>
+                    <p className="text-xs font-black text-slate-800 flex items-center gap-1.5" title="Accurate expiration date in Asia/Kolkata">
+                      <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                      <span className="truncate">{formatSubscriptionDate(subscriptionData.currentPlan.expiry_date, 'Not provided')}</span>
+                    </p>
+                  </div>
+
+                  <div className={`p-3.5 rounded-xl border ${subscriptionData?.currentPlan?.status === 'ACTIVE'
+                    ? 'bg-emerald-50/70 border-emerald-200'
+                    : subscriptionData?.currentPlan?.status === 'EXPIRED'
+                      ? 'bg-rose-50/70 border-rose-200'
+                      : 'bg-amber-50/70 border-amber-200'
+                    }`}>
+                    <span className={`text-[10px] font-bold uppercase tracking-wider block mb-1 ${subscriptionData?.currentPlan?.status === 'ACTIVE'
+                      ? 'text-emerald-800'
+                      : subscriptionData?.currentPlan?.status === 'EXPIRED'
+                        ? 'text-rose-800'
+                        : 'text-amber-800'
+                      }`}>Subscription Status</span>
+                    <p className={`text-xs font-black flex items-center gap-1.5 ${subscriptionData?.currentPlan?.status === 'ACTIVE'
+                      ? 'text-emerald-800'
+                      : subscriptionData?.currentPlan?.status === 'EXPIRED'
+                        ? 'text-rose-800'
+                        : 'text-amber-800'
+                      }`}>
+                      <span className={`w-2 h-2 rounded-full ${subscriptionData?.currentPlan?.status === 'ACTIVE'
+                        ? 'bg-emerald-500 animate-pulse'
+                        : subscriptionData?.currentPlan?.status === 'EXPIRED'
+                          ? 'bg-rose-500'
+                          : 'bg-amber-500'
+                        }`}></span>
+                      <span>{subscriptionData.currentPlan.status}</span>
+                    </p>
+                  </div>
+                </div>
+
+                {/* Plan Features Checklist */}
+                <div className="pt-6">
+                  <span className="text-[11px] font-black uppercase tracking-wider text-slate-400 block mb-3">
+                    Plan Features
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+                    {(subscriptionData.currentPlan.features).map((feat, idx) => (
+                      <div key={idx} className="flex items-center gap-2 text-xs font-bold text-slate-700">
+                        <CheckCircle2 className="w-4 h-4 text-[#8B63B5] shrink-0" />
+                        <span>{feat}</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
-            </div>
 
             )}
 
@@ -2369,7 +2544,7 @@ const OwnerDashboard = () => {
                     <div>
                       <h3 className="text-base font-black text-slate-900">Upcoming Subscription Queue</h3>
                       <p className="text-xs text-slate-500 font-medium">
-                        Scheduled plans activate automatically after your current plan expires.
+                        Your next subscription will automatically activate when your current subscription expires.
                       </p>
                     </div>
                     <span className="text-[11px] font-black px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
@@ -2380,12 +2555,12 @@ const OwnerDashboard = () => {
                     const activationDate = nextPlan.formatted_activation_date || (nextPlan.scheduled_activation_date || nextPlan.activation_date ? formatDisplayDate(nextPlan.scheduled_activation_date || nextPlan.activation_date) : 'Not provided');
                     const expiryDate = nextPlan.formatted_expiration_date || (nextPlan.expiry_date ? formatDisplayDate(nextPlan.expiry_date) : 'Not provided');
                     const purchaseDate = nextPlan.purchase_date ? formatDisplayDate(nextPlan.purchase_date) : 'Not provided';
-                    const refId = nextPlan.transaction_id || nextPlan.reference_id || nextPlan.razorpay_payment_id || nextPlan.id || 'Not provided';
+                    const refId = nextPlan.transaction_id || 'Not provided';
                     const paymentStatus = String(nextPlan.payment_status || 'Not provided').toUpperCase();
                     const subStatus = String(nextPlan.status || 'SCHEDULED').toUpperCase();
                     return (
                       <div
-                        key={nextPlan.id || qIdx}
+                        key={nextPlan.subscription_id ?? qIdx}
                         className="card-white p-5 sm:p-6 rounded-2xl border-2 border-amber-400/50 bg-gradient-to-br from-amber-50/40 via-white to-amber-50/20 shadow-sm space-y-4"
                       >
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -2547,7 +2722,9 @@ const OwnerDashboard = () => {
                 <div>
                   <h3 className="text-lg font-black text-slate-900">Available Subscription Plans</h3>
                   <p className="text-xs text-slate-500 font-medium">
-                    Upgrade or switch your host plan at any time. New plans activate seamlessly according to scheduled activation terms.
+                    {isSubscriptionQueueFull
+                      ? 'You already have a scheduled plan. You can buy or renew once no plans are waiting to activate.'
+                      : 'You can have one active plan and schedule one additional plan. It starts when your current plan expires.'}
                   </p>
                 </div>
               </div>
@@ -2557,7 +2734,7 @@ const OwnerDashboard = () => {
                   const state = ownerSubscriptionService.getPlanState(subscriptionData, plan.id);
                   const isCurrentActive = state === 'current';
                   const isUpcoming = state === 'scheduled';
-                  const paymentPending = paymentsByPlan[plan.id];
+                  const paymentPending = pendingPayments[plan.id];
                   const isPurchasing = purchasingPlanId === plan.id;
 
                   return (
@@ -2627,14 +2804,25 @@ const OwnerDashboard = () => {
                         {checkoutError?.id === plan.id && (
                           <p role="alert" className="mb-2 text-xs text-red-700">{checkoutError.message}</p>
                         )}
-                        {isCurrentActive ? (
+                        {isCurrentActive && isSubscriptionQueueFull ? (
                           <button
                             type="button"
                             disabled
-                            className="w-full py-2.5 px-4 rounded-xl bg-emerald-50 text-emerald-800 font-black text-xs text-center border-2 border-emerald-300 flex items-center justify-center gap-2 shadow-xs cursor-default"
+                            title="You already have a scheduled subscription."
+                            className={disabledPlanStyle}
                           >
-                            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                            <CheckCircle2 className="w-4 h-4 text-inherit! stroke-current!" />
                             <span>Current Plan</span>
+                          </button>
+                        ) : isCurrentActive && !paymentPending ? (
+                          <button
+                            type="button"
+                            onClick={() => handlePurchasePlan(plan)}
+                            disabled={loadingSubscription || subscriptionError || isPurchasing || purchasingPlanId !== null}
+                            className="w-full py-2.5 px-4 rounded-xl bg-[#8B63B5] hover:bg-[#764EA0] text-white font-black text-xs transition-colors shadow-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                          >
+                            <CreditCard className="w-3.5 h-3.5" />
+                            <span>{isPurchasing ? 'Processing Order...' : `Renew ${plan.name.split(' ')[0]} (₹${plan.price.toLocaleString('en-IN')}/year)`}</span>
                           </button>
                         ) : paymentPending && !isUpcoming ? (
                           <button type="button" disabled={loadingSubscription || isPurchasing}
@@ -2648,7 +2836,7 @@ const OwnerDashboard = () => {
                           <button
                             type="button"
                             disabled
-                            className="w-full py-2.5 px-4 rounded-xl bg-amber-50 text-amber-800 font-bold text-xs text-center cursor-not-allowed border border-amber-200"
+                            className={disabledPlanStyle}
                           >
                             Scheduled
                           </button>
@@ -2656,16 +2844,16 @@ const OwnerDashboard = () => {
                           <button
                             type="button"
                             disabled
-                            title="You can have only one active subscription and one upcoming subscription at a time."
-                            className="w-full py-2.5 px-4 rounded-xl bg-slate-100 text-slate-500 font-bold text-xs text-center cursor-not-allowed border border-slate-200"
+                            title="You already have a scheduled subscription."
+                            className={disabledPlanStyle}
                           >
-                            Queue Full
+                            Purchase Plan Limit Reached
                           </button>
                         ) : (
                           <button
                             type="button"
                             onClick={() => handlePurchasePlan(plan)}
-                            disabled={state !== 'available' || loadingSubscription || isPurchasing || purchasingPlanId !== null}
+                            disabled={state === 'unavailable' || loadingSubscription || subscriptionError || isPurchasing || purchasingPlanId !== null}
                             className="w-full py-2.5 px-4 rounded-xl bg-[#8B63B5] hover:bg-[#764EA0] text-white font-black text-xs transition-colors shadow-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                           >
                             <CreditCard className="w-3.5 h-3.5" />
@@ -3370,11 +3558,10 @@ const OwnerDashboard = () => {
                       key={tf.id}
                       type="button"
                       onClick={() => setAnalyticsTimeframe(tf.id)}
-                      className={`px-3 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                        analyticsTimeframe === tf.id
-                          ? 'bg-white text-violet-700 shadow-xs'
-                          : 'text-slate-500 hover:text-slate-800'
-                      }`}
+                      className={`px-3 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${analyticsTimeframe === tf.id
+                        ? 'bg-white text-violet-700 shadow-xs'
+                        : 'text-slate-500 hover:text-slate-800'
+                        }`}
                     >
                       {tf.label}
                     </button>
@@ -3425,17 +3612,15 @@ const OwnerDashboard = () => {
                           )}
                           <div
                             style={{ height: `${pct > 0 ? Math.max(6, pct) : 0}%` }}
-                            className={`w-full rounded-t-lg transition-all duration-300 ${
-                              analyticsTimeframe === '30D'
-                                ? 'max-w-[18px]'
-                                : analyticsTimeframe === '1Y'
-                                  ? 'max-w-[34px]'
-                                  : 'max-w-[44px]'
-                            } ${
-                              hoveredBarIndex === idx
+                            className={`w-full rounded-t-lg transition-all duration-300 ${analyticsTimeframe === '30D'
+                              ? 'max-w-[18px]'
+                              : analyticsTimeframe === '1Y'
+                                ? 'max-w-[34px]'
+                                : 'max-w-[44px]'
+                              } ${hoveredBarIndex === idx
                                 ? 'bg-gradient-to-t from-violet-200/35 via-violet-400 to-violet-600'
                                 : 'bg-gradient-to-t from-violet-100/15 via-violet-300/75 to-violet-500'
-                            }`}
+                              }`}
                           />
                         </div>
                       );
@@ -3617,7 +3802,10 @@ const OwnerDashboard = () => {
                   <span className="text-xs font-bold text-slate-500">Hotel:</span>
                   <select
                     value={selectedHotelFilter}
-                    onChange={(e) => setSelectedHotelFilter(e.target.value)}
+                    onChange={(e) => {
+                      setSelectedHotelFilter(e.target.value);
+                      setBookingPage(1);
+                    }}
                     className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-extrabold text-slate-800 outline-none focus:border-teal-600 focus:bg-white cursor-pointer"
                   >
                     <option value="ALL">All Properties</option>
@@ -4449,81 +4637,308 @@ const OwnerDashboard = () => {
           <div className="space-y-6 animate-fade-in">
             <form id="owner-settings-form" onSubmit={handleSaveSettings} className="space-y-6">
               {/* 1. Personal Host Information Sub-Section */}
-              {(activeTab === 'SETTING_PROFILE' || activeTab === 'SETTINGS') && (
-                <div className="card-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
-                  <h3 className="text-base font-black text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-3">
-                    <User className="w-4 h-4 text-rose-600" /> {t('profile_info')}
-                  </h3>
+              {(activeTab === 'SETTING_PROFILE' || activeTab === 'SETTINGS') && (() => {
+                const fullName = `${profileForm.first_name || ''} ${profileForm.last_name || ''}`.trim() || profileMeta.username || 'Hotel Owner';
+                const initials = (
+                  `${profileForm.first_name?.[0] || ''}${profileForm.last_name?.[0] || ''}`.trim() ||
+                  (profileMeta.username?.[0] || 'H')
+                ).toUpperCase();
+                const accountStatus = profileMeta.is_blocked
+                  ? { label: 'Blocked', cls: 'bg-rose-50 text-rose-700 border-rose-200' }
+                  : !profileMeta.is_active
+                    ? { label: 'Inactive', cls: 'bg-amber-50 text-amber-800 border-amber-200' }
+                    : { label: 'Active', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
+                const roleLabel = String(profileMeta.role || 'HOTEL_OWNER')
+                  .replace(/_/g, ' ')
+                  .replace(/\b\w/g, (c) => c.toUpperCase());
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1.5">
-                        {t('first_name')}
-                      </label>
-                      <input
-                        type="text"
-                        value={profileForm.first_name}
-                        onChange={(e) => setProfileForm({ ...profileForm, first_name: e.target.value })}
-                        placeholder={t('first_name')}
-                        className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5] focus:bg-white"
-                      />
+                return (
+                  <div className="space-y-6">
+                    {loadingProfile && (
+                      <div className="card-white p-4 rounded-2xl border border-slate-200 text-xs font-bold text-slate-600">
+                        Loading profile...
+                      </div>
+                    )}
+                    {profileError && (
+                      <div className="card-white p-4 rounded-2xl border border-rose-200 bg-rose-50 flex items-center justify-between gap-3">
+                        <span className="text-xs font-bold text-rose-700">{profileError}</span>
+                        <button
+                          type="button"
+                          onClick={fetchOwnerProfile}
+                          className="text-xs font-black text-rose-800 underline cursor-pointer shrink-0"
+                        >
+                          Retry
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Profile Header */}
+                    <div className="card-white p-6 rounded-3xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center gap-5">
+                      <div className="relative shrink-0 self-start sm:self-center">
+                        <div className="w-20 h-20 rounded-full overflow-hidden border-2 border-[#8B63B5]/30 bg-[#F4EFFA] flex items-center justify-center text-xl font-black text-[#8B63B5]">
+                          {profileMeta.avatar && !profileAvatarError ? (
+                            <img
+                              src={profileMeta.avatar}
+                              alt={fullName}
+                              onError={() => setProfileAvatarError(true)}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <span>{initials}</span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          disabled={uploadingAvatar}
+                          onClick={() => avatarInputRef.current?.click()}
+                          title="Change Profile Photo"
+                          className="absolute -bottom-1 -right-1 w-8 h-8 rounded-full bg-[#8B63B5] hover:bg-[#764EA0] text-white flex items-center justify-center border-2 border-white shadow-sm cursor-pointer disabled:opacity-50"
+                        >
+                          <Camera className="w-4 h-4" />
+                        </button>
+                        <input
+                          ref={avatarInputRef}
+                          type="file"
+                          accept="image/*"
+                          onChange={handleAvatarChange}
+                          className="hidden"
+                        />
+                      </div>
+
+                      <div className="flex-1 min-w-0 space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h2 className="text-xl font-black text-slate-900 truncate">{fullName}</h2>
+                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#F4EFFA] text-[#8B63B5] border border-[#E4D7F5]">
+                            {roleLabel}
+                          </span>
+                          <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border inline-flex items-center gap-1 ${profileMeta.is_email_verified ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'}`}>
+                            {profileMeta.is_email_verified ? <CheckCircle2 className="w-3 h-3" /> : <ShieldAlert className="w-3 h-3" />}
+                            {profileMeta.is_email_verified ? 'Verified' : 'Not Verified'}
+                          </span>
+                        </div>
+                        <p className="text-xs font-bold text-slate-500">
+                          {profileMeta.username ? `@${profileMeta.username}` : 'Not provided'}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-4 pt-1 text-xs font-semibold text-slate-600">
+                          <span>Member Since: <strong className="text-slate-900">{profileMeta.created_at ? formatDisplayDate(profileMeta.created_at) : 'Not provided'}</strong></span>
+                        </div>
+                      </div>
                     </div>
 
-                    <div>
-                      <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1.5">
-                        {t('last_name')}
-                      </label>
-                      <input
-                        type="text"
-                        value={profileForm.last_name}
-                        onChange={(e) => setProfileForm({ ...profileForm, last_name: e.target.value })}
-                        placeholder={t('last_name')}
-                        className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5] focus:bg-white"
-                      />
+                    {/* Profile Information */}
+                    <div className="card-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
+                      <h3 className="text-base font-black text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-3">
+                        <User className="w-4 h-4 text-rose-600" /> {t('profile_info')}
+                      </h3>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                          <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1.5">
+                            {t('first_name')}
+                          </label>
+                          <input
+                            type="text"
+                            value={profileForm.first_name}
+                            onChange={(e) => setProfileForm({ ...profileForm, first_name: e.target.value })}
+                            placeholder={t('first_name')}
+                            className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5] focus:bg-white"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1.5">
+                            {t('last_name')}
+                          </label>
+                          <input
+                            type="text"
+                            value={profileForm.last_name}
+                            onChange={(e) => setProfileForm({ ...profileForm, last_name: e.target.value })}
+                            placeholder={t('last_name')}
+                            className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5] focus:bg-white"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                          <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1.5">
+                            Username
+                          </label>
+                          <input
+                            type="text"
+                            disabled
+                            value={profileMeta.username || 'Not provided'}
+                            className="w-full px-4 py-2.5 bg-slate-100 border border-slate-200 rounded-xl text-xs font-bold text-slate-500 cursor-not-allowed"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="flex items-center justify-between text-xs font-black uppercase tracking-wider text-slate-800 mb-1.5">
+                            <span>{t('email_address')}</span>
+                            <span className={`text-[10px] font-black px-2 py-0.5 rounded-full border normal-case tracking-normal ${profileMeta.is_email_verified ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'}`}>
+                              {profileMeta.is_email_verified ? 'Verified' : 'Not Verified'}
+                            </span>
+                          </label>
+                          <input
+                            type="email"
+                            disabled
+                            value={profileForm.email || 'Not provided'}
+                            className="w-full px-4 py-2.5 bg-slate-100 border border-slate-200 rounded-xl text-xs font-bold text-slate-500 cursor-not-allowed"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                          <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1.5">
+                            {t('mobile_number')}
+                          </label>
+                          <input
+                            type="text"
+                            value={profileForm.phone_number}
+                            onChange={(e) => setProfileForm({ ...profileForm, phone_number: e.target.value })}
+                            placeholder="+91 98765 43210"
+                            className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5] focus:bg-white"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1.5">
+                            Date of Birth
+                          </label>
+                          <input
+                            type="date"
+                            value={profileForm.dob || ''}
+                            onChange={(e) => setProfileForm({ ...profileForm, dob: e.target.value })}
+                            className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5] focus:bg-white"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1.5">
+                          {t('bio')}
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={profileForm.bio}
+                          onChange={(e) => setProfileForm({ ...profileForm, bio: e.target.value })}
+                          placeholder="Brief bio about your hospitality chain or hotel management background..."
+                          className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5] focus:bg-white"
+                        ></textarea>
+                      </div>
                     </div>
+
+                    {/* Account & Security */}
+                    <div className="card-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                        <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+                          <ShieldCheck className="w-4 h-4 text-[#8B63B5]" /> Account & Security
+                        </h3>
+                        <button
+                          type="button"
+                          onClick={() => setShowPasswordModal(true)}
+                          className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Lock className="w-3.5 h-3.5" /> Change Password
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                        <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Email Verification</span>
+                          <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black border ${profileMeta.is_email_verified ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'}`}>
+                            {profileMeta.is_email_verified ? 'Verified' : 'Not Verified'}
+                          </span>
+                        </div>
+                        <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Account Status</span>
+                          <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black border ${accountStatus.cls}`}>
+                            {accountStatus.label}
+                          </span>
+                        </div>
+                        <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Account Created</span>
+                          <span className="text-xs font-black text-slate-800">
+                            {profileMeta.created_at ? formatDisplayDate(profileMeta.created_at) : 'Not provided'}
+                          </span>
+                        </div>
+                        <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Last Updated</span>
+                          <span className="text-xs font-black text-slate-800">
+                            {profileMeta.updated_at ? formatDisplayDate(profileMeta.updated_at) : 'Not provided'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Change Password Modal */}
+                    {showPasswordModal && (
+                      <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+                        <div className="bg-white rounded-3xl border border-slate-200 shadow-xl w-full max-w-md p-6 space-y-4">
+                          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                            <h4 className="text-base font-black text-slate-900 flex items-center gap-2">
+                              <Lock className="w-4 h-4 text-[#8B63B5]" /> Change Password
+                            </h4>
+                            <button
+                              type="button"
+                              onClick={() => setShowPasswordModal(false)}
+                              className="p-1.5 rounded-xl hover:bg-slate-100 text-slate-500 cursor-pointer"
+                            >
+                              <X className="w-4 h-4" />
+                            </button>
+                          </div>
+                          <div className="space-y-3">
+                            <div>
+                              <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1">Current Password</label>
+                              <input
+                                type="password"
+                                value={passwordForm.old_password}
+                                onChange={(e) => setPasswordForm({ ...passwordForm, old_password: e.target.value })}
+                                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5] focus:bg-white"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1">New Password</label>
+                              <input
+                                type="password"
+                                value={passwordForm.new_password}
+                                onChange={(e) => setPasswordForm({ ...passwordForm, new_password: e.target.value })}
+                                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5] focus:bg-white"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1">Confirm New Password</label>
+                              <input
+                                type="password"
+                                value={passwordForm.confirm_password}
+                                onChange={(e) => setPasswordForm({ ...passwordForm, confirm_password: e.target.value })}
+                                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5] focus:bg-white"
+                              />
+                            </div>
+                          </div>
+                          <div className="flex items-center justify-end gap-2 pt-2">
+                            <button
+                              type="button"
+                              onClick={() => setShowPasswordModal(false)}
+                              className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="button"
+                              disabled={changingPassword}
+                              onClick={handleChangePassword}
+                              className="px-4 py-2 rounded-xl bg-[#8B63B5] hover:bg-[#764EA0] text-white text-xs font-black cursor-pointer disabled:opacity-50"
+                            >
+                              {changingPassword ? 'Updating...' : 'Update Password'}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1.5">
-                        {t('email_address')}
-                      </label>
-                      <input
-                        type="email"
-                        disabled
-                        value={profileForm.email}
-                        className="w-full px-4 py-2.5 bg-slate-100 border border-slate-200 rounded-xl text-xs font-bold text-slate-500 cursor-not-allowed"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1.5">
-                        {t('mobile_number')}
-                      </label>
-                      <input
-                        type="text"
-                        value={profileForm.phone_number}
-                        onChange={(e) => setProfileForm({ ...profileForm, phone_number: e.target.value })}
-                        placeholder="+91 98765 43210"
-                        className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5] focus:bg-white"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1.5">
-                      {t('bio')}
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={profileForm.bio}
-                      onChange={(e) => setProfileForm({ ...profileForm, bio: e.target.value })}
-                      placeholder="Brief bio about your hospitality chain or hotel management background..."
-                      className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-[#8B63B5] focus:bg-white"
-                    ></textarea>
-                  </div>
-                </div>
-              )}
+                );
+              })()}
 
               {/* 3. Verified Payout Destination (Bank Account / UPI) Sub-Section */}
               {(activeTab === 'SETTING_PAYOUT' || activeTab === 'SETTINGS') && (
@@ -4939,8 +5354,8 @@ const OwnerDashboard = () => {
               const netPayable = isFullRefund
                 ? 0
                 : effectiveRefund > 0
-                ? Math.max(0, gross - fee - effectiveRefund)
-                : parseFloat(selectedStatement.net_amount ?? Math.max(0, gross - fee));
+                  ? Math.max(0, gross - fee - effectiveRefund)
+                  : parseFloat(selectedStatement.net_amount ?? Math.max(0, gross - fee));
 
               return (
                 <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
@@ -5362,7 +5777,15 @@ const OwnerDashboard = () => {
                 <div>
                   <span className="text-[10px] text-slate-400 font-bold uppercase block">Estimated Arrival Time</span>
                   <span className="text-xs font-bold text-slate-800">
-                    {selectedBookingForDetails.estimated_arrival_time || '12:00 PM - 02:00 PM'}
+                    {selectedBookingForDetails.estimated_arrival_time || 'Not specified'}
+                  </span>
+                </div>
+                <div className="sm:col-span-2">
+                  <span className="text-[10px] text-slate-400 font-bold uppercase block">Special Requests</span>
+                  <span className="text-xs font-bold text-slate-800">
+                    {selectedBookingForDetails.special_requests && String(selectedBookingForDetails.special_requests).trim()
+                      ? selectedBookingForDetails.special_requests
+                      : 'No special requests'}
                   </span>
                 </div>
               </div>
@@ -5389,10 +5812,16 @@ const OwnerDashboard = () => {
                 <div>
                   <span className="text-[10px] text-slate-400 font-bold uppercase block">Check-in Date</span>
                   <span className="text-xs font-black text-slate-900">{formatDisplayDate(selectedBookingForDetails.check_in)}</span>
+                  <span className="text-[11px] text-slate-500 font-medium block">
+                    Hotel Check-in Time: {selectedBookingForDetails.hotel_details?.check_in_time || 'Not provided'}
+                  </span>
                 </div>
                 <div>
                   <span className="text-[10px] text-slate-400 font-bold uppercase block">Check-out Date</span>
                   <span className="text-xs font-black text-slate-900">{formatDisplayDate(selectedBookingForDetails.check_out)}</span>
+                  <span className="text-[11px] text-slate-500 font-medium block">
+                    Hotel Check-out Time: {selectedBookingForDetails.hotel_details?.check_out_time || 'Not provided'}
+                  </span>
                 </div>
                 <div>
                   <span className="text-[10px] text-slate-400 font-bold uppercase block">Duration & Guests</span>
@@ -5401,40 +5830,110 @@ const OwnerDashboard = () => {
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-slate-400 font-bold uppercase block">Meal Plan</span>
-                  <span className="text-xs font-bold text-slate-800">{selectedBookingForDetails.meal_plan || 'Room Only'}</span>
+                  <span className="text-[10px] text-slate-400 font-bold uppercase block">Selected Meal Plan</span>
+                  <span className="text-xs font-bold text-slate-800">
+                    {(() => {
+                      const rawPlan = String(selectedBookingForDetails.meal_plan || 'ROOM_ONLY').trim().toUpperCase();
+                      const planLabels = {
+                        ROOM_ONLY: 'Room Only',
+                        RO: 'Room Only',
+                        BREAKFAST: 'Breakfast Included',
+                        WITH_BREAKFAST: 'Breakfast Included',
+                        BB: 'Breakfast Included',
+                        HALF_BOARD: 'Half Board',
+                        HB: 'Half Board',
+                        FULL_BOARD: 'Full Board',
+                        FB: 'Full Board',
+                        ALL_INCLUSIVE: 'All Inclusive',
+                        AI: 'All Inclusive',
+                      };
+                      return planLabels[rawPlan] || selectedBookingForDetails.meal_plan || 'Room Only';
+                    })()}
+                  </span>
                 </div>
               </div>
             </div>
 
-            {/* Financial Ledger & Price Breakdown */}
+            {/* Price Breakdown */}
+            {(() => {
+              const bCurrency = String(selectedBookingForDetails.currency || 'INR').trim().toUpperCase();
+              const fmtMoney = (val) => {
+                const num = parseFloat(val ?? 0);
+                if (!Number.isFinite(num)) return '—';
+                try {
+                  return num.toLocaleString('en-IN', { style: 'currency', currency: bCurrency, minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                } catch {
+                  return `${bCurrency} ${num.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+                }
+              };
+              const nights = Number(selectedBookingForDetails.number_of_nights ?? 1);
+              return (
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
+                  <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-2 mb-2">
+                    <CreditCard className="w-4 h-4 text-[#8B63B5]" /> Price Breakdown
+                  </h4>
+                  <div className="flex justify-between text-slate-600">
+                    <span>Room Charges ({nights} {nights === 1 ? 'Night' : 'Nights'}):</span>
+                    <span className="font-bold text-slate-900">{fmtMoney(selectedBookingForDetails.subtotal ?? selectedBookingForDetails.total_amount)}</span>
+                  </div>
+                  <div className="flex justify-between text-slate-600">
+                    <span>Cleaning Fee:</span>
+                    <span className="font-bold text-slate-900">{fmtMoney(selectedBookingForDetails.cleaning_fee ?? 0)}</span>
+                  </div>
+                  <div className="flex justify-between text-slate-600">
+                    <span>Service Fee:</span>
+                    <span className="font-bold text-slate-900">{fmtMoney(selectedBookingForDetails.service_fee ?? 0)}</span>
+                  </div>
+                  <div className="flex justify-between text-slate-600">
+                    <span>Taxes:</span>
+                    <span className="font-bold text-slate-900">{fmtMoney(selectedBookingForDetails.taxes ?? 0)}</span>
+                  </div>
+                  <div className="flex justify-between text-slate-600">
+                    <span>Discount:</span>
+                    <span className="font-bold text-slate-900">{fmtMoney(selectedBookingForDetails.discount ?? 0)}</span>
+                  </div>
+                  <div className="border-t border-slate-200 pt-2 flex justify-between items-center text-sm font-black text-slate-900">
+                    <span>Total Amount:</span>
+                    <span className="text-lg text-[#8B63B5]">{fmtMoney(selectedBookingForDetails.total_amount)}</span>
+                  </div>
+                  <div className="flex items-center justify-between pt-1 text-[11px] font-semibold text-slate-500">
+                    <span>Payment Status: <strong className="text-emerald-700">{selectedBookingForDetails.payment_status}</strong></span>
+                    <span>Booking Status: <strong className="text-slate-900">{selectedBookingForDetails.booking_status}</strong></span>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* Booking Confirmation */}
             <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
-              <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-2 mb-2">
-                <CreditCard className="w-4 h-4 text-[#8B63B5]" /> Payment & Billing Summary
+              <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-[#8B63B5]" /> Booking Confirmation
               </h4>
-              <div className="flex justify-between text-slate-600">
-                <span>Room Rate ({selectedBookingForDetails.number_of_nights} nights):</span>
-                <span className="font-bold text-slate-900">₹{parseFloat(selectedBookingForDetails.subtotal || selectedBookingForDetails.total_amount).toLocaleString('en-IN')}</span>
-              </div>
-              {parseFloat(selectedBookingForDetails.taxes || 0) > 0 && (
-                <div className="flex justify-between text-slate-600">
-                  <span>Taxes & GST:</span>
-                  <span className="font-bold text-slate-900">₹{parseFloat(selectedBookingForDetails.taxes).toLocaleString('en-IN')}</span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <span className="text-[10px] text-slate-400 font-bold uppercase block">Confirmed At</span>
+                  <span className="font-bold text-slate-900">
+                    {selectedBookingForDetails.confirmed_at
+                      ? new Date(selectedBookingForDetails.confirmed_at).toLocaleString('en-IN')
+                      : 'Not confirmed yet'}
+                  </span>
                 </div>
-              )}
-              {parseFloat(selectedBookingForDetails.discount || 0) > 0 && (
-                <div className="flex justify-between text-emerald-600">
-                  <span>Promotional Discount:</span>
-                  <span className="font-bold">-₹{parseFloat(selectedBookingForDetails.discount).toLocaleString('en-IN')}</span>
+                <div>
+                  <span className="text-[10px] text-slate-400 font-bold uppercase block">Confirmation Email</span>
+                  {selectedBookingForDetails.confirmation_email_sent === true ? (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black border mt-0.5 bg-emerald-50 text-emerald-700 border-emerald-200">
+                      Sent
+                    </span>
+                  ) : selectedBookingForDetails.confirmation_email_sent === false ? (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black border mt-0.5 bg-rose-50 text-rose-700 border-rose-200">
+                      Not Sent
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black border mt-0.5 bg-slate-100 text-slate-600 border-slate-200">
+                      Not available
+                    </span>
+                  )}
                 </div>
-              )}
-              <div className="border-t border-slate-200 pt-2 flex justify-between items-center text-sm font-black text-slate-900">
-                <span>Total Amount Paid / Payable:</span>
-                <span className="text-lg text-[#8B63B5]">₹{parseFloat(selectedBookingForDetails.total_amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
-              </div>
-              <div className="flex items-center justify-between pt-1 text-[11px] font-semibold text-slate-500">
-                <span>Payment Status: <strong className="text-emerald-700">{selectedBookingForDetails.payment_status}</strong></span>
-                <span>Booking Status: <strong className="text-slate-900">{selectedBookingForDetails.booking_status}</strong></span>
               </div>
             </div>
 
@@ -5479,21 +5978,33 @@ const OwnerDashboard = () => {
                   </p>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-slate-700 bg-white p-3 rounded-xl border border-amber-200/60">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-slate-700 bg-white p-3 rounded-xl border border-amber-200/60">
                   <div>
                     <span className="text-[10px] text-slate-400 font-bold block uppercase">Policy Applied</span>
                     <span className="font-bold text-slate-900 text-[11px] block truncate">{selectedBookingForDetails.applied_cancellation_policy || 'Tiered Policy'}</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-slate-400 font-bold block uppercase">Cancellation Fee %</span>
+                    <span className="font-bold text-slate-900">{selectedBookingForDetails.cancellation_fee_percentage != null ? `${selectedBookingForDetails.cancellation_fee_percentage}%` : 'Not provided'}</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-slate-400 font-bold block uppercase">Calculated On</span>
+                    <span className="font-bold text-slate-900">
+                      {selectedBookingForDetails.cancellation_calculated_at
+                        ? new Date(selectedBookingForDetails.cancellation_calculated_at).toLocaleString('en-IN')
+                        : 'Not provided'}
+                    </span>
                   </div>
                   <div>
                     <span className="text-[10px] text-slate-400 font-bold block uppercase">Total Paid</span>
                     <span className="font-bold text-slate-900">₹{selectedBookingForDetails.total_amount}</span>
                   </div>
                   <div>
-                    <span className="text-[10px] text-rose-500 font-bold block uppercase">Fee Retained By You</span>
-                    <span className="font-black text-rose-600">₹{selectedBookingForDetails.cancellation_charge || '0.00'}</span>
+                    <span className="text-[10px] text-rose-500 font-bold block uppercase">Cancellation Charges</span>
+                    <span className="font-black text-rose-600">₹{selectedBookingForDetails.cancellation_charge ?? selectedBookingForDetails.cancellation_charges ?? '0.00'}</span>
                   </div>
                   <div>
-                    <span className="text-[10px] text-emerald-600 font-bold block uppercase">Estimated Refund Due</span>
+                    <span className="text-[10px] text-emerald-600 font-bold block uppercase">Refundable Amount</span>
                     <span className="font-black text-emerald-700 text-sm">₹{selectedBookingForDetails.refundable_amount || '0.00'}</span>
                   </div>
                 </div>

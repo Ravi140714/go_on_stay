@@ -493,56 +493,20 @@ const Profile = () => {
         {activeTab === 'settings' && (
           <div className="space-y-6">
             
-            {/* Language & Currency Card */}
+            {/* Currency Card */}
             <div className="card-white p-3.5 md:p-8 border border-slate-200 shadow-md space-y-4 md:space-y-6">
               <div className="border-b border-slate-100 pb-4">
                 <h2 className="text-lg font-black text-slate-900 flex items-center gap-2">
-                  <Globe className="w-5 h-5 text-[#8B63B5]" />
-                  Language & Currency Preferences
+                  <DollarSign className="w-5 h-5 text-[#8B63B5]" />
+                  Currency Preferences
                 </h2>
                 <p className="text-xs text-slate-500 mt-1">
-                  Choose your preferred application display language and currency format
+                  Choose your preferred currency format
                 </p>
               </div>
 
-              {/* Language Selection */}
-              <div className="space-y-3">
-                <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                  <Languages className="w-4 h-4 text-[#8B63B5]" /> Display Language
-                </label>
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                  {languagesList.map((lang) => {
-                    const isSelected = currentLang === lang.code;
-                    return (
-                      <button
-                        key={lang.code}
-                        type="button"
-                        onClick={() => {
-                          changeLanguage(lang.code);
-                          showToast(`Language changed to ${lang.name}!`);
-                        }}
-                        className={`p-3 rounded-2xl border text-left flex items-center justify-between transition-all ${
-                          isSelected
-                            ? 'bg-[#F4EFFA] border-rose-600 text-rose-900 ring-2 ring-[#8B63B5]/20 font-black'
-                            : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50 font-semibold'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2 truncate">
-                          <span className="text-base">{lang.flag}</span>
-                          <div className="truncate">
-                            <div className="text-xs truncate">{lang.native}</div>
-                            <div className="text-[10px] text-slate-400 truncate">{lang.name}</div>
-                          </div>
-                        </div>
-                        {isSelected && <Check className="w-4 h-4 text-[#8B63B5] shrink-0" />}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
               {/* Currency Selection */}
-              <div className="space-y-3 pt-4 border-t border-slate-100">
+              <div className="space-y-3">
                 <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
                   <DollarSign className="w-4 h-4 text-[#8B63B5]" /> Preferred Currency
                 </label>

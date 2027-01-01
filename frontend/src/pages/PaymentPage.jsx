@@ -8,6 +8,7 @@ import api from '../services/api';
 import { paymentService, bookingService, roomService } from '../services';
 import { useAuth } from '../context/AuthContext';
 import { loadRazorpay } from '../utils/loadRazorpay';
+import { checkoutKeyError } from '../utils/checkoutKey';
 import { useLanguage } from '../context/LanguageContext';
 import { parseApiError } from '../utils/errorHandler';
 import GoOnStayLoader from '../components/GoOnStayLoader';
@@ -255,6 +256,11 @@ const PaymentPage = () => {
       return;
     }
 
+    const keyError = checkoutKeyError(paymentOrder.key_id, paymentOrder.order_id);
+    if (keyError) {
+      showToast(keyError, 'error');
+      return;
+    }
     const sdkLoaded = await loadRazorpay();
     if (!sdkLoaded || !window.Razorpay) {
       const msg = 'Razorpay Checkout SDK script failed to load. Please check your internet connection.';

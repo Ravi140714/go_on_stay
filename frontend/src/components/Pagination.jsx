@@ -81,7 +81,7 @@ const Pagination = ({
           type="button"
           onClick={() => onPageChange(1)}
           disabled={currentPage === 1}
-          className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:border-slate-300 text-xs transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+          className="p-1.5 rounded-full border border-[#E2E8F0] bg-white text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A] text-xs transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
           title="First Page"
           aria-label="Go to first page"
         >

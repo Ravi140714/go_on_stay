@@ -37,7 +37,10 @@ export const LanguageProvider = ({ children }) => {
   const user = auth.user;
 
   const [currentLang, setCurrentLang] = useState(() => {
-    return localStorage.getItem('bmr_lang') || 'en';
+    try {
+      localStorage.setItem('bmr_lang', 'en');
+    } catch {}
+    return 'en';
   });
 
   const [currentCurrency, setCurrentCurrency] = useState(() => {
@@ -47,15 +50,14 @@ export const LanguageProvider = ({ children }) => {
   const [updatingLang, setUpdatingLang] = useState(false);
   const [updatingCurrency, setUpdatingCurrency] = useState(false);
 
-  // Sync state whenever backend user profile loads or preferences change
+  // Keep GoOnStay permanently in English; only sync currency
   useEffect(() => {
-    if (user?.preferred_language) {
-      const code = user.preferred_language.toLowerCase();
-      if (translations[code] && code !== currentLang) {
-        setCurrentLang(code);
-        localStorage.setItem('bmr_lang', code);
-      }
+    if (currentLang !== 'en') {
+      setCurrentLang('en');
     }
+    try {
+      localStorage.setItem('bmr_lang', 'en');
+    } catch {}
     if (user?.preferred_currency && user.preferred_currency !== currentCurrency) {
       const curr = BACKEND_SUPPORTED_CURRENCIES.includes(user.preferred_currency)
         ? user.preferred_currency
@@ -63,40 +65,13 @@ export const LanguageProvider = ({ children }) => {
       setCurrentCurrency(curr);
       localStorage.setItem('bmr_currency', curr);
     }
-  }, [user?.preferred_language, user?.preferred_currency]);
+  }, [user?.preferred_currency]);
 
-  const changeLanguage = async (langCode) => {
-    const code = langCode.split('-')[0].toLowerCase();
-    const validLang = translations[code] ? code : 'en';
-
-    if (validLang === currentLang || updatingLang) return;
-
-    const previousLang = currentLang;
-    setCurrentLang(validLang);
-    localStorage.setItem('bmr_lang', validLang);
-
-    const token = localStorage.getItem('accessToken');
-    if (token) {
-      setUpdatingLang(true);
-      try {
-        // Backend User model choices: en, hi, gu
-        const backendLangCode = BACKEND_SUPPORTED_LANGS.includes(validLang) ? validLang : 'en';
-        await profileService.updateLanguagePreference(backendLangCode);
-        if (auth.updateProfile) {
-          auth.updateProfile({ preferred_language: backendLangCode });
-        }
-      } catch (err) {
-        console.warn('Could not sync preferred language to backend:', err);
-        // Do not falsely show a saved preference if user is authenticated and backend fails
-        setCurrentLang(previousLang);
-        localStorage.setItem('bmr_lang', previousLang);
-        if (auth.showToast) {
-          auth.showToast('Failed to save language preference to your account.', 'error');
-        }
-      } finally {
-        setUpdatingLang(false);
-      }
-    }
+  const changeLanguage = async () => {
+    setCurrentLang('en');
+    try {
+      localStorage.setItem('bmr_lang', 'en');
+    } catch {}
   };
 
   const changeCurrency = async (currencyCode) => {

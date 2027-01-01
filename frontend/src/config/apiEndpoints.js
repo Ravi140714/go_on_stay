@@ -33,6 +33,7 @@ export const ENDPOINTS = {
     SEARCH: '/hotels/search/',
     AMENITIES: '/hotels/amenities/',
     OWNER_HOTELS: '/hotels/owner-hotels/',
+    OWNER_DASHBOARD: '/hotels/owner/dashboard/',
     DETAIL: (id) => `/hotels/${id}/`,
     SUBMIT_APPROVAL: (id) => `/hotels/${id}/submit/`,
     APPROVAL: (id) => `/hotels/${id}/approval/`,

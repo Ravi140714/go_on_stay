@@ -1,4 +1,5 @@
-﻿import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
+import { checkoutKeyError } from "../utils/checkoutKey";
 import { useNavigate, Link } from 'react-router-dom';
 import {
   Building2, User, Mail, Phone, Lock, CheckCircle2, ShieldCheck,
@@ -112,7 +113,7 @@ const SUBSCRIPTION_PLANS = [
 
 const BecomeHost = () => {
   const navigate = useNavigate();
-  const { register, becomeHost, showToast } = useAuth();
+  const { register, becomeHost, showToast, user } = useAuth();
 
   const [step, setStep] = useState(1);
   const [addressSuggestions, setAddressSuggestions] = useState([]);
@@ -540,6 +541,14 @@ const BecomeHost = () => {
 
     setPaymentProcessing(true);
     try {
+      if (user?.id) {
+        const latest = await ownerSubscriptionService.getSubscriptionData();
+        if (ownerSubscriptionService.hasScheduledPlan(latest)) {
+          setPaymentProcessing(false);
+          showToast('You already have a scheduled subscription.', 'warning');
+          return;
+        }
+      }
       // 1. Ensure Razorpay SDK is loaded
       const isLoaded = await loadRazorpayScript();
       if (!isLoaded || !window.Razorpay) {
@@ -548,14 +557,86 @@ const BecomeHost = () => {
         return;
       }
 
-      // 2. Create order on backend with key_id & secret configured in .env
+      // 2. Ensure user is registered/authenticated before calling the subscription order API (Option A)
+      const readValidToken = () => {
+        const raw = localStorage.getItem('accessToken') || localStorage.getItem('token');
+        const cleaned = typeof raw === 'string' ? raw.trim() : '';
+        return cleaned && cleaned !== 'null' && cleaned !== 'undefined' ? cleaned : '';
+      };
+
+      let accessToken = readValidToken();
+      if (!accessToken) {
+        const regEmail = (formData.email || formData.hotel_email || '').trim();
+        const regPhone = (formData.phone_number || formData.hotel_contact_number || '').trim();
+        if (user?.id) {
+          const hostRes = await becomeHost({
+            first_name: formData.first_name?.trim(),
+            last_name: formData.last_name?.trim(),
+            phone_number: regPhone,
+          });
+          if (hostRes?.success === false) {
+            setPaymentProcessing(false);
+            showToast(hostRes.message || 'Could not convert account to Hotel Owner.', 'error');
+            return;
+          }
+        } else {
+          if (!regEmail) {
+            setPaymentProcessing(false);
+            showToast('Please enter your email address in Basic Details before paying.', 'error');
+            return;
+          }
+          if (!formData.password) {
+            setPaymentProcessing(false);
+            showToast('Please enter your password in Basic Details before completing registration and payment.', 'error');
+            return;
+          }
+          if (formData.password_confirm && formData.password !== formData.password_confirm) {
+            setPaymentProcessing(false);
+            showToast('Password and Confirm Password do not match.', 'error');
+            return;
+          }
+          const regRes = await register({
+            username: formData.username?.trim() || regEmail.split('@')[0],
+            first_name: formData.first_name?.trim(),
+            last_name: formData.last_name?.trim(),
+            email: regEmail,
+            phone_number: regPhone,
+            password: formData.password,
+            role: 'HOTEL_OWNER',
+          });
+          if (regRes?.success === false) {
+            setPaymentProcessing(false);
+            showToast(regRes.message || 'Account registration failed. Please review your details.', 'error');
+            return;
+          }
+        }
+        accessToken = readValidToken();
+      }
+
+      if (!accessToken) {
+        setPaymentProcessing(false);
+        showToast('Authentication completed without a valid access token. Please sign in and retry payment.', 'error');
+        return;
+      }
+
+      // 3. Create order on backend with authenticated JWT header
       const orderRes = await api.post(ENDPOINTS.PAYMENTS.CREATE_HOST_SUBSCRIPTION_ORDER, {
         plan_id: targetPlan.id,
         amount: targetPlan.price
+      }, {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
       });
 
       const { order_id, currency, key_id } = orderRes.data;
-      if (!order_id || !key_id || orderRes.data.success === false) throw new Error('Checkout unavailable.');
+      if (!order_id || orderRes.data.success === false) throw new Error('Checkout unavailable.');
+      const keyError = checkoutKeyError(key_id, order_id);
+      if (keyError) {
+        setPaymentProcessing(false);
+        showToast(keyError, 'error');
+        return;
+      }
 
       const amount = ownerSubscriptionService.getCheckoutAmount(orderRes.data, targetPlan);
       if (amount !== targetPlan.price * 100) throw new Error('The order price has changed. Please review your plan.');
@@ -811,6 +892,10 @@ const BecomeHost = () => {
     if (formData.payout_method === 'BANK_ACCOUNT') {
       if (!formData.bank_name || !formData.account_number || !formData.ifsc_code) {
         showToast('Please provide Bank Name, Account Number, and IFSC Code.', 'error');
+        return;
+      }
+      if (!/^\d{9,18}$/.test(String(formData.account_number))) {
+        showToast('Bank Account Number must be 9 to 18 digits (numbers only, no spaces or special characters).', 'error');
         return;
       }
       if (formData.confirm_account_number && formData.account_number !== formData.confirm_account_number) {
@@ -1401,6 +1486,41 @@ const BecomeHost = () => {
                   />
                 </div>
               </div>
+
+              {/* Password & Confirm Grid (moved to Basic Details for Option A: Register Before Payment) */}
+              {!user?.id && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+                  <div>
+                    <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1.5">
+                      Account Password <span className="text-[#8B63B5]">*</span>
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      name="password"
+                      value={formData.password}
+                      onChange={handleInputChange}
+                      placeholder="••••••••••••"
+                      className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-rose-600 focus:bg-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1.5">
+                      Confirm Password <span className="text-[#8B63B5]">*</span>
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      name="password_confirm"
+                      value={formData.password_confirm}
+                      onChange={handleInputChange}
+                      placeholder="Re-enter password"
+                      className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-rose-600 focus:bg-white"
+                    />
+                  </div>
+                </div>
+              )}
 
               {/* Submit Step 1 Button */}
               <div className="pt-4 flex justify-end">
@@ -2627,6 +2747,10 @@ const BecomeHost = () => {
                     showToast('Please fill out all required bank account details.', 'error');
                     return;
                   }
+                  if (!/^\d{9,18}$/.test(String(formData.account_number))) {
+                    showToast('Bank Account Number must be 9 to 18 digits (numbers only, no spaces or special characters).', 'error');
+                    return;
+                  }
                   if (formData.account_number !== formData.confirm_account_number) {
                     showToast('Account Number and Confirm Account Number must match.', 'error');
                     return;
@@ -3086,39 +3210,6 @@ const BecomeHost = () => {
                   placeholder="rajesh_host"
                   className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-rose-600 focus:bg-white font-mono"
                 />
-              </div>
-
-              {/* Password & Confirm Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1.5">
-                    Account Password <span className="text-[#8B63B5]">*</span>
-                  </label>
-                  <input
-                    type="password"
-                    required
-                    name="password"
-                    value={formData.password}
-                    onChange={handleInputChange}
-                    placeholder="••••••••••••"
-                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-rose-600 focus:bg-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-black uppercase tracking-wider text-slate-800 mb-1.5">
-                    Confirm Password <span className="text-[#8B63B5]">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    name="password_confirm"
-                    value={formData.password_confirm}
-                    onChange={handleInputChange}
-                    placeholder="Re-enter password"
-                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-rose-600 focus:bg-white"
-                  />
-                </div>
               </div>
 
               {/* Hotel Owner Settlement & Payout Destination Setup */}

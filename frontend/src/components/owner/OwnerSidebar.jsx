@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   ChevronDown, ChevronRight, PanelLeftClose, LogOut, X, LayoutDashboard
 } from 'lucide-react';
@@ -250,58 +250,55 @@ const OwnerSidebar = ({
           })}
         </div>
 
-        {/* Footer User Card */}
-        <div
-          className={`border-t border-slate-100 bg-[#F8F9FB] shrink-0 ${
-            collapsedMode ? 'p-2 flex flex-col items-center gap-1.5' : 'p-3'
-          }`}
-        >
-          {collapsedMode ? (
-            <>
-              <button
-                type="button"
-                onClick={() => setIsCollapsed(false)}
-                className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#8B63B5] to-[#A47FD0] text-white font-bold text-xs flex items-center justify-center cursor-pointer shadow-xs"
-                title="Open Sidebar"
-              >
-                {user?.username?.charAt(0).toUpperCase() || 'H'}
-              </button>
-              <button
-                type="button"
-                onClick={logout}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
-                title="Log out"
-              >
-                <LogOut className="w-4 h-4" />
-              </button>
-            </>
-          ) : (
-            <div className="p-2.5 rounded-xl bg-white border border-slate-200/80 flex items-center justify-between gap-2 shadow-2xs">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#8B63B5] to-[#A47FD0] text-white font-bold text-xs flex items-center justify-center shrink-0">
-                  {user?.username?.charAt(0).toUpperCase() || 'H'}
+        {/* Minimal Sidebar Branding Card (hidden when collapsed) */}
+        {!collapsedMode && (
+          <div className="mx-3 mb-3 mt-auto shrink-0">
+            <div className="relative h-28 rounded-2xl bg-[#F4EFFA] border border-[#E4D7F5] px-4 flex items-center justify-between overflow-hidden select-none">
+              {/* Subtle decorative purple shapes */}
+              <div className="absolute -top-6 -right-6 w-20 h-20 rounded-full bg-[#E4D7F5]/60 pointer-events-none" />
+              <div className="absolute -bottom-8 left-12 w-24 h-24 rounded-full bg-[#EAE0F6]/70 pointer-events-none" />
+
+              {/* Left: Logo + Brand Name + Partner Portal */}
+              <div className="relative z-10 flex flex-col gap-1 min-w-0">
+                <div className="flex items-center gap-2">
+                  <img
+                    src="/home-logo.png"
+                    alt="GoOnStay"
+                    className="w-7 h-7 object-contain shrink-0"
+                  />
+                  <span className="text-base font-black text-slate-900 tracking-tight truncate">
+                    GoOnStay
+                  </span>
                 </div>
-                <div className="min-w-0">
-                  <div className="text-xs font-bold text-slate-900 truncate">
-                    @{user?.username || 'owner'}
-                  </div>
-                  <div className="text-[10px] font-semibold text-[#8B63B5] uppercase truncate">
-                    {user?.role || 'HOTEL_OWNER'}
-                  </div>
-                </div>
+                <span className="text-[10px] font-black uppercase tracking-widest text-[#8B63B5]">
+                  Partner Portal
+                </span>
               </div>
-              <button
-                type="button"
-                onClick={logout}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer shrink-0"
-                title="Log out"
-                aria-label="Log out"
+
+              {/* Right: Minimal Hotel Building SVG Illustration */}
+              <svg
+                viewBox="0 0 64 64"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+                className="relative z-10 w-16 h-16 shrink-0"
+                aria-hidden="true"
               >
-                <LogOut className="w-4 h-4" />
-              </button>
+                <rect x="10" y="14" width="28" height="42" rx="3" fill="#D6C3EE" />
+                <rect x="38" y="26" width="16" height="30" rx="2" fill="#C4A8E6" />
+                <rect x="16" y="20" width="5" height="5" rx="1" fill="#FFFFFF" />
+                <rect x="27" y="20" width="5" height="5" rx="1" fill="#FFFFFF" />
+                <rect x="16" y="29" width="5" height="5" rx="1" fill="#FFFFFF" />
+                <rect x="27" y="29" width="5" height="5" rx="1" fill="#FFFFFF" />
+                <rect x="16" y="38" width="5" height="5" rx="1" fill="#FFFFFF" />
+                <rect x="27" y="38" width="5" height="5" rx="1" fill="#FFFFFF" />
+                <rect x="21" y="47" width="6" height="9" rx="1" fill="#8B63B5" />
+                <rect x="43" y="32" width="5" height="5" rx="1" fill="#F4EFFA" />
+                <rect x="43" y="41" width="5" height="5" rx="1" fill="#F4EFFA" />
+                <rect x="6" y="55" width="52" height="3" rx="1.5" fill="#8B63B5" />
+              </svg>
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </>
     );
   };

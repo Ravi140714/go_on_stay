@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Bell, CheckCheck, Clock, Sparkles, Volume2, X, ShieldCheck, CheckCircle2,
@@ -110,8 +110,20 @@ const NotificationBell = () => {
     return isOwner ? '/owner/dashboard/properties' : '/my-bookings';
   };
   const [notifications, setNotifications] = useState([]);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const [unreadCount, setUnreadCount] = useState(cachedUnreadCount);
   const [isOpen, setIsOpen] = useState(false);
+
+  useEffect(() => {
+    unreadSubscribers.add(setUnreadCount);
+    if (user?.id) {
+      getSharedUnreadCount();
+    } else {
+      setUnreadCount(0);
+    }
+    return () => {
+      unreadSubscribers.delete(setUnreadCount);
+    };
+  }, [user?.id]);
 
   useEffect(() => {
     const onToggleNotifications = () => {
